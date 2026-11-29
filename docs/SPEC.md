@@ -2,7 +2,7 @@
 
 Nov 19, 2026 · @Aimery
 
-Implementation issues for cloud agents: Issues
+Implementation issues: [GitHub issues #2–#19](https://github.com/a1mery/spfx-copilot-enabler/issues)
 
 ## Overview
 
@@ -39,11 +39,21 @@ The tool keeps an existing SPFx webpart as it is and adds a Copilot UX component
 
 ## User flow
 
-The user targets a repository, the tool triages one webpart, and nothing is written until the user approves the plan; then three commits land on a new branch.
+The user targets a repository, the tool triages one webpart, and nothing is written until the user approves the plan; then two commits land on a new branch.
 
-&#91;embedded content: user flow · 7 steps, 2 decisions\]
+1. **Target a solution**: a git repository with a clean working tree.
+2. **Detect**: components, stack, Teams hosts. Stops if there is no webpart, SPFx is below 1.24.2, or React is not 18.
+3. **Several webparts?** If yes, the user picks one (or passes `--webpart <alias>`).
+4. **Analyze**: properties, data calls, host coupling.
+5. **Triage**: score, effort, proposed tools.
+6. **Verdict?** Score below 40 → Don't add → report explains why (the user may override and go to step 7).
+7. **Review and approve the plan**: tools, property mapping, Teams hosts.
+8. **Baseline build** on a new `copilot/<alias>` branch: build and existing tests. If it fails → report.
+9. **Extract shared UX**: thin webpart adapter, commit 1.
+10. **Add Copilot component**: adapter and declarative agent, commit 2.
+11. **Report**: `report.md` and `report.json`.
 
-Every path ends in a report. A failed upgrade stops the run before any refactoring, and a Don't-add verdict can be overridden by the user, recorded in the report.
+Every path ends in a report. A failed baseline build stops the run before any refactoring, and a Don't-add verdict can be overridden by the user, recorded in the report.
 
 ## Functional requirements
 
