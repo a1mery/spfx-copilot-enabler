@@ -1,0 +1,196 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://spfx-copilot-enabler.dev/schemas/report.schema.json",
+  "title": "Report artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "status",
+    "verdict",
+    "score",
+    "effort",
+    "reasons",
+    "tools",
+    "propertyMapping",
+    "agentInstructions",
+    "commits",
+    "webpartRegressionCheck",
+    "todos",
+    "buildStatus",
+    "deploymentAndTestSteps",
+    "overrides"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Ready",
+        "Ready with TODOs",
+        "Failed at Detect",
+        "Failed at Analyze",
+        "Failed at Triage",
+        "Failed at Plan",
+        "Failed at Baseline",
+        "Failed at Extract",
+        "Failed at Copilot component",
+        "Failed at Report"
+      ]
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["Add Copilot UX", "Add with redesign", "Don't add"]
+    },
+    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "effort": { "type": "string", "enum": ["Low", "Medium", "High"] },
+    "reasons": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/reason" }
+    },
+    "tools": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/tool" }
+    },
+    "propertyMapping": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/propertyMapping" }
+    },
+    "agentInstructions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "commits": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/commit" }
+    },
+    "webpartRegressionCheck": { "$ref": "#/definitions/regressionCheck" },
+    "todos": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/todo" }
+    },
+    "buildStatus": {
+      "type": "string",
+      "enum": ["Passed", "Failed", "Not run"]
+    },
+    "deploymentAndTestSteps": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "overrides": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/override" }
+    }
+  },
+  "definitions": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "startLine", "endLine"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "reason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "evidence"],
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "inputSchema", "displayModes"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "displayModes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["Compact", "Full"] }
+        }
+      }
+    },
+    "propertyMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["property", "category", "mapping", "evidence"],
+      "properties": {
+        "property": { "type": "string", "minLength": 1 },
+        "category": {
+          "type": "string",
+          "enum": ["toolInput", "hostDerived", "sharedDefault", "webpartOnly"]
+        },
+        "mapping": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hash", "message", "files"],
+      "properties": {
+        "hash": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "files": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "regressionCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "behaviorChanges"],
+      "properties": {
+        "status": { "type": "string", "enum": ["Passed", "Failed", "Not run"] },
+        "behaviorChanges": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/reason" }
+        }
+      }
+    },
+    "todo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "reason", "evidence"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "override": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "reason"],
+      "properties": {
+        "kind": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

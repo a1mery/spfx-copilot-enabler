@@ -1,0 +1,175 @@
+import { expect, test } from "vitest";
+import {
+  validateAnalysis,
+  validateDetect,
+  validatePlan,
+  validateReport,
+  validateTriage,
+} from "./schemas.js";
+
+const evidence = [{ file: "src/webpart.ts", startLine: 1, endLine: 2 }];
+
+const examples: {
+  name: string;
+  validate: (value: unknown) => boolean;
+  valid: Record<string, unknown>;
+  omittedRequiredField: string;
+}[] = [
+  {
+    name: "detect",
+    validate: validateDetect,
+    omittedRequiredField: "components",
+    valid: {
+      schemaVersion: "1.0.0",
+      project: "sample",
+      spfxVersion: "1.24.2",
+      reactVersion: "18.3.1",
+      fluentUiVersion: "9.0.0",
+      pnpjsVersion: null,
+      selectedWebpart: "sample",
+      components: [
+        {
+          alias: "sample",
+          name: "Sample",
+          type: "WebPart",
+          evidence,
+        },
+      ],
+      teamsHosts: [{ host: "TeamsTab", evidence }],
+      copilotComponents: [],
+    },
+  },
+  {
+    name: "analysis",
+    validate: validateAnalysis,
+    omittedRequiredField: "properties",
+    valid: {
+      schemaVersion: "1.0.0",
+      webpart: "sample",
+      properties: [
+        { name: "title", type: "string", default: "Title", evidence },
+      ],
+      dataAccess: [{ client: "fetch", operation: "GET /items", evidence }],
+      apiPermissions: [{ permission: "Sites.Read.All", evidence }],
+      interactivity: [{ kind: "submit", description: "Save item", evidence }],
+      hostCoupling: [{ kind: "displayMode", depth: 1, evidence }],
+      uxFiles: [{ path: "src/shared/App.tsx", role: "component", evidence }],
+      hostFiles: [{ path: "src/webpart.ts", role: "adapter", evidence }],
+    },
+  },
+  {
+    name: "triage",
+    validate: validateTriage,
+    omittedRequiredField: "tools",
+    valid: {
+      schemaVersion: "1.0.0",
+      score: 75,
+      effort: "Medium",
+      verdict: "Add with redesign",
+      reasons: [
+        {
+          signal: "data access",
+          points: 15,
+          description: "Reads business data",
+          evidence,
+        },
+      ],
+      llmReview: { adjustment: 0, reason: "No adjustment", evidence },
+      tools: [
+        {
+          name: "getItems",
+          description: "Retrieve items",
+          inputSchema: { type: "object", properties: {} },
+          displayModes: ["Compact", "Full"],
+        },
+      ],
+      propertyMapping: [
+        {
+          property: "title",
+          category: "toolInput",
+          mapping: "Tool parameter",
+          evidence,
+        },
+      ],
+    },
+  },
+  {
+    name: "plan",
+    validate: validatePlan,
+    omittedRequiredField: "approved",
+    valid: {
+      schemaVersion: "1.0.0",
+      tools: [
+        {
+          name: "getItems",
+          description: "Retrieve items",
+          inputSchema: { type: "object", properties: {} },
+          displayModes: ["Compact", "Full"],
+        },
+      ],
+      propertyMapping: [
+        ...["toolInput", "hostDerived", "sharedDefault", "webpartOnly"].map(
+          (category) => ({
+            property: category,
+            category,
+            mapping: `Map as ${category}`,
+            evidence,
+          }),
+        ),
+      ],
+      displayModeMapping: {
+        Compact: "Inline Copilot and default webpart",
+        Full: "Full screen Copilot and full-width webpart",
+      },
+      agentInstructions: ["Use the selected tool to answer the user."],
+      teamsHostsToRemove: ["TeamsTab"],
+      filesToMoveToShared: ["src/webparts/sample/components/App.tsx"],
+      approved: true,
+    },
+  },
+  {
+    name: "report",
+    validate: validateReport,
+    omittedRequiredField: "buildStatus",
+    valid: {
+      schemaVersion: "1.0.0",
+      status: "Ready with TODOs",
+      verdict: "Add Copilot UX",
+      score: 80,
+      effort: "Low",
+      reasons: [{ description: "Good fit", evidence }],
+      tools: [],
+      propertyMapping: [],
+      agentInstructions: ["Use the tool."],
+      commits: [{ hash: "abc123", message: "refactor: extract UX", files: [] }],
+      webpartRegressionCheck: { status: "Passed", behaviorChanges: [] },
+      todos: [
+        { file: "src/TODO.ts", reason: "Review generated code", evidence },
+      ],
+      buildStatus: "Passed",
+      deploymentAndTestSteps: ["Install the agent."],
+      overrides: [],
+    },
+  },
+];
+
+test.each(examples)("$name accepts a valid artifact", ({ validate, valid }) => {
+  expect(validate(valid)).toBe(true);
+});
+
+test.each(examples)(
+  "$name rejects an unsupported schema version",
+  ({ validate, valid }) => {
+    expect(validate({ ...valid, schemaVersion: "2.0.0" })).toBe(false);
+  },
+);
+
+test.each(examples)(
+  "$name rejects an artifact missing a required field",
+  ({ validate, valid, omittedRequiredField }) => {
+    const invalid = Object.fromEntries(
+      Object.entries(valid).filter(([key]) => key !== omittedRequiredField),
+    );
+    expect(validate(invalid)).toBe(false);
+  },
+);
