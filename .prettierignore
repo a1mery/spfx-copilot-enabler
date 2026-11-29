@@ -1,0 +1,8 @@
+node_modules/
+packages/*/dist/
+plugin/skills/*/scripts/
+corpus/
+coverage/
+package-lock.json
+docs/SPEC.md
+.github/agents/
