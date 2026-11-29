@@ -173,3 +173,14 @@ test.each(examples)(
     expect(validate(invalid)).toBe(false);
   },
 );
+
+test("report cannot be ready when its build failed", () => {
+  const report = examples.find((example) => example.name === "report")!;
+  expect(
+    report.validate({
+      ...report.valid,
+      buildStatus: "Failed",
+      status: "Ready",
+    }),
+  ).toBe(false);
+});

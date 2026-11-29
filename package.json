@@ -11,7 +11,7 @@
     "test": "vitest run",
     "lint": "eslint . && prettier --check . && npm run typecheck",
     "typecheck": "tsc --noEmit -p packages/core/tsconfig.json",
-    "schema:types": "json2ts -i schemas/detect.schema.json -o packages/core/src/artifact-types/detect.ts && json2ts -i schemas/analysis.schema.json -o packages/core/src/artifact-types/analysis.ts && json2ts -i schemas/triage.schema.json -o packages/core/src/artifact-types/triage.ts && json2ts -i schemas/plan.schema.json -o packages/core/src/artifact-types/plan.ts && json2ts -i schemas/report.schema.json -o packages/core/src/artifact-types/report.ts",
+    "schema:types": "json2ts -i schemas/detect.schema.json -o packages/core/src/artifact-types/detect.ts --bannerComment= && json2ts -i schemas/analysis.schema.json -o packages/core/src/artifact-types/analysis.ts --bannerComment= && json2ts -i schemas/triage.schema.json -o packages/core/src/artifact-types/triage.ts --bannerComment= && json2ts -i schemas/plan.schema.json -o packages/core/src/artifact-types/plan.ts --bannerComment= && json2ts -i schemas/report.schema.json -o packages/core/src/artifact-types/report.ts --bannerComment= && prettier --write packages/core/src/artifact-types/*.ts",
     "build": "npm run build --workspace @spfx-copilot-enabler/core",
     "bundle": "node scripts/bundle.mjs",
     "bundle:check": "node scripts/bundle.mjs --check",

@@ -21,6 +21,17 @@
     "deploymentAndTestSteps",
     "overrides"
   ],
+  "not": {
+    "anyOf": [
+      {
+        "properties": {
+          "status": { "enum": ["Ready", "Ready with TODOs"] },
+          "buildStatus": { "enum": ["Failed", "Not run"] }
+        },
+        "required": ["status", "buildStatus"]
+      }
+    ]
+  },
   "properties": {
     "schemaVersion": { "const": "1.0.0" },
     "status": {
