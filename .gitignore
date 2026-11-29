@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# TypeScript / build output of packages (plugin bundles under plugin/skills/*/scripts/ ARE committed)
+packages/*/dist/
+packages/*/lib/
+*.tsbuildinfo
+
+# Tests
+coverage/
+.vitest/
+
+# Corpus: SPFx build output when a case is built in CI (sources and expected/ outputs are committed)
+corpus/**/node_modules/
+corpus/**/lib/
+corpus/**/dist/
+corpus/**/temp/
+corpus/**/release/
+corpus/**/.heft/
+corpus/**/sharepoint/solution/
+corpus/**/*.sppkg
+
+# Tool artifacts from local runs (e2e results go under corpus/<case>/e2e/, which is committed)
+.spfx-copilot/
+
+# Logs and env
+*.log
+npm-debug.log*
+.env
+.env.*
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
