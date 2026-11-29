@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "command": "node \"${PLUGIN_ROOT}/com.github.copilot/hooks/branch-guard.mjs\"",
+        "cwd": ".",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}
