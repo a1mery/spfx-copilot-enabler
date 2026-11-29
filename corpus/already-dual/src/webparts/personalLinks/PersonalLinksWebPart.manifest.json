@@ -1,0 +1,16 @@
+{
+  "id": "0e99d5c6-1669-4cc7-9e45-770f79388d01",
+  "alias": "PersonalLinksWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Personal links" },
+      "description": {
+        "default": "Personal links across Copilot and SharePoint."
+      },
+      "properties": {}
+    }
+  ]
+}

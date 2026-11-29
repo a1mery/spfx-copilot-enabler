@@ -1,0 +1,11 @@
+{
+  "id": "5b2a1ff3-a92a-44c8-8ad6-c8222f466580",
+  "alias": "PersonalLinksCopilotComponent",
+  "componentType": "CopilotComponent",
+  "copilotType": "Ux",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "capabilities": {
+    "availableDisplayModes": ["inline", "fullScreen"]
+  }
+}

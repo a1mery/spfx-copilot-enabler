@@ -1,0 +1,14 @@
+{
+  "id": "d0d93d91-b92c-44e1-961e-754108cfda35",
+  "alias": "LegacyDomWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Legacy DOM" },
+      "description": { "default": "Manipulates markup with jQuery." },
+      "properties": {}
+    }
+  ]
+}

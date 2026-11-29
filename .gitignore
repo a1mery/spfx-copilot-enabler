@@ -13,7 +13,9 @@ coverage/
 # Corpus: SPFx build output when a case is built in CI (sources and expected/ outputs are committed)
 corpus/**/node_modules/
 corpus/**/lib/
+corpus/**/lib-commonjs/
 corpus/**/dist/
+corpus/**/jest-output/
 corpus/**/temp/
 corpus/**/release/
 corpus/**/.heft/

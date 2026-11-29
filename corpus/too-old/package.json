@@ -1,0 +1,10 @@
+{
+  "name": "too-old",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "@microsoft/sp-core-library": "1.21.0",
+    "@microsoft/sp-webpart-base": "1.21.0",
+    "react": "17.0.1"
+  }
+}

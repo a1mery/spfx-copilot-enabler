@@ -1,0 +1,14 @@
+{
+  "id": "25ef4511-49bc-49c7-b68f-0c55e88de1d6",
+  "alias": "LinksWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Links" },
+      "description": { "default": "Useful links." },
+      "properties": {}
+    }
+  ]
+}

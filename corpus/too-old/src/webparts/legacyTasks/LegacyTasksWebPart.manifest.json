@@ -1,0 +1,14 @@
+{
+  "id": "074828e9-9f4e-45c4-8215-a5c55de24451",
+  "alias": "LegacyTasksWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Legacy tasks" },
+      "description": { "default": "A legacy webpart." },
+      "properties": {}
+    }
+  ]
+}

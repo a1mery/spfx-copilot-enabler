@@ -1,0 +1,13 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "personal-links-webpart-only-client-side-solution",
+    "id": "92937bca-1462-45f1-b39d-225994803752",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true
+  },
+  "paths": {
+    "zippedPackage": "sharepoint/solution/personal-links-webpart-only.sppkg"
+  }
+}
