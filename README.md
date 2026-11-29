@@ -28,10 +28,5 @@ the build. No steps or skills are implemented yet, so an empty bundle build succ
 Generated scripts need no package installation or network access at runtime.
 
 PR CI checks lint, tests, library compilation, and bundles. It fails for changed,
-missing, or obsolete committed bundles. To refresh bundles after source changes,
-run the **Update bundles** workflow on the PR branch; CI commits the generated
-files and explicitly dispatches CI for the updated branch (bot pushes do not
-trigger PR workflows). Do not edit bundles by hand. This workflow requires
-repository permissions to write contents and dispatch Actions, and is intended
-for branches in this repository. Dispatch workflows become available once they
-are merged into the default branch.
+missing, or obsolete committed bundles. After source changes, run `npm run bundle`
+and commit the generated files; never edit bundles by hand.
