@@ -180,13 +180,17 @@ test("report cannot be ready when its build failed", () => {
 
 test("plan rejects approval without approver identity", () => {
   const plan = examples.find((example) => example.name === "plan")!;
-  const { approvedBy: _approvedBy, ...missingApprover } = plan.valid;
+  const missingApprover = Object.fromEntries(
+    Object.entries(plan.valid).filter(([key]) => key !== "approvedBy"),
+  );
   expect(plan.validate(missingApprover)).toBe(false);
 });
 
 test("plan rejects approval without an approval timestamp", () => {
   const plan = examples.find((example) => example.name === "plan")!;
-  const { approvedAt: _approvedAt, ...missingTimestamp } = plan.valid;
+  const missingTimestamp = Object.fromEntries(
+    Object.entries(plan.valid).filter(([key]) => key !== "approvedAt"),
+  );
   expect(plan.validate(missingTimestamp)).toBe(false);
 });
 
@@ -199,7 +203,9 @@ test("plan rejects an invalid approval timestamp", () => {
 
 test("plan rejects an approved Don't add verdict without an override", () => {
   const plan = examples.find((example) => example.name === "plan")!;
-  const { override: _override, ...missingOverride } = plan.valid;
+  const missingOverride = Object.fromEntries(
+    Object.entries(plan.valid).filter(([key]) => key !== "override"),
+  );
   expect(plan.validate(missingOverride)).toBe(false);
 });
 
