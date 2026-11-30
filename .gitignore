@@ -20,6 +20,7 @@ corpus/**/temp/
 corpus/**/release/
 corpus/**/.heft/
 corpus/**/sharepoint/solution/
+corpus/**/teams/*.zip
 corpus/**/*.sppkg
 
 # Tool artifacts from local runs (e2e results go under corpus/<case>/e2e/, which is committed)

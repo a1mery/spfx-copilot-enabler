@@ -2,7 +2,7 @@
   "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/config.2.0.schema.json",
   "version": "2.0",
   "bundles": {
-    "personal-links-webpart": {
+    "personal-links-components": {
       "components": [
         {
           "entrypoint": "./lib/webparts/personalLinks/PersonalLinksWebPart.js",
@@ -12,5 +12,7 @@
     }
   },
   "externals": {},
-  "localizedResources": {}
+  "localizedResources": {
+    "PersonalLinksWebPartStrings": "lib/webparts/personalLinks/loc/{locale}.js"
+  }
 }

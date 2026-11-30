@@ -17,12 +17,12 @@ populated when the corresponding steps and schemas are implemented.
 | `fluent-v8`         | Fluent UI v8 `DetailsList` and `Panel`                                             | Detect and preserve v8                              |
 | `dom-jquery`        | jQuery-driven DOM manipulation                                                     | Apply the −10 DOM signal                            |
 
-`already-dual` is a reduced fixture based on the PnP
+`already-dual` is copied from the PnP
 [personal-links sample](https://github.com/pnp/spfx-copilot-components/tree/main/samples/personal-links)
 (SPFx 1.24.0, snapshot `2f3dd75a511dba4ca1050b2bf11473c6d341c8a3`). It is
-adapted to SPFx 1.24.2, the minimum version supported by this project, and is
-provided under the upstream MIT license in that case. The paired
-`webpart-only-good` fixture retains the personal-links UX pattern while
-omitting both Copilot-specific parts.
+adapted to SPFx 1.24.2, the minimum version supported by this project. The
+paired `webpart-only-good` fixture contains the same webpart and shared UX,
+with only Copilot-specific files and configuration removed. Both fixtures
+include the upstream MIT license.
 
 All cases intentionally omit `node_modules` and generated build output.

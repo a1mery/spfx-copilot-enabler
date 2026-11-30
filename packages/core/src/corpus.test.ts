@@ -62,15 +62,33 @@ test("each corpus case has SPFx metadata, source, and an expected-output placeho
     const metadata = JSON.parse(
       await readFile(`${root}/.yo-rc.json`, "utf8"),
     ) as { "@microsoft/generator-sharepoint": { version: string } };
+    const solution = JSON.parse(
+      await readFile(`${root}/config/package-solution.json`, "utf8"),
+    ) as {
+      solution: {
+        name: string;
+        id: string;
+        version: string;
+        includeClientSideAssets: boolean;
+      };
+    };
     const files = await fixtureFiles(root);
 
     expect(project.dependencies["@microsoft/sp-core-library"]).toBeDefined();
     expect(metadata["@microsoft/generator-sharepoint"].version).toBeDefined();
+    expect(solution.solution).toMatchObject({
+      name: expect.any(String),
+      id: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      ),
+      version: expect.any(String),
+      includeClientSideAssets: true,
+    });
     const manifests = files.filter((file) => file.endsWith(".manifest.json"));
     expect(manifests.length).toBeGreaterThan(0);
     for (const manifest of manifests) {
-      expect(JSON.parse(await readFile(manifest, "utf8"))).toHaveProperty(
-        "componentType",
+      expect(await readFile(manifest, "utf8")).toMatch(
+        /"componentType"\s*:\s*"(?:WebPart|CopilotComponent)"/,
       );
     }
     expect(files).toContain(`${root}/expected/.gitkeep`);
@@ -79,13 +97,32 @@ test("each corpus case has SPFx metadata, source, and an expected-output placeho
 
 test("already-dual identifies a Copilot component targeting the personal-links webpart", async () => {
   const text = await fixtureText("already-dual");
+  const manifest = JSON.parse(
+    await readFile(
+      `${corpusRoot}/already-dual/src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json`,
+      "utf8",
+    ),
+  ) as { capabilities: { availableDisplayModes: string[] } };
   expect(text).toContain('"componentType": "CopilotComponent"');
   expect(text).toContain("PersonalLinksWebPart");
+  expect(manifest.capabilities.availableDisplayModes).toEqual([
+    "inline",
+    "fullscreen",
+  ]);
+  for (const path of [
+    "copilot/declarativeAgent.json",
+    "copilot/ai-plugin.json",
+    "copilot/instruction.txt",
+    "copilot/manifest.json",
+    "config/copilot-agent.json",
+    "UPSTREAM-LICENSE.txt",
+  ]) {
+    await expect(
+      access(`${corpusRoot}/already-dual/${path}`),
+    ).resolves.toBeUndefined();
+  }
   await expect(
-    access(`${corpusRoot}/already-dual/copilot/agent.yaml`),
-  ).resolves.toBeUndefined();
-  await expect(
-    access(`${corpusRoot}/already-dual/UPSTREAM-LICENSE.txt`),
+    access(`${corpusRoot}/webpart-only-good/UPSTREAM-LICENSE.txt`),
   ).resolves.toBeUndefined();
 });
 
@@ -95,10 +132,25 @@ test("webpart-only-good removes Copilot sources and declares a build", async () 
   const project = JSON.parse(
     await readFile(`${root}/package.json`, "utf8"),
   ) as { scripts: { build: string }; dependencies: Record<string, string> };
+  const webpart = await readFile(
+    `${root}/src/webparts/personalLinks/PersonalLinksWebPart.ts`,
+    "utf8",
+  );
+  const graphService = await readFile(
+    `${root}/src/shared/services/GraphPersonalLinksService.ts`,
+    "utf8",
+  );
+  const config = await readFile(`${root}/config/config.json`, "utf8");
   expect(files.some((file) => file.includes("/copilot/"))).toBe(false);
   expect(files.some((file) => file.includes("copilotComponents"))).toBe(false);
   expect(project.scripts.build).toContain("heft");
   expect(project.dependencies["@microsoft/sp-webpart-base"]).toBe("1.24.2");
+  expect(webpart).toContain("PropertyPaneDropdown('experienceMode'");
+  expect(webpart).toContain("PropertyPaneDropdown('linksPerPage'");
+  expect(webpart).toContain("PropertyPaneToggle('demoMode'");
+  expect(graphService).toContain(".api(APP_ROOT_PATH)");
+  expect(graphService).toContain(".api(FILE_ITEM_PATH)");
+  expect(config).not.toContain("copilot");
 });
 
 test("approvals fixture has user-scoped Graph reads and approve/reject writes", async () => {

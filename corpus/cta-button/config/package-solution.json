@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "cta-button-client-side-solution",
+    "id": "09897538-fb37-472d-b0fd-b2a70d96ab23",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true
+  },
+  "paths": {
+    "zippedPackage": "sharepoint/solution/cta-button.sppkg"
+  }
+}
