@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "deep-context-client-side-solution",
+    "id": "e3452c45-b627-49f7-bac7-21caed997284",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true
+  },
+  "paths": {
+    "zippedPackage": "sharepoint/solution/deep-context.sppkg"
+  }
+}

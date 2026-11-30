@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "teams-hosted-client-side-solution",
+    "id": "0977b4af-57bb-4aeb-ab2f-f54670b58eac",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true
+  },
+  "paths": {
+    "zippedPackage": "sharepoint/solution/teams-hosted.sppkg"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "41aa9d04-0836-4bfc-a4cc-b9061c748430",
+  "alias": "TeamStatusWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "supportedHosts": ["SharePointWebPart", "TeamsTab", "TeamsPersonalApp"],
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Team status" },
+      "description": { "default": "Show current team status." },
+      "properties": {}
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "dom-jquery-client-side-solution",
+    "id": "2b4712b7-a197-4f0e-80f3-0ee6e29e9cc5",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true
+  },
+  "paths": {
+    "zippedPackage": "sharepoint/solution/dom-jquery.sppkg"
+  }
+}

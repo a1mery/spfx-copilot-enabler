@@ -1,0 +1,14 @@
+{
+  "id": "1911ac4f-37ce-413c-a75f-e711edab3c9c",
+  "alias": "FluentV8WebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "List panel" },
+      "description": { "default": "A Fluent UI v8 list and panel." },
+      "properties": {}
+    }
+  ]
+}

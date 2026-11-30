@@ -1,0 +1,14 @@
+{
+  "id": "f014ee43-7718-41dd-93eb-1352eb146708",
+  "alias": "PendingApprovalsWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "My pending approvals" },
+      "description": { "default": "Review requests assigned to me." },
+      "properties": { "pageSize": 10 }
+    }
+  ]
+}

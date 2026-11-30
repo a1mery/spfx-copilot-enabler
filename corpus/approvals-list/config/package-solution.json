@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "approvals-list-client-side-solution",
+    "id": "29fdf820-c71e-4e16-9412-b018bdcb4b2f",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true
+  },
+  "paths": {
+    "zippedPackage": "sharepoint/solution/approvals-list.sppkg"
+  }
+}

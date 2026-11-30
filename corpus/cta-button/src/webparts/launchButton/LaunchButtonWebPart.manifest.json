@@ -1,0 +1,14 @@
+{
+  "id": "25d078b2-da82-47f6-8bd5-5c0ba692968c",
+  "alias": "LaunchButtonWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Launch" },
+      "description": { "default": "Open the project page." },
+      "properties": {}
+    }
+  ]
+}

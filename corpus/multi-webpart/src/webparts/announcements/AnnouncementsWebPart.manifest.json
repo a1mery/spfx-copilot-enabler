@@ -1,0 +1,14 @@
+{
+  "id": "23f70105-8570-49d5-a634-377a4a9ea625",
+  "alias": "AnnouncementsWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Announcements" },
+      "description": { "default": "Latest news." },
+      "properties": {}
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "multi-webpart",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "@microsoft/sp-core-library": "1.24.2",
+    "@microsoft/sp-webpart-base": "1.24.2",
+    "react": "18.3.1"
+  }
+}

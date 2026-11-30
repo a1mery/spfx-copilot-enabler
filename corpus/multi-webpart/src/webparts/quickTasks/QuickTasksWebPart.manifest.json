@@ -1,0 +1,14 @@
+{
+  "id": "e9c2a0f4-af73-4e84-9d51-49eddf56c772",
+  "alias": "QuickTasksWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Quick tasks" },
+      "description": { "default": "Common tasks." },
+      "properties": {}
+    }
+  ]
+}

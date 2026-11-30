@@ -1,0 +1,14 @@
+{
+  "id": "cb95a45b-5348-47d7-932c-ad271ff85f6a",
+  "alias": "DeepContextWebPart",
+  "componentType": "WebPart",
+  "version": "1.0.0",
+  "manifestVersion": 2,
+  "preconfiguredEntries": [
+    {
+      "title": { "default": "Deep context" },
+      "description": { "default": "Demonstrates host coupling." },
+      "properties": {}
+    }
+  ]
+}
