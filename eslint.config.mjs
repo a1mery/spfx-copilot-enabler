@@ -6,7 +6,7 @@ export default tseslint.config(
     ignores: [
       "**/node_modules/**",
       "packages/*/dist/**",
-      "plugin/**",
+      "plugin/skills/*/scripts/**",
       "corpus/**",
     ],
   },
