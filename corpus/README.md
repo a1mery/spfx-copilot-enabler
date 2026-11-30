@@ -1,8 +1,9 @@
 # Test corpus
 
-Each case is a small, static SPFx solution. `expected/` is reserved for
-`detect.json`, `analysis.json`, and `triage.json`; those artifacts will be
-populated when the corresponding steps and schemas are implemented.
+Each case is a small, static SPFx solution. `expected/detect.json` contains the
+snapshot for cases where detection completes; cases that stop during detection
+intentionally have no artifact. `analysis.json` and `triage.json` will be
+populated when those steps are implemented.
 
 | Case                | What it covers                                                                     | Expected behavior                                   |
 | ------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |

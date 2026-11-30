@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "multi-webpart",
+  "spfxVersion": "1.24.2",
+  "reactVersion": "18.3.1",
+  "fluentUiVersion": null,
+  "pnpjsVersion": null,
+  "selectedWebpart": "AnnouncementsWebPart",
+  "components": [
+    {
+      "alias": "AnnouncementsWebPart",
+      "name": "Announcements",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/announcements/AnnouncementsWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    },
+    {
+      "alias": "LinksWebPart",
+      "name": "Links",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/links/LinksWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    },
+    {
+      "alias": "QuickTasksWebPart",
+      "name": "Quick tasks",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/quickTasks/QuickTasksWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    }
+  ],
+  "teamsHosts": [],
+  "copilotComponents": []
+}

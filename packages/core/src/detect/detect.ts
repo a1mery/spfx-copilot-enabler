@@ -52,6 +52,53 @@ function readString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+function parseJsonWithComments(text: string): unknown {
+  let output = "";
+  let inString = false;
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index]!;
+    const next = text[index + 1];
+    if (lineComment) {
+      if (character === "\n") {
+        lineComment = false;
+        output += character;
+      } else {
+        output += " ";
+      }
+    } else if (blockComment) {
+      if (character === "*" && next === "/") {
+        output += "  ";
+        index += 1;
+        blockComment = false;
+      } else {
+        output += character === "\n" ? "\n" : " ";
+      }
+    } else if (inString) {
+      output += character;
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') inString = false;
+    } else if (character === '"') {
+      inString = true;
+      output += character;
+    } else if (character === "/" && next === "/") {
+      lineComment = true;
+      output += "  ";
+      index += 1;
+    } else if (character === "/" && next === "*") {
+      blockComment = true;
+      output += "  ";
+      index += 1;
+    } else {
+      output += character;
+    }
+  }
+  return JSON.parse(output);
+}
+
 async function readJson(path: string, label: string): Promise<JsonRecord> {
   let text: string;
   try {
@@ -84,7 +131,9 @@ async function assertCleanGitRepository(repo: string): Promise<void> {
       { encoding: "utf8" },
     );
     if (status.stdout.trim().length > 0) {
-      throw new Error("The git working tree is dirty. Commit or discard changes before continuing.");
+      throw new Error(
+        "The git working tree is dirty. Commit or discard changes before continuing.",
+      );
     }
   } catch (error) {
     if (
@@ -119,7 +168,11 @@ async function findFiles(
   return paths.flat().sort();
 }
 
-function evidenceForLine(file: string, text: string, matcher: string): Evidence {
+function evidenceForLine(
+  file: string,
+  text: string,
+  matcher: string,
+): Evidence {
   const lines = text.split(/\r?\n/);
   const lineIndex = lines.findIndex((line) => line.includes(matcher));
   const line = lineIndex < 0 ? 1 : lineIndex + 1;
@@ -130,7 +183,11 @@ function dependencyVersion(
   packageJson: JsonRecord,
   packageName: string,
 ): string | undefined {
-  for (const section of ["dependencies", "devDependencies", "peerDependencies"]) {
+  for (const section of [
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+  ]) {
     const dependencies = packageJson[section];
     if (!isRecord(dependencies)) continue;
     const version = readString(dependencies[packageName]);
@@ -220,8 +277,7 @@ function targetWebpart(
   const alias = readString(copilot.alias);
   if (!alias) return undefined;
   const match = webparts.filter(
-    (webpart) =>
-      normalizedAlias(webpart.alias) === normalizedAlias(alias),
+    (webpart) => normalizedAlias(webpart.alias) === normalizedAlias(alias),
   );
   if (match.length === 1) return match[0]?.alias;
   return webparts.length === 1 ? webparts[0]?.alias : undefined;
@@ -248,9 +304,7 @@ function fluentVersion(
   );
   const versions: string[] = [];
   if (usedV8) {
-    versions.push(
-      dependencyVersion(packageJson, "@fluentui/react") ?? "v8",
-    );
+    versions.push(dependencyVersion(packageJson, "@fluentui/react") ?? "v8");
   }
   if (usedV9) {
     versions.push(
@@ -261,16 +315,15 @@ function fluentVersion(
 }
 
 async function loadManifests(repo: string): Promise<ManifestFile[]> {
-  const paths = await findFiles(
-    repo,
-    (name) => name.endsWith(".manifest.json"),
+  const paths = await findFiles(repo, (name) =>
+    name.endsWith(".manifest.json"),
   );
   return Promise.all(
     paths.map(async (path) => {
       const text = await readFile(path, "utf8");
       let value: unknown;
       try {
-        value = JSON.parse(text);
+        value = parseJsonWithComments(text);
       } catch {
         throw new Error(
           `Invalid component manifest: ${relative(repo, path).split(sep).join("/")}.`,
@@ -315,10 +368,15 @@ export async function detectProject(
       "Not an SPFx project: config/package-solution.json has no solution.",
     );
   }
-  const packageJson = await readJson(resolve(repo, "package.json"), "package.json");
+  const packageJson = await readJson(
+    resolve(repo, "package.json"),
+    "package.json",
+  );
   const manifests = await loadManifests(repo);
   if (manifests.length === 0) {
-    throw new Error("Not an SPFx project: no *.manifest.json files were found.");
+    throw new Error(
+      "Not an SPFx project: no *.manifest.json files were found.",
+    );
   }
   const manifestComponents = manifests.flatMap((manifest) => {
     const type = componentType(manifest.value);
@@ -331,9 +389,7 @@ export async function detectProject(
           alias,
           name: componentName(manifest.value, alias),
           type,
-          evidence: [
-            evidenceForLine(file, manifest.text, `"componentType"`),
-          ],
+          evidence: [evidenceForLine(file, manifest.text, `"componentType"`)],
         } satisfies Component,
         manifest,
       },
@@ -341,10 +397,14 @@ export async function detectProject(
   });
   const components = manifestComponents.map(({ component }) => component);
   if (manifestComponents.length === 0) {
-    throw new Error("Not an SPFx project: no supported SPFx components were found in its manifests.");
+    throw new Error(
+      "Not an SPFx project: no supported SPFx components were found in its manifests.",
+    );
   }
 
-  const webparts = components.filter((component) => component.type === "WebPart");
+  const webparts = components.filter(
+    (component) => component.type === "WebPart",
+  );
   if (webparts.length === 0) {
     throw new Error("This SPFx solution has no webparts to convert.");
   }
@@ -362,9 +422,7 @@ export async function detectProject(
         `This solution has multiple webparts. Pass --webpart <alias>; available aliases: ${webparts.map((webpart) => webpart.alias).join(", ")}.`,
       );
     }
-    const found = webparts.find(
-      (webpart) => webpart.alias === options.webpart,
-    );
+    const found = webparts.find((webpart) => webpart.alias === options.webpart);
     if (!found) {
       throw new Error(
         `Unknown webpart "${options.webpart}". Available aliases: ${webparts.map((webpart) => webpart.alias).join(", ")}.`,
@@ -400,10 +458,7 @@ export async function detectProject(
     if (component.type !== "WebPart") continue;
     for (const host of teamsHostNames) {
       const hosts = manifest.value.supportedHosts;
-      if (
-        Array.isArray(hosts) &&
-        hosts.includes(host)
-      ) {
+      if (Array.isArray(hosts) && hosts.includes(host)) {
         const file = relative(repo, manifest.path).split(sep).join("/");
         teamsHosts.push({
           host,
@@ -424,9 +479,7 @@ export async function detectProject(
     copilotComponents.push({
       name: alias,
       targetWebpart: target,
-      evidence: [
-        evidenceForLine(file, manifest.text, `"componentType"`),
-      ],
+      evidence: [evidenceForLine(file, manifest.text, `"componentType"`)],
     });
   }
   if (
@@ -441,8 +494,7 @@ export async function detectProject(
 
   const artifact: DetectArtifact = {
     schemaVersion: "1.0.0",
-    project:
-      readString(packageJson.name) ?? basename(repo),
+    project: readString(packageJson.name) ?? basename(repo),
     spfxVersion,
     reactVersion,
     fluentUiVersion: fluentVersion(packageJson, sourceFiles),
@@ -453,7 +505,9 @@ export async function detectProject(
     copilotComponents,
   };
   if (!validateDetect(artifact)) {
-    throw new Error("Detected project information does not match the detect schema.");
+    throw new Error(
+      "Detected project information does not match the detect schema.",
+    );
   }
   return artifact;
 }

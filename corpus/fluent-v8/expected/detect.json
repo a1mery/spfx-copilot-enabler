@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "fluent-v8",
+  "spfxVersion": "1.24.2",
+  "reactVersion": "18.3.1",
+  "fluentUiVersion": "8.122.6",
+  "pnpjsVersion": null,
+  "selectedWebpart": "FluentV8WebPart",
+  "components": [
+    {
+      "alias": "FluentV8WebPart",
+      "name": "List panel",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/listPanel/FluentV8WebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    }
+  ],
+  "teamsHosts": [],
+  "copilotComponents": []
+}

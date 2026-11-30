@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "teams-hosted",
+  "spfxVersion": "1.24.2",
+  "reactVersion": "18.3.1",
+  "fluentUiVersion": null,
+  "pnpjsVersion": null,
+  "selectedWebpart": "TeamStatusWebPart",
+  "components": [
+    {
+      "alias": "TeamStatusWebPart",
+      "name": "Team status",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/teamStatus/TeamStatusWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    }
+  ],
+  "teamsHosts": [
+    {
+      "host": "TeamsTab",
+      "evidence": [
+        {
+          "file": "src/webparts/teamStatus/TeamStatusWebPart.manifest.json",
+          "startLine": 7,
+          "endLine": 7
+        }
+      ]
+    },
+    {
+      "host": "TeamsPersonalApp",
+      "evidence": [
+        {
+          "file": "src/webparts/teamStatus/TeamStatusWebPart.manifest.json",
+          "startLine": 7,
+          "endLine": 7
+        }
+      ]
+    }
+  ],
+  "copilotComponents": []
+}
