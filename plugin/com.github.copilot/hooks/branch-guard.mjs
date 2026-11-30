@@ -1,8 +1,9 @@
+import { appendFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const EDIT_TOOLS = new Set([
+const EDIT_TOOL_NAMES = new Set([
   "apply_patch",
   "create",
   "createFile",
@@ -15,6 +16,8 @@ const EDIT_TOOLS = new Set([
   "Edit",
   "Write",
 ]);
+const EDIT_TOOL_PATTERN =
+  /edit|write|create|replace|patch|insert|delete|rename|move/i;
 const PATH_KEYS = new Set([
   "file",
   "filePath",
@@ -25,38 +28,46 @@ const PATH_KEYS = new Set([
 ]);
 
 function isEditTool(toolName) {
-  return EDIT_TOOLS.has(toolName);
+  return (
+    typeof toolName === "string" &&
+    (EDIT_TOOL_NAMES.has(toolName) || EDIT_TOOL_PATTERN.test(toolName))
+  );
 }
 
 function collectPaths(toolArgs) {
   if (!toolArgs || typeof toolArgs !== "object") return [];
 
   const paths = [];
-  for (const [key, value] of Object.entries(toolArgs)) {
-    if (PATH_KEYS.has(key) && typeof value === "string") {
-      paths.push(value);
-    } else if (key === "files" && Array.isArray(value)) {
-      for (const file of value) {
-        if (typeof file === "string") paths.push(file);
-        else if (file && typeof file === "object") {
-          for (const [fileKey, fileValue] of Object.entries(file)) {
-            if (PATH_KEYS.has(fileKey) && typeof fileValue === "string") {
-              paths.push(fileValue);
-            }
-          }
-        }
+  function visit(value) {
+    if (!value || typeof value !== "object") return;
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === "string") paths.push(item);
+        else visit(item);
       }
-    } else if (
-      (key === "input" || key === "patch") &&
-      typeof value === "string"
-    ) {
-      for (const match of value.matchAll(
-        /^\*\*\* (?:Update|Add|Delete|Move to) File:\s*(.+?)\s*$/gm,
-      )) {
-        paths.push(match[1]);
+      return;
+    }
+
+    for (const [key, child] of Object.entries(value)) {
+      if (PATH_KEYS.has(key) && typeof child === "string") {
+        paths.push(child);
+      } else if (
+        (key === "input" || key === "patch") &&
+        typeof child === "string"
+      ) {
+        for (const match of child.matchAll(
+          /^\*\*\* (?:Update|Add|Delete|Move to) File:\s*(.+?)\s*$/gm,
+        )) {
+          paths.push(match[1]);
+        }
+      } else {
+        visit(child);
       }
     }
   }
+
+  visit(toolArgs);
   return paths;
 }
 
@@ -86,27 +97,60 @@ export function decideBranchGuard({
 }) {
   if (!isEditTool(toolName) || branch?.startsWith("copilot/")) return null;
 
-  const paths = collectPaths(toolArgs);
+  let parsedArgs = toolArgs;
+  if (typeof toolArgs === "string") {
+    try {
+      parsedArgs = JSON.parse(toolArgs);
+    } catch {
+      parsedArgs = null;
+    }
+  }
+
+  const paths = collectPaths(parsedArgs);
   if (paths.length > 0 && paths.every((path) => isArtifactPath(path, cwd))) {
     return null;
   }
 
   const branchName = branch || "detached HEAD";
-  const reason =
+  const reason = `The current branch "${branchName}" does not start with "copilot/".`;
+  const targetReason =
     paths.length === 0
-      ? "The edit target could not be verified as being under .spfx-copilot/."
-      : `The current branch "${branchName}" does not start with "copilot/".`;
+      ? " The edit target could not be verified as being under .spfx-copilot/."
+      : "";
   return {
     permissionDecision: "deny",
-    permissionDecisionReason: `${reason} File edits are allowed only on a copilot/<name> branch, except for .spfx-copilot/ analysis artifacts.`,
+    permissionDecisionReason: `${reason}${targetReason} File edits are allowed only on a copilot/<name> branch, except for .spfx-copilot/ analysis artifacts.`,
   };
 }
 
 async function main() {
+  let input = "";
+  try {
+    for await (const chunk of process.stdin) input += chunk;
+  } catch {
+    console.log(
+      JSON.stringify({
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          "The branch guard could not read the tool event, so the file edit was blocked.",
+      }),
+    );
+    return;
+  }
+
+  if (process.env.SPFX_GUARD_LOG) {
+    try {
+      await appendFile(
+        process.env.SPFX_GUARD_LOG,
+        input.endsWith("\n") ? input : `${input}\n`,
+      );
+    } catch (error) {
+      console.error(`Branch guard could not append its debug log: ${error}`);
+    }
+  }
+
   let event;
   try {
-    let input = "";
-    for await (const chunk of process.stdin) input += chunk;
     event = JSON.parse(input);
   } catch {
     console.log(
