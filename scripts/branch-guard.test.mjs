@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +12,27 @@ const hookPath = join(
 );
 const decide = (toolName, toolArgs, branch) =>
   decideBranchGuard({ toolName, toolArgs, branch, cwd });
+
+async function runHookWithEvent(event) {
+  const root = await mkdtemp(join(tmpdir(), "spfx-guard-event-"));
+  try {
+    execFileSync("git", ["init", "--quiet", "--initial-branch=main"], {
+      cwd: root,
+    });
+    const result = spawnSync(process.execPath, [hookPath], {
+      cwd: root,
+      encoding: "utf8",
+      input: JSON.stringify({ ...event, cwd: root }),
+    });
+    return {
+      result,
+      cleanup: () => rm(root, { recursive: true, force: true }),
+    };
+  } catch (error) {
+    await rm(root, { recursive: true, force: true });
+    throw error;
+  }
+}
 
 test("allows edits on copilot branches", () => {
   expect(decide("edit", { path: "src/App.tsx" }, "copilot/example")).toBeNull();
@@ -118,5 +139,41 @@ test("appends the raw hook event when debug logging is enabled", async () => {
     expect(await readFile(logPath, "utf8")).toBe(`${rawEvent}\n`);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("reads snake_case VS Code tool payloads", async () => {
+  const { result, cleanup } = await runHookWithEvent({
+    tool_name: "edit",
+    tool_input: '{"path":"src/App.tsx"}',
+  });
+
+  try {
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      permissionDecision: "deny",
+      permissionDecisionReason: expect.stringContaining(
+        'current branch "main" does not start with "copilot/"',
+      ),
+    });
+  } finally {
+    await cleanup();
+  }
+});
+
+test("denies events without a tool name", async () => {
+  const { result, cleanup } = await runHookWithEvent({
+    tool_input: { path: "src/App.tsx" },
+  });
+
+  try {
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      permissionDecision: "deny",
+      permissionDecisionReason:
+        "The branch guard could not identify the tool name, so the file edit was blocked.",
+    });
+  } finally {
+    await cleanup();
   }
 });

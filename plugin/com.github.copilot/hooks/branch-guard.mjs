@@ -163,8 +163,21 @@ async function main() {
     return;
   }
 
+  const toolName = event?.toolName ?? event?.tool_name;
+  const toolArgs = event?.toolArgs ?? event?.tool_input;
+  if (typeof toolName !== "string" || toolName.trim() === "") {
+    console.log(
+      JSON.stringify({
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          "The branch guard could not identify the tool name, so the file edit was blocked.",
+      }),
+    );
+    return;
+  }
+
   const cwd =
-    typeof event.cwd === "string" && isAbsolute(event.cwd)
+    typeof event?.cwd === "string" && isAbsolute(event.cwd)
       ? event.cwd
       : process.cwd();
   let branch = "";
@@ -179,8 +192,8 @@ async function main() {
   }
 
   const decision = decideBranchGuard({
-    toolName: event.toolName,
-    toolArgs: event.toolArgs,
+    toolName,
+    toolArgs,
     branch,
     cwd,
   });
