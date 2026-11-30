@@ -1,0 +1,69 @@
+export interface AnalysisArtifact {
+  schemaVersion: "1.0.0";
+  webpart: string;
+  properties: PropertyFinding[];
+  dataAccess: DataAccessFinding[];
+  apiPermissions: PermissionFinding[];
+  interactivity: InteractivityFinding[];
+  hostCoupling: HostCouplingFinding[];
+  uxFiles: FileFinding[];
+  hostFiles: FileFinding[];
+}
+export interface PropertyFinding {
+  name: string;
+  type: string;
+  default?: unknown;
+  /**
+   * @minItems 1
+   */
+  evidence: [Evidence, ...Evidence[]];
+}
+export interface Evidence {
+  file: string;
+  startLine: number;
+  endLine: number;
+}
+export interface DataAccessFinding {
+  client:
+    | "SPHttpClient"
+    | "MSGraphClientV3"
+    | "AadHttpClient"
+    | "PnPjs"
+    | "fetch";
+  operation: string;
+  /**
+   * @minItems 1
+   */
+  evidence: [Evidence, ...Evidence[]];
+}
+export interface PermissionFinding {
+  permission: string;
+  /**
+   * @minItems 1
+   */
+  evidence: [Evidence, ...Evidence[]];
+}
+export interface InteractivityFinding {
+  kind: string;
+  description: string;
+  /**
+   * @minItems 1
+   */
+  evidence: [Evidence, ...Evidence[]];
+}
+export interface HostCouplingFinding {
+  kind: string;
+  depth: number;
+  /**
+   * @minItems 1
+   */
+  evidence: [Evidence, ...Evidence[]];
+}
+export interface FileFinding {
+  path: string;
+  role: string;
+  /**
+   * @minItems 1
+   */
+  evidence: [Evidence, ...Evidence[]];
+}

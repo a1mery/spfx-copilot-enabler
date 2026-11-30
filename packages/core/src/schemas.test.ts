@@ -1,0 +1,227 @@
+import { expect, test } from "vitest";
+import {
+  validateAnalysis,
+  validateDetect,
+  validatePlan,
+  validateReport,
+  validateTriage,
+} from "./schemas.js";
+
+const evidence = [{ file: "src/webpart.ts", startLine: 1, endLine: 2 }];
+
+const examples: {
+  name: string;
+  validate: (value: unknown) => boolean;
+  valid: Record<string, unknown>;
+  omittedRequiredField: string;
+}[] = [
+  {
+    name: "detect",
+    validate: validateDetect,
+    omittedRequiredField: "components",
+    valid: {
+      schemaVersion: "1.0.0",
+      project: "sample",
+      spfxVersion: "1.24.2",
+      reactVersion: "18.3.1",
+      fluentUiVersion: "9.0.0",
+      pnpjsVersion: null,
+      selectedWebpart: "sample",
+      components: [
+        {
+          alias: "sample",
+          name: "Sample",
+          type: "WebPart",
+          evidence,
+        },
+      ],
+      teamsHosts: [{ host: "TeamsTab", evidence }],
+      copilotComponents: [],
+    },
+  },
+  {
+    name: "analysis",
+    validate: validateAnalysis,
+    omittedRequiredField: "properties",
+    valid: {
+      schemaVersion: "1.0.0",
+      webpart: "sample",
+      properties: [
+        { name: "title", type: "string", default: "Title", evidence },
+      ],
+      dataAccess: [{ client: "fetch", operation: "GET /items", evidence }],
+      apiPermissions: [{ permission: "Sites.Read.All", evidence }],
+      interactivity: [{ kind: "submit", description: "Save item", evidence }],
+      hostCoupling: [{ kind: "displayMode", depth: 1, evidence }],
+      uxFiles: [{ path: "src/shared/App.tsx", role: "component", evidence }],
+      hostFiles: [{ path: "src/webpart.ts", role: "adapter", evidence }],
+    },
+  },
+  {
+    name: "triage",
+    validate: validateTriage,
+    omittedRequiredField: "rubricVersion",
+    valid: {
+      schemaVersion: "1.0.0",
+      webpart: "sample",
+      rubricVersion: "v1",
+      score: 75,
+      effort: "Medium",
+      verdict: "Add with redesign",
+      reasons: [
+        {
+          signal: "data access",
+          points: 15,
+          description: "Reads business data",
+          evidence,
+        },
+      ],
+      llmReview: null,
+      tools: [],
+      propertyMapping: [],
+    },
+  },
+  {
+    name: "plan",
+    validate: validatePlan,
+    omittedRequiredField: "approvedBy",
+    valid: {
+      schemaVersion: "1.0.0",
+      webpart: "sample",
+      verdict: "Don't add",
+      tools: [
+        {
+          name: "getItems",
+          description: "Retrieve items",
+          inputSchema: { type: "object", properties: {} },
+          displayModes: ["inline", "fullscreen"],
+        },
+      ],
+      propertyMapping: [
+        ...["toolInput", "hostDerived", "sharedDefault", "webpartOnly"].map(
+          (category) => ({
+            property: category,
+            category,
+            mapping: `Map as ${category}`,
+            evidence,
+          }),
+        ),
+      ],
+      displayModeMapping: {
+        Compact: "Inline Copilot and default webpart",
+        Full: "Full screen Copilot and full-width webpart",
+      },
+      agentInstructions: ["Use the selected tool to answer the user."],
+      teamsHostsToRemove: ["TeamsTab"],
+      filesToMoveToShared: ["src/webparts/sample/components/App.tsx"],
+      approved: true,
+      approvedBy: "reviewer@example.com",
+      approvedAt: "2026-11-30T12:00:00Z",
+      override: { reason: "User explicitly approved the plan." },
+    },
+  },
+  {
+    name: "report",
+    validate: validateReport,
+    omittedRequiredField: "buildStatus",
+    valid: {
+      schemaVersion: "1.0.0",
+      status: "Ready with TODOs",
+      verdict: "Add Copilot UX",
+      score: 80,
+      effort: "Low",
+      reasons: [{ description: "Good fit", evidence }],
+      tools: [],
+      propertyMapping: [],
+      agentInstructions: ["Use the tool."],
+      commits: [{ hash: "abc123", message: "refactor: extract UX", files: [] }],
+      webpartRegressionCheck: { status: "Passed", behaviorChanges: [] },
+      todos: [
+        { file: "src/TODO.ts", reason: "Review generated code", evidence },
+      ],
+      buildStatus: "Passed",
+      deploymentAndTestSteps: ["Install the agent."],
+      overrides: [],
+    },
+  },
+];
+
+test.each(examples)("$name accepts a valid artifact", ({ validate, valid }) => {
+  expect(validate(valid)).toBe(true);
+});
+
+test.each(examples)(
+  "$name rejects an unsupported schema version",
+  ({ validate, valid }) => {
+    expect(validate({ ...valid, schemaVersion: "2.0.0" })).toBe(false);
+  },
+);
+
+test.each(examples)(
+  "$name rejects an artifact missing a required field",
+  ({ validate, valid, omittedRequiredField }) => {
+    const invalid = Object.fromEntries(
+      Object.entries(valid).filter(([key]) => key !== omittedRequiredField),
+    );
+    expect(validate(invalid)).toBe(false);
+  },
+);
+
+test("report cannot be ready when its build failed", () => {
+  const report = examples.find((example) => example.name === "report")!;
+  expect(
+    report.validate({
+      ...report.valid,
+      buildStatus: "Failed",
+      status: "Ready",
+    }),
+  ).toBe(false);
+});
+
+test("plan rejects approval without approver identity", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const missingApprover = Object.fromEntries(
+    Object.entries(plan.valid).filter(([key]) => key !== "approvedBy"),
+  );
+  expect(plan.validate(missingApprover)).toBe(false);
+});
+
+test("plan rejects approval without an approval timestamp", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const missingTimestamp = Object.fromEntries(
+    Object.entries(plan.valid).filter(([key]) => key !== "approvedAt"),
+  );
+  expect(plan.validate(missingTimestamp)).toBe(false);
+});
+
+test("plan rejects an invalid approval timestamp", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  expect(plan.validate({ ...plan.valid, approvedAt: "not-a-date" })).toBe(
+    false,
+  );
+});
+
+test("plan rejects an approved Don't add verdict without an override", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const missingOverride = Object.fromEntries(
+    Object.entries(plan.valid).filter(([key]) => key !== "override"),
+  );
+  expect(plan.validate(missingOverride)).toBe(false);
+});
+
+test("plan rejects Compact and Full tool display modes", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  expect(
+    plan.validate({
+      ...plan.valid,
+      tools: [
+        {
+          name: "getItems",
+          description: "Retrieve items",
+          inputSchema: { type: "object", properties: {} },
+          displayModes: ["Compact"],
+        },
+      ],
+    }),
+  ).toBe(false);
+});

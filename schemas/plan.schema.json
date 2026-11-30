@@ -1,0 +1,142 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://spfx-copilot-enabler.dev/schemas/plan.schema.json",
+  "title": "Plan artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "webpart",
+    "verdict",
+    "tools",
+    "propertyMapping",
+    "displayModeMapping",
+    "agentInstructions",
+    "teamsHostsToRemove",
+    "filesToMoveToShared",
+    "approved"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": { "approved": { "const": true } },
+        "required": ["approved"]
+      },
+      "then": { "required": ["approvedBy", "approvedAt"] }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": { "const": "Don't add" },
+          "approved": { "const": true }
+        },
+        "required": ["verdict", "approved"]
+      },
+      "then": { "required": ["override"] }
+    }
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "webpart": { "type": "string", "minLength": 1 },
+    "verdict": {
+      "type": "string",
+      "enum": ["Add Copilot UX", "Add with redesign", "Don't add"]
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": { "$ref": "#/definitions/tool" }
+    },
+    "propertyMapping": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/propertyMapping" }
+    },
+    "displayModeMapping": { "$ref": "#/definitions/displayModeMapping" },
+    "agentInstructions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "teamsHostsToRemove": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["TeamsTab", "TeamsPersonalApp", "TeamsMeetingApp"]
+      }
+    },
+    "filesToMoveToShared": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "approved": { "type": "boolean" },
+    "approvedBy": { "type": "string", "minLength": 1 },
+    "approvedAt": { "type": "string", "format": "date-time" },
+    "override": { "$ref": "#/definitions/override" }
+  },
+  "definitions": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "startLine", "endLine"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "inputSchema", "displayModes"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "displayModes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["inline", "fullscreen"] }
+        }
+      }
+    },
+    "propertyMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["property", "category", "mapping", "evidence"],
+      "properties": {
+        "property": { "type": "string", "minLength": 1 },
+        "category": {
+          "type": "string",
+          "enum": ["toolInput", "hostDerived", "sharedDefault", "webpartOnly"]
+        },
+        "mapping": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "displayModeMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Compact", "Full"],
+      "properties": {
+        "Compact": { "type": "string", "minLength": 1 },
+        "Full": { "type": "string", "minLength": 1 }
+      }
+    },
+    "override": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason"],
+      "properties": { "reason": { "type": "string", "minLength": 1 } }
+    }
+  }
+}

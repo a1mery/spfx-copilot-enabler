@@ -1,0 +1,124 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://spfx-copilot-enabler.dev/schemas/triage.schema.json",
+  "title": "Triage artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "webpart",
+    "rubricVersion",
+    "score",
+    "effort",
+    "verdict",
+    "reasons",
+    "llmReview"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "webpart": { "type": "string", "minLength": 1 },
+    "rubricVersion": { "type": "string", "minLength": 1 },
+    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "effort": { "type": "string", "enum": ["Low", "Medium", "High"] },
+    "verdict": {
+      "type": "string",
+      "enum": ["Add Copilot UX", "Add with redesign", "Don't add"]
+    },
+    "reasons": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/reason" }
+    },
+    "llmReview": {
+      "oneOf": [{ "$ref": "#/definitions/llmReview" }, { "type": "null" }]
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 3,
+      "items": { "$ref": "#/definitions/tool" }
+    },
+    "propertyMapping": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/propertyMapping" }
+    }
+  },
+  "definitions": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "startLine", "endLine"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "reason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signal", "points", "description", "evidence"],
+      "properties": {
+        "signal": { "type": "string", "minLength": 1 },
+        "points": { "type": "integer" },
+        "description": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "llmReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adjustment", "reason", "evidence"],
+      "properties": {
+        "adjustment": { "type": "integer", "minimum": -15, "maximum": 15 },
+        "reason": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "inputSchema", "displayModes"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "displayModes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["inline", "fullscreen"] }
+        }
+      }
+    },
+    "propertyMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["property", "category", "mapping", "evidence"],
+      "properties": {
+        "property": { "type": "string", "minLength": 1 },
+        "category": {
+          "type": "string",
+          "enum": ["toolInput", "hostDerived", "sharedDefault", "webpartOnly"]
+        },
+        "mapping": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    }
+  }
+}

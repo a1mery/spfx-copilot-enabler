@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://spfx-copilot-enabler.dev/schemas/detect.schema.json",
+  "title": "Detect artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "project",
+    "spfxVersion",
+    "reactVersion",
+    "fluentUiVersion",
+    "pnpjsVersion",
+    "components",
+    "teamsHosts",
+    "copilotComponents"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "spfxVersion": { "type": "string", "minLength": 1 },
+    "reactVersion": { "type": "string", "minLength": 1 },
+    "fluentUiVersion": { "type": ["string", "null"] },
+    "pnpjsVersion": { "type": ["string", "null"] },
+    "selectedWebpart": { "type": ["string", "null"] },
+    "components": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/component" }
+    },
+    "teamsHosts": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/teamsHost" }
+    },
+    "copilotComponents": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/copilotComponent" }
+    }
+  },
+  "definitions": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "startLine", "endLine"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alias", "name", "type", "evidence"],
+      "properties": {
+        "alias": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "type": {
+          "type": "string",
+          "enum": ["WebPart", "Extension", "Library"]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "teamsHost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "evidence"],
+      "properties": {
+        "host": {
+          "type": "string",
+          "enum": ["TeamsTab", "TeamsPersonalApp", "TeamsMeetingApp"]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "copilotComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "targetWebpart", "evidence"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "targetWebpart": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    }
+  }
+}

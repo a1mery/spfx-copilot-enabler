@@ -1,0 +1,54 @@
+import { Ajv, type ValidateFunction } from "ajv";
+import addFormatsModule from "ajv-formats";
+import analysisSchema from "../../../schemas/analysis.schema.json" with { type: "json" };
+import detectSchema from "../../../schemas/detect.schema.json" with { type: "json" };
+import planSchema from "../../../schemas/plan.schema.json" with { type: "json" };
+import reportSchema from "../../../schemas/report.schema.json" with { type: "json" };
+import triageSchema from "../../../schemas/triage.schema.json" with { type: "json" };
+import type { AnalysisArtifact } from "./artifact-types/analysis.js";
+import type { DetectArtifact } from "./artifact-types/detect.js";
+import type { PlanArtifact } from "./artifact-types/plan.js";
+import type { ReportArtifact } from "./artifact-types/report.js";
+import type { TriageArtifact } from "./artifact-types/triage.js";
+
+const ajv = new Ajv({ allErrors: true });
+addFormatsModule.default(ajv);
+
+const detectValidator: ValidateFunction<DetectArtifact> =
+  ajv.compile<DetectArtifact>(detectSchema);
+const analysisValidator: ValidateFunction<AnalysisArtifact> =
+  ajv.compile<AnalysisArtifact>(analysisSchema);
+const triageValidator: ValidateFunction<TriageArtifact> =
+  ajv.compile<TriageArtifact>(triageSchema);
+const planValidator: ValidateFunction<PlanArtifact> =
+  ajv.compile<PlanArtifact>(planSchema);
+const reportValidator: ValidateFunction<ReportArtifact> =
+  ajv.compile<ReportArtifact>(reportSchema);
+
+export function validateDetect(value: unknown): value is DetectArtifact {
+  return detectValidator(value);
+}
+
+export function validateAnalysis(value: unknown): value is AnalysisArtifact {
+  return analysisValidator(value);
+}
+
+export function validateTriage(value: unknown): value is TriageArtifact {
+  return triageValidator(value);
+}
+
+export function validatePlan(value: unknown): value is PlanArtifact {
+  return planValidator(value);
+}
+
+export function validateReport(value: unknown): value is ReportArtifact {
+  return reportValidator(value);
+}
+
+export type {
+  AnalysisArtifact,
+  DetectArtifact,
+  PlanArtifact,
+  ReportArtifact,
+  TriageArtifact,
+};
