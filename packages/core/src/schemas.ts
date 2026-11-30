@@ -1,4 +1,5 @@
 import { Ajv, type ValidateFunction } from "ajv";
+import addFormatsModule from "ajv-formats";
 import analysisSchema from "../../../schemas/analysis.schema.json" with { type: "json" };
 import detectSchema from "../../../schemas/detect.schema.json" with { type: "json" };
 import planSchema from "../../../schemas/plan.schema.json" with { type: "json" };
@@ -11,6 +12,7 @@ import type { ReportArtifact } from "./artifact-types/report.js";
 import type { TriageArtifact } from "./artifact-types/triage.js";
 
 const ajv = new Ajv({ allErrors: true });
+addFormatsModule.default(ajv);
 
 const detectValidator: ValidateFunction<DetectArtifact> =
   ajv.compile<DetectArtifact>(detectSchema);

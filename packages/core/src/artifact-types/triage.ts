@@ -1,16 +1,18 @@
 export interface TriageArtifact {
   schemaVersion: "1.0.0";
+  webpart: string;
+  rubricVersion: string;
   score: number;
   effort: "Low" | "Medium" | "High";
   verdict: "Add Copilot UX" | "Add with redesign" | "Don't add";
   reasons: Reason[];
-  llmReview?: LlmReview;
+  llmReview: LlmReview | null;
   /**
-   * @minItems 1
+   * @minItems 0
    * @maxItems 3
    */
-  tools: [Tool] | [Tool, Tool] | [Tool, Tool, Tool];
-  propertyMapping: PropertyMapping[];
+  tools?: [] | [Tool] | [Tool, Tool] | [Tool, Tool, Tool];
+  propertyMapping?: PropertyMapping[];
 }
 export interface Reason {
   signal: string;
@@ -43,7 +45,7 @@ export interface Tool {
   /**
    * @minItems 1
    */
-  displayModes: ["Compact" | "Full", ...("Compact" | "Full")[]];
+  displayModes: ["inline" | "fullscreen", ...("inline" | "fullscreen")[]];
 }
 export interface PropertyMapping {
   property: string;

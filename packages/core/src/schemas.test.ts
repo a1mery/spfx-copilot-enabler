@@ -60,9 +60,11 @@ const examples: {
   {
     name: "triage",
     validate: validateTriage,
-    omittedRequiredField: "tools",
+    omittedRequiredField: "rubricVersion",
     valid: {
       schemaVersion: "1.0.0",
+      webpart: "sample",
+      rubricVersion: "v1",
       score: 75,
       effort: "Medium",
       verdict: "Add with redesign",
@@ -74,37 +76,25 @@ const examples: {
           evidence,
         },
       ],
-      llmReview: { adjustment: 0, reason: "No adjustment", evidence },
-      tools: [
-        {
-          name: "getItems",
-          description: "Retrieve items",
-          inputSchema: { type: "object", properties: {} },
-          displayModes: ["Compact", "Full"],
-        },
-      ],
-      propertyMapping: [
-        {
-          property: "title",
-          category: "toolInput",
-          mapping: "Tool parameter",
-          evidence,
-        },
-      ],
+      llmReview: null,
+      tools: [],
+      propertyMapping: [],
     },
   },
   {
     name: "plan",
     validate: validatePlan,
-    omittedRequiredField: "approved",
+    omittedRequiredField: "approvedBy",
     valid: {
       schemaVersion: "1.0.0",
+      webpart: "sample",
+      verdict: "Don't add",
       tools: [
         {
           name: "getItems",
           description: "Retrieve items",
           inputSchema: { type: "object", properties: {} },
-          displayModes: ["Compact", "Full"],
+          displayModes: ["inline", "fullscreen"],
         },
       ],
       propertyMapping: [
@@ -125,6 +115,9 @@ const examples: {
       teamsHostsToRemove: ["TeamsTab"],
       filesToMoveToShared: ["src/webparts/sample/components/App.tsx"],
       approved: true,
+      approvedBy: "reviewer@example.com",
+      approvedAt: "2026-11-30T12:00:00Z",
+      override: { reason: "User explicitly approved the plan." },
     },
   },
   {
@@ -181,6 +174,48 @@ test("report cannot be ready when its build failed", () => {
       ...report.valid,
       buildStatus: "Failed",
       status: "Ready",
+    }),
+  ).toBe(false);
+});
+
+test("plan rejects approval without approver identity", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const { approvedBy: _approvedBy, ...missingApprover } = plan.valid;
+  expect(plan.validate(missingApprover)).toBe(false);
+});
+
+test("plan rejects approval without an approval timestamp", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const { approvedAt: _approvedAt, ...missingTimestamp } = plan.valid;
+  expect(plan.validate(missingTimestamp)).toBe(false);
+});
+
+test("plan rejects an invalid approval timestamp", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  expect(plan.validate({ ...plan.valid, approvedAt: "not-a-date" })).toBe(
+    false,
+  );
+});
+
+test("plan rejects an approved Don't add verdict without an override", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const { override: _override, ...missingOverride } = plan.valid;
+  expect(plan.validate(missingOverride)).toBe(false);
+});
+
+test("plan rejects Compact and Full tool display modes", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  expect(
+    plan.validate({
+      ...plan.valid,
+      tools: [
+        {
+          name: "getItems",
+          description: "Retrieve items",
+          inputSchema: { type: "object", properties: {} },
+          displayModes: ["Compact"],
+        },
+      ],
     }),
   ).toBe(false);
 });

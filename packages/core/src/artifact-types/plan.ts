@@ -1,5 +1,9 @@
-export interface PlanArtifact {
+export type PlanArtifact = {
+  [k: string]: unknown;
+} & {
   schemaVersion: "1.0.0";
+  webpart: string;
+  verdict: "Add Copilot UX" | "Add with redesign" | "Don't add";
   /**
    * @minItems 1
    * @maxItems 3
@@ -11,7 +15,11 @@ export interface PlanArtifact {
   teamsHostsToRemove: ("TeamsTab" | "TeamsPersonalApp" | "TeamsMeetingApp")[];
   filesToMoveToShared: string[];
   approved: boolean;
-}
+  approvedBy?: string;
+  approvedAt?: string;
+  override?: Override;
+};
+
 export interface Tool {
   name: string;
   description: string;
@@ -21,7 +29,7 @@ export interface Tool {
   /**
    * @minItems 1
    */
-  displayModes: ["Compact" | "Full", ...("Compact" | "Full")[]];
+  displayModes: ["inline" | "fullscreen", ...("inline" | "fullscreen")[]];
 }
 export interface PropertyMapping {
   property: string;
@@ -40,4 +48,7 @@ export interface Evidence {
 export interface DisplayModeMapping {
   Compact: string;
   Full: string;
+}
+export interface Override {
+  reason: string;
 }
