@@ -13477,6 +13477,7 @@ var report_schema_default = {
     "propertyMapping",
     "agentInstructions",
     "commits",
+    "branchDiffStat",
     "webpartRegressionCheck",
     "todos",
     "buildStatus",
@@ -13488,9 +13489,17 @@ var report_schema_default = {
       {
         properties: {
           status: { enum: ["Ready", "Ready with TODOs"] },
-          buildStatus: { enum: ["Failed", "Not run"] }
+          buildStatus: { const: "Failed" }
         },
         required: ["status", "buildStatus"]
+      },
+      {
+        properties: {
+          status: { enum: ["Ready", "Ready with TODOs"] },
+          verdict: { not: { const: "Don't add" } },
+          buildStatus: { const: "Not run" }
+        },
+        required: ["status", "verdict", "buildStatus"]
       }
     ]
   },
@@ -13499,6 +13508,7 @@ var report_schema_default = {
     status: {
       type: "string",
       enum: [
+        "Not added",
         "Ready",
         "Ready with TODOs",
         "Failed at Detect",
@@ -13508,6 +13518,7 @@ var report_schema_default = {
         "Failed at Baseline",
         "Failed at Extract",
         "Failed at Copilot component",
+        "Failed at Generate",
         "Failed at Report"
       ]
     },
@@ -13515,8 +13526,15 @@ var report_schema_default = {
       type: "string",
       enum: ["Add Copilot UX", "Add with redesign", "Don't add"]
     },
-    score: { type: "integer", minimum: 0, maximum: 100 },
-    effort: { type: "string", enum: ["Low", "Medium", "High"] },
+    score: {
+      type: ["integer", "null"],
+      minimum: 0,
+      maximum: 100
+    },
+    effort: {
+      type: ["string", "null"],
+      enum: ["Low", "Medium", "High", null]
+    },
     reasons: {
       type: "array",
       items: { $ref: "#/definitions/reason" }
@@ -13537,6 +13555,7 @@ var report_schema_default = {
       type: "array",
       items: { $ref: "#/definitions/commit" }
     },
+    branchDiffStat: { type: "string" },
     webpartRegressionCheck: { $ref: "#/definitions/regressionCheck" },
     todos: {
       type: "array",
@@ -13595,7 +13614,7 @@ var report_schema_default = {
           type: "array",
           minItems: 1,
           uniqueItems: true,
-          items: { type: "string", enum: ["Compact", "Full"] }
+          items: { type: "string", enum: ["inline", "fullscreen"] }
         }
       }
     },

@@ -1,6 +1,7 @@
 export interface ReportArtifact {
   schemaVersion: "1.0.0";
   status:
+    | "Not added"
     | "Ready"
     | "Ready with TODOs"
     | "Failed at Detect"
@@ -10,15 +11,17 @@ export interface ReportArtifact {
     | "Failed at Baseline"
     | "Failed at Extract"
     | "Failed at Copilot component"
+    | "Failed at Generate"
     | "Failed at Report";
   verdict: "Add Copilot UX" | "Add with redesign" | "Don't add";
-  score: number;
-  effort: "Low" | "Medium" | "High";
+  score: number | null;
+  effort: "Low" | "Medium" | "High" | null;
   reasons: Reason[];
   tools: Tool[];
   propertyMapping: PropertyMapping[];
   agentInstructions: string[];
   commits: Commit[];
+  branchDiffStat: string;
   webpartRegressionCheck: RegressionCheck;
   todos: Todo[];
   buildStatus: "Passed" | "Failed" | "Not run";
@@ -46,7 +49,7 @@ export interface Tool {
   /**
    * @minItems 1
    */
-  displayModes: ["Compact" | "Full", ...("Compact" | "Full")[]];
+  displayModes: ["inline" | "fullscreen", ...("inline" | "fullscreen")[]];
 }
 export interface PropertyMapping {
   property: string;
