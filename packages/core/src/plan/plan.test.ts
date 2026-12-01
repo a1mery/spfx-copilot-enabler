@@ -116,7 +116,11 @@ function triage(
         evidence,
       },
     ],
-    llmReview: null,
+    llmReview: {
+      adjustment: 0,
+      reason: "The rubric score and verdict are appropriate.",
+      evidence,
+    },
     tools:
       verdict === "Don't add"
         ? []
@@ -146,7 +150,10 @@ function triage(
 }
 
 function createPlan(verdict?: TriageArtifact["verdict"]): PlanArtifact {
-  return initializePlan(triage(verdict), analysis, detect);
+  return {
+    ...initializePlan(triage(verdict), analysis, detect),
+    agentInstructions: ["Use the tool to answer the user's request."],
+  };
 }
 
 test("initializes an unapproved plan from triage and selected artifacts", () => {
@@ -181,6 +188,12 @@ test("rejects triage and analysis artifacts for another selected webpart", () =>
       selectedWebpart: "other",
     }),
   ).toThrow("Triage and analysis artifacts must target the selected webpart.");
+});
+
+test("requires a completed triage review before plan initialization", () => {
+  expect(() =>
+    initializePlan({ ...triage(), llmReview: null }, analysis, detect),
+  ).toThrow("Run the triage review (spfx-triage) before creating the plan.");
 });
 
 test("requires unique tool names and one mapping per analyzed property", () => {
@@ -237,10 +250,54 @@ test("approves only valid plans and requires a Don't add override", () => {
     approvePlan(dontAdd, triage("Don't add"), analysis, detect, "Reviewer"),
   ).toThrow('A "Don\'t add" verdict requires an override reason');
   dontAdd.override = { reason: "The user explicitly requests an override." };
+  dontAdd.tools = [];
+  dontAdd.approved = true;
+  dontAdd.approvedBy = "Reviewer";
+  dontAdd.approvedAt = "2026-12-01T12:00:00.000Z";
+  expect(validatePlan(dontAdd)).toBe(true);
+  expect(() =>
+    assertValidPlan(dontAdd, triage("Don't add"), analysis, detect),
+  ).toThrow("An override requires between one and three tools.");
+  dontAdd.approved = false;
+  delete dontAdd.approvedBy;
+  delete dontAdd.approvedAt;
+  dontAdd.tools = [
+    {
+      name: "getSample",
+      description: "Get the sample data.",
+      inputSchema: { type: "object", properties: {} },
+      displayModes: ["inline"],
+    },
+  ];
   expect(
     approvePlan(dontAdd, triage("Don't add"), analysis, detect, "Reviewer")
       .approved,
   ).toBe(true);
+});
+
+test("requires non-empty agent instructions for plans that generate code", () => {
+  const plan = createPlan();
+  plan.agentInstructions = ["  "];
+  expect(() => assertValidPlan(plan, triage(), analysis, detect)).toThrow(
+    "Plans that generate code require at least one non-empty agent instruction.",
+  );
+
+  const dontAdd = createPlan("Don't add");
+  dontAdd.override = { reason: "The user explicitly requests an override." };
+  dontAdd.tools = [
+    {
+      name: "getSample",
+      description: "Get the sample data.",
+      inputSchema: { type: "object", properties: {} },
+      displayModes: ["inline"],
+    },
+  ];
+  dontAdd.agentInstructions = [];
+  expect(() =>
+    assertValidPlan(dontAdd, triage("Don't add"), analysis, detect),
+  ).toThrow(
+    "Plans that generate code require at least one non-empty agent instruction.",
+  );
 });
 
 test("CLI initializes, validates, and approves plan.json", async () => {
@@ -257,6 +314,10 @@ test("CLI initializes, validates, and approves plan.json", async () => {
       await readFile(join(output, "plan.json"), "utf8"),
     ) as PlanArtifact;
     expect(initialized.approved).toBe(false);
+    initialized.agentInstructions = [
+      "Use the tool to answer the user's request.",
+    ];
+    await writeFile(join(output, "plan.json"), JSON.stringify(initialized));
 
     await runPlanCommand(["validate", "--out", output]);
     await runPlanCommand(["approve", "--out", output, "--by", "Reviewer"]);
@@ -271,4 +332,39 @@ test("CLI initializes, validates, and approves plan.json", async () => {
   } finally {
     await rm(output, { recursive: true, force: true });
   }
+});
+
+test("webpart-only-good excludes existing shared UX files from migration", async () => {
+  const corpus = new URL(
+    "../../../../corpus/webpart-only-good/expected/",
+    import.meta.url,
+  );
+  const [triageArtifact, analysisArtifact, detectArtifact] = await Promise.all(
+    ["triage", "analysis", "detect"].map(
+      async (name) =>
+        JSON.parse(
+          await readFile(new URL(`${name}.json`, corpus), "utf8"),
+        ) as Record<string, unknown>,
+    ),
+  );
+  const corpusTriage = triageArtifact as unknown as TriageArtifact;
+  const corpusAnalysis = analysisArtifact as unknown as AnalysisArtifact;
+  const corpusDetect = detectArtifact as unknown as DetectArtifact;
+  corpusTriage.llmReview = {
+    adjustment: 0,
+    reason: "The rubric score and verdict are appropriate.",
+    evidence: corpusTriage.reasons[0]!.evidence,
+  };
+  corpusTriage.tools = [
+    {
+      name: "getPersonalLinks",
+      description: "Retrieve the user's personal links.",
+      inputSchema: { type: "object", properties: {} },
+      displayModes: ["inline"],
+    },
+  ];
+
+  const plan = initializePlan(corpusTriage, corpusAnalysis, corpusDetect);
+
+  expect(plan.filesToMoveToShared).toEqual([]);
 });
