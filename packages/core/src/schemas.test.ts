@@ -47,7 +47,16 @@ const examples: {
       schemaVersion: "1.0.0",
       webpart: "sample",
       properties: [
-        { name: "title", type: "string", default: "Title", evidence },
+        {
+          name: "title",
+          type: "string",
+          control: "text",
+          label: "Title",
+          options: [],
+          default: "Title",
+          unresolved: [],
+          evidence,
+        },
       ],
       dataAccess: [{ client: "fetch", operation: "GET /items", evidence }],
       apiPermissions: [{ permission: "Sites.Read.All", evidence }],
