@@ -33,5 +33,20 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: corpus/webpart-only-good/package-lock.json
-      - run: npm ci && npm run build
+      - run: npm ci && npm run bundle
+      - run: |
+          git init --quiet --initial-branch=main
+          git config user.name "Baseline CI"
+          git config user.email "baseline-ci@example.invalid"
+          git add -A
+          git commit --quiet -m "corpus fixture"
+          npm ci
+          mkdir -p "$RUNNER_TEMP/baseline-output"
+          cp expected/plan.json "$RUNNER_TEMP/baseline-output/plan.json"
+          node ../../plugin/skills/spfx-baseline/scripts/baseline.mjs \
+            --repo . \
+            --out "$RUNNER_TEMP/baseline-output" \
+            --webpart personalLinks
+          node -e 'const { readFileSync } = require("node:fs"); const baseline = JSON.parse(readFileSync(process.argv[1], "utf8")); if (baseline.tests.count < 1) throw new Error("Baseline did not count the corpus tests");' \
+            "$RUNNER_TEMP/baseline-output/baseline.json"
         working-directory: corpus/webpart-only-good

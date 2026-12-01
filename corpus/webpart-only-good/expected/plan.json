@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "personalLinks",
+  "verdict": "Add Copilot UX",
+  "tools": [
+    {
+      "name": "getPersonalLinks",
+      "description": "Retrieve the user's personal links.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "displayModes": ["inline"]
+    }
+  ],
+  "propertyMapping": [],
+  "displayModeMapping": {
+    "Compact": "Inline Copilot and default webpart",
+    "Full": "Full screen Copilot and full-width webpart"
+  },
+  "agentInstructions": ["Use the personal links tool to answer the user."],
+  "teamsHostsToRemove": [],
+  "filesToMoveToShared": [],
+  "approved": true,
+  "approvedBy": "corpus-ci",
+  "approvedAt": "2026-12-01T00:00:00Z"
+}

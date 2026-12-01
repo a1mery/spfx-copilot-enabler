@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://spfx-copilot-enabler.dev/schemas/baseline.schema.json",
+  "title": "Baseline artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "webpart", "branch", "build", "tests"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "webpart": { "type": "string", "minLength": 1 },
+    "branch": { "type": "string", "minLength": 1 },
+    "build": { "$ref": "#/definitions/commandResult" },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "exitCode", "count", "output"],
+      "properties": {
+        "status": { "enum": ["passed", "failed", "not-run"] },
+        "exitCode": { "type": ["integer", "null"] },
+        "count": { "type": "integer", "minimum": 0 },
+        "output": { "type": "string" }
+      }
+    }
+  },
+  "definitions": {
+    "commandResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "exitCode", "output"],
+      "properties": {
+        "status": { "enum": ["passed", "failed"] },
+        "exitCode": { "type": "integer" },
+        "output": { "type": "string" }
+      }
+    }
+  }
+}

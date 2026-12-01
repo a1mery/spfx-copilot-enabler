@@ -11,6 +11,7 @@ export const STEP_SKILLS = {
   "extract-shared-ux": "spfx-extract-shared-ux",
   "copilot-adapter": "spfx-copilot-adapter",
   report: "spfx-report",
+  baseline: "spfx-baseline",
 };
 
 async function entries(path) {

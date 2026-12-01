@@ -1,6 +1,7 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
+import { validatePlan } from "./schemas.js";
 
 const corpusRoot = fileURLToPath(new URL("../../../corpus/", import.meta.url));
 
@@ -134,6 +135,9 @@ test("webpart-only-good removes Copilot sources and declares a build", async () 
   const project = JSON.parse(
     await readFile(`${root}/package.json`, "utf8"),
   ) as { scripts: { build: string }; dependencies: Record<string, string> };
+  const baselinePlan: unknown = JSON.parse(
+    await readFile(`${root}/expected/plan.json`, "utf8"),
+  );
   const webpart = await readFile(
     `${root}/src/webparts/personalLinks/PersonalLinksWebPart.ts`,
     "utf8",
@@ -146,6 +150,7 @@ test("webpart-only-good removes Copilot sources and declares a build", async () 
   expect(files.some((file) => file.includes("/copilot/"))).toBe(false);
   expect(files.some((file) => file.includes("copilotComponents"))).toBe(false);
   expect(project.scripts.build).toContain("heft");
+  expect(validatePlan(baselinePlan)).toBe(true);
   expect(project.dependencies["@microsoft/sp-webpart-base"]).toBe("1.24.2");
   expect(webpart).toContain("PropertyPaneDropdown('experienceMode'");
   expect(webpart).toContain("PropertyPaneDropdown('linksPerPage'");
