@@ -13865,6 +13865,11 @@ function initializePlan(triage, analysis, detect) {
     throw new Error("Input detect artifact does not match its schema.");
   }
   const reviewedTriage = triage;
+  if (reviewedTriage.llmReview === null) {
+    throw new Error(
+      "Run the triage review (spfx-triage) before creating the plan."
+    );
+  }
   const analyzed = analysis;
   const detected = detect;
   if (!detected.selectedWebpart) {
@@ -13889,7 +13894,7 @@ function initializePlan(triage, analysis, detect) {
     },
     agentInstructions: [],
     teamsHostsToRemove,
-    filesToMoveToShared: analyzed.uxFiles.map(({ path }) => path),
+    filesToMoveToShared: analyzed.uxFiles.map(({ path }) => path).filter((path) => !path.startsWith("src/shared/")),
     approved: false
   };
   if (!validatePlan(plan)) {
@@ -13929,6 +13934,14 @@ function assertValidPlan(plan, triage, analysis, detect) {
   }
   if (new Set(artifact.tools.map(({ name }) => name)).size !== artifact.tools.length) {
     throw new Error("Tool names must be unique.");
+  }
+  if (artifact.override && artifact.tools.length === 0) {
+    throw new Error("An override requires between one and three tools.");
+  }
+  if ((artifact.verdict !== "Don't add" || artifact.override) && !artifact.agentInstructions.some((instruction) => instruction.trim())) {
+    throw new Error(
+      "Plans that generate code require at least one non-empty agent instruction."
+    );
   }
   const properties = analyzed.properties.map(({ name }) => name);
   const mappedProperties = artifact.propertyMapping.map(
