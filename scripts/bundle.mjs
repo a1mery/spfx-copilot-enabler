@@ -7,6 +7,7 @@ export const STEP_SKILLS = {
   detect: "spfx-analyze",
   analyze: "spfx-analyze",
   triage: "spfx-triage",
+  "validate-triage": "spfx-triage",
   "extract-shared-ux": "spfx-extract-shared-ux",
   "copilot-adapter": "spfx-copilot-adapter",
   report: "spfx-report",
