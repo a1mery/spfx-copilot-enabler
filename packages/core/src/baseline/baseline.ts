@@ -1,0 +1,202 @@
+import { execFile as execFileCallback, spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import type { BaselineArtifact } from "../artifact-types/baseline.js";
+
+const execFile = promisify(execFileCallback);
+
+interface BaselineOptions {
+  repo: string;
+  webpart: string;
+}
+
+interface CommandResult {
+  exitCode: number;
+  output: string;
+}
+
+interface TestSummary {
+  count: number;
+  status?: "passed" | "failed";
+}
+
+async function git(repo: string, args: string[]): Promise<string> {
+  const { stdout } = await execFile("git", ["-C", repo, ...args], {
+    encoding: "utf8",
+  });
+  return stdout;
+}
+
+function last200Lines(output: string): string {
+  const lines = output.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  return lines.slice(-200).join("\n");
+}
+
+function runCommand(
+  command: string,
+  args: string[],
+  cwd: string,
+): Promise<CommandResult> {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    let spawnError: Error | undefined;
+    child.stdout.on("data", (chunk: Buffer) => {
+      output += chunk.toString();
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      output += chunk.toString();
+    });
+    child.on("error", (error) => {
+      spawnError = error;
+    });
+    child.on("close", (code) => {
+      if (spawnError) output += `${spawnError.message}\n`;
+      resolve({
+        exitCode: code ?? (spawnError ? 127 : 1),
+        output: last200Lines(output),
+      });
+    });
+  });
+}
+
+function summarizeTests(output: string): TestSummary {
+  const lines = output.split(/\r?\n/).reverse();
+  for (const line of lines) {
+    const jest = line.match(/\bTests:\s*(.*?)\s*([\d,]+)\s+total\b/i);
+    if (jest) {
+      return {
+        count: Number(jest[2]?.replaceAll(",", "")),
+        status: /\b[\d,]+\s+failed\b/i.test(jest[1] ?? "")
+          ? "failed"
+          : "passed",
+      };
+    }
+
+    const vitest = line.match(/\bTests?\s+(.+?)\s+\(([\d,]+)\)/i);
+    if (vitest) {
+      return {
+        count: Number(vitest[2]?.replaceAll(",", "")),
+        status: /\b[\d,]+\s+failed\b/i.test(vitest[1] ?? "")
+          ? "failed"
+          : "passed",
+      };
+    }
+  }
+
+  const mochaPassing = output.match(/^\s*(\d+)\s+passing\b/gim);
+  const mochaFailing = output.match(/^\s*(\d+)\s+failing\b/gim);
+  const mochaPending = output.match(/^\s*(\d+)\s+pending\b/gim);
+  if (mochaPassing || mochaFailing || mochaPending) {
+    const total = [
+      ...(mochaPassing ?? []),
+      ...(mochaFailing ?? []),
+      ...(mochaPending ?? []),
+    ].reduce(
+      (count, result) => count + Number(result.match(/\d+/)?.[0] ?? 0),
+      0,
+    );
+    return {
+      count: total,
+      status: mochaFailing ? "failed" : "passed",
+    };
+  }
+
+  return { count: 0 };
+}
+
+function hasTestsInBuild(buildScript: string): boolean {
+  return /\bheft\s+test\b|\bnpm\s+test\b|\b(?:pnpm|yarn)\s+test\b/i.test(
+    buildScript,
+  );
+}
+
+export async function runBaseline({
+  repo,
+  webpart,
+}: BaselineOptions): Promise<BaselineArtifact> {
+  if (!webpart || webpart.includes("/")) {
+    throw new Error("Provide a valid webpart alias without slashes.");
+  }
+
+  const root = (await git(repo, ["rev-parse", "--show-toplevel"])).trim();
+  const packageJson = JSON.parse(
+    await readFile(join(root, "package.json"), "utf8"),
+  ) as { scripts?: Record<string, string> };
+  const scripts = packageJson.scripts ?? {};
+  const branch = `copilot/${webpart}`;
+  await git(root, ["check-ref-format", "--branch", branch]);
+
+  const status = await git(root, ["status", "--porcelain"]);
+  if (status.length > 0) {
+    throw new Error(
+      "The git working tree is dirty. Commit or discard changes first.",
+    );
+  }
+
+  const branches = await git(root, [
+    "for-each-ref",
+    "--format=%(refname:short)",
+    "refs/heads",
+    "refs/remotes",
+  ]);
+  if (
+    branches
+      .split(/\r?\n/)
+      .some(
+        (existing) => existing === branch || existing.endsWith(`/${branch}`),
+      )
+  ) {
+    throw new Error(`Branch already exists: ${branch}`);
+  }
+
+  await git(root, ["switch", "-c", branch]);
+
+  const buildCommand = scripts.build ? "npm" : "heft";
+  const buildArgs = scripts.build ? ["run", "build"] : ["build"];
+  const buildRun = await runCommand(buildCommand, buildArgs, root);
+  const build = {
+    status: buildRun.exitCode === 0 ? ("passed" as const) : ("failed" as const),
+    exitCode: buildRun.exitCode,
+    output: buildRun.output,
+  };
+  const buildRunsTests = hasTestsInBuild(scripts.build ?? "");
+
+  let tests: BaselineArtifact["tests"] = {
+    status: "not-run",
+    exitCode: null,
+    count: 0,
+    output: "",
+  };
+  if (buildRun.exitCode === 0 && scripts.test && !buildRunsTests) {
+    const testRun = await runCommand("npm", ["test"], root);
+    tests = {
+      status: testRun.exitCode === 0 ? "passed" : "failed",
+      exitCode: testRun.exitCode,
+      count: summarizeTests(testRun.output).count,
+      output: testRun.output,
+    };
+  } else if (buildRunsTests) {
+    const summary = summarizeTests(buildRun.output);
+    tests = {
+      status:
+        summary.status ?? (buildRun.exitCode === 0 ? "passed" : "not-run"),
+      exitCode: null,
+      count: summary.count,
+      output: buildRun.output,
+    };
+  }
+
+  return {
+    schemaVersion: "1.0.0",
+    webpart,
+    branch,
+    build,
+    tests,
+  };
+}

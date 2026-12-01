@@ -33,5 +33,16 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: corpus/webpart-only-good/package-lock.json
-      - run: npm ci && npm run build
+      - run: npm ci && npm run bundle
+      - run: |
+          git init --quiet --initial-branch=main
+          git config user.name "Baseline CI"
+          git config user.email "baseline-ci@example.invalid"
+          git add -A
+          git commit --quiet -m "corpus fixture"
+          npm ci
+          node ../../plugin/skills/spfx-baseline/scripts/baseline.mjs \
+            --repo . \
+            --out "$RUNNER_TEMP/baseline-output" \
+            --webpart personalLinks
         working-directory: corpus/webpart-only-good

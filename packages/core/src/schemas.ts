@@ -1,11 +1,13 @@
 import { Ajv, type ValidateFunction } from "ajv";
 import addFormatsModule from "ajv-formats";
 import analysisSchema from "../../../schemas/analysis.schema.json" with { type: "json" };
+import baselineSchema from "../../../schemas/baseline.schema.json" with { type: "json" };
 import detectSchema from "../../../schemas/detect.schema.json" with { type: "json" };
 import planSchema from "../../../schemas/plan.schema.json" with { type: "json" };
 import reportSchema from "../../../schemas/report.schema.json" with { type: "json" };
 import triageSchema from "../../../schemas/triage.schema.json" with { type: "json" };
 import type { AnalysisArtifact } from "./artifact-types/analysis.js";
+import type { BaselineArtifact } from "./artifact-types/baseline.js";
 import type { DetectArtifact } from "./artifact-types/detect.js";
 import type { PlanArtifact } from "./artifact-types/plan.js";
 import type { ReportArtifact } from "./artifact-types/report.js";
@@ -18,6 +20,8 @@ const detectValidator: ValidateFunction<DetectArtifact> =
   ajv.compile<DetectArtifact>(detectSchema);
 const analysisValidator: ValidateFunction<AnalysisArtifact> =
   ajv.compile<AnalysisArtifact>(analysisSchema);
+const baselineValidator: ValidateFunction<BaselineArtifact> =
+  ajv.compile<BaselineArtifact>(baselineSchema);
 const triageValidator: ValidateFunction<TriageArtifact> =
   ajv.compile<TriageArtifact>(triageSchema);
 const planValidator: ValidateFunction<PlanArtifact> =
@@ -31,6 +35,10 @@ export function validateDetect(value: unknown): value is DetectArtifact {
 
 export function validateAnalysis(value: unknown): value is AnalysisArtifact {
   return analysisValidator(value);
+}
+
+export function validateBaseline(value: unknown): value is BaselineArtifact {
+  return baselineValidator(value);
 }
 
 export function validateTriage(value: unknown): value is TriageArtifact {
@@ -47,6 +55,7 @@ export function validateReport(value: unknown): value is ReportArtifact {
 
 export type {
   AnalysisArtifact,
+  BaselineArtifact,
   DetectArtifact,
   PlanArtifact,
   ReportArtifact,
