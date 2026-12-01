@@ -12946,11 +12946,11 @@ var require_dist = __commonJS({
   }
 });
 
-// packages/core/src/copilot-adapter/cli.ts
+// packages/core/src/declarative-agent/cli.ts
 import { resolve as resolve2 } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// packages/core/src/copilot-adapter/copilot-adapter.ts
+// packages/core/src/declarative-agent/declarative-agent.ts
 var import_ajv2 = __toESM(require_ajv(), 1);
 var import_ajv_formats2 = __toESM(require_dist(), 1);
 import { createHash } from "node:crypto";
@@ -12999,6 +12999,8 @@ var copilot_artifacts_schema_default = {
         instructions: { const: "$[file('instruction.txt')]" },
         conversation_starters: {
           type: "array",
+          minItems: 1,
+          maxItems: 6,
           items: {
             type: "object",
             required: ["title", "text"],
@@ -13015,7 +13017,10 @@ var copilot_artifacts_schema_default = {
             type: "object",
             required: ["id", "file"],
             properties: {
-              id: { type: "string", minLength: 1 },
+              id: {
+                type: "string",
+                pattern: "^[a-z][A-Za-z0-9]*Action$"
+              },
               file: { const: "ai-plugin.json" }
             }
           }
@@ -13038,7 +13043,7 @@ var copilot_artifacts_schema_default = {
           const: "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json"
         },
         schema_version: { const: "v2.4" },
-        namespace: { type: "string", minLength: 1 },
+        namespace: { type: "string", pattern: "^[a-z][A-Za-z0-9]*$" },
         name_for_human: { type: "string", minLength: 1 },
         description_for_human: { type: "string", minLength: 1 },
         description_for_model: { type: "string", minLength: 1 },
@@ -13069,18 +13074,38 @@ var copilot_artifacts_schema_default = {
         version: { type: "string", pattern: "^\\d+\\.\\d+\\.\\d+$" },
         id: {
           type: "string",
-          pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
         },
         developer: {
           type: "object",
-          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"]
+          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
+          properties: {
+            name: { type: "string", minLength: 1 },
+            websiteUrl: { type: "string", format: "uri" },
+            privacyUrl: { type: "string", format: "uri" },
+            termsOfUseUrl: { type: "string", format: "uri" }
+          }
         },
         icons: {
           type: "object",
           required: ["color", "outline"]
         },
-        name: { type: "object", required: ["short", "full"] },
-        description: { type: "object", required: ["short", "full"] },
+        name: {
+          type: "object",
+          required: ["short", "full"],
+          properties: {
+            short: { type: "string", minLength: 1, maxLength: 30 },
+            full: { type: "string", minLength: 1, maxLength: 100 }
+          }
+        },
+        description: {
+          type: "object",
+          required: ["short", "full"],
+          properties: {
+            short: { type: "string", minLength: 1, maxLength: 80 },
+            full: { type: "string", minLength: 1, maxLength: 4e3 }
+          }
+        },
         accentColor: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" },
         copilotAgents: {
           type: "object",
@@ -13093,7 +13118,10 @@ var copilot_artifacts_schema_default = {
                 type: "object",
                 required: ["id", "file"],
                 properties: {
-                  id: { type: "string", minLength: 1 },
+                  id: {
+                    type: "string",
+                    pattern: "^[a-z][A-Za-z0-9]*Agent$"
+                  },
                   file: { const: "declarativeAgent.json" }
                 }
               }
@@ -13515,6 +13543,7 @@ var plan_schema_default = {
     "tools",
     "propertyMapping",
     "displayModeMapping",
+    "agent",
     "agentInstructions",
     "teamsHostsToRemove",
     "filesToMoveToShared",
@@ -13566,6 +13595,7 @@ var plan_schema_default = {
       items: { $ref: "#/definitions/propertyMapping" }
     },
     displayModeMapping: { $ref: "#/definitions/displayModeMapping" },
+    agent: { $ref: "#/definitions/agent" },
     agentInstructions: {
       type: "array",
       items: { type: "string", minLength: 1 }
@@ -13643,6 +13673,41 @@ var plan_schema_default = {
       properties: {
         Compact: { type: "string", minLength: 1 },
         Full: { type: "string", minLength: 1 }
+      }
+    },
+    agent: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "displayName",
+        "shortDescription",
+        "fullDescription",
+        "conversationStarters",
+        "contactEmail"
+      ],
+      properties: {
+        displayName: { type: "string", minLength: 1 },
+        shortDescription: {
+          type: "string",
+          minLength: 1,
+          maxLength: 100
+        },
+        fullDescription: { type: "string", minLength: 1 },
+        conversationStarters: {
+          type: "array",
+          minItems: 1,
+          maxItems: 6,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["title", "text"],
+            properties: {
+              title: { type: "string", minLength: 1 },
+              text: { type: "string", minLength: 1 }
+            }
+          }
+        },
+        contactEmail: { type: "string", format: "email" }
       }
     },
     override: {
@@ -14022,7 +14087,7 @@ function validatePlan(value) {
   return planValidator(value);
 }
 
-// packages/core/src/copilot-adapter/copilot-adapter.ts
+// packages/core/src/declarative-agent/declarative-agent.ts
 var ignoredDirectories = /* @__PURE__ */ new Set([
   ".git",
   ".spfx-copilot",
@@ -14107,15 +14172,11 @@ async function findManifestFiles(directory) {
 function normalizedAlias(alias) {
   return alias.replace(/(?:WebPart|CopilotComponent)$/i, "").toLowerCase();
 }
-function webpartName(value, alias) {
-  const entries = value.preconfiguredEntries;
-  if (Array.isArray(entries) && isRecord(entries[0])) {
-    const title = entries[0].title;
-    if (isRecord(title) && typeof title.default === "string") {
-      return title.default;
-    }
-  }
-  return alias;
+function camelCaseIdentifier(alias) {
+  const words = alias.replace(/(?:WebPart|CopilotComponent)$/i, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[^a-zA-Z0-9]+/).filter(Boolean).map((word) => word.toLowerCase());
+  return words.map(
+    (word, index) => index === 0 ? word : `${word[0].toUpperCase()}${word.slice(1)}`
+  ).join("");
 }
 function manifestTools(value) {
   if (!Array.isArray(value.tools) || value.tools.length === 0) {
@@ -14325,7 +14386,7 @@ function jsonFile(path, value) {
   return { path, contents: `${JSON.stringify(value, null, 2)}
 ` };
 }
-async function generateCopilotAdapter(repoPath, outputPath) {
+async function generateDeclarativeAgent(repoPath, outputPath) {
   const repo = resolve(repoPath);
   const output = resolve(outputPath);
   const planValue = JSON.parse(
@@ -14383,57 +14444,73 @@ async function generateCopilotAdapter(repoPath, outputPath) {
       "Plan tool names must exactly match the Copilot component manifest."
     );
   }
-  const componentName = webpartName(matchingWebparts[0].value, plan.webpart);
-  const slug = plan.webpart.replace(/(?:WebPart|CopilotComponent)$/i, "").replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/[^a-zA-Z0-9-]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
-  const agentId = `${slug}Agent`;
-  const actionId = `${slug}Action`;
-  const toolNames = tools.map(({ name }) => name);
+  const agent = plan.agent;
+  const namespace = camelCaseIdentifier(plan.webpart);
+  const agentId = `${namespace}Agent`;
+  const actionId = `${namespace}Action`;
   const instruction = [
-    `You are the ${componentName} agent, backed by an interactive SPFx Copilot Component.`,
-    ...plan.agentInstructions,
-    `Use the component tool${tools.length === 1 ? "" : "s"} ${toolNames.join(", ")}.`
+    `You are the ${agent.displayName} agent, backed by an interactive SPFx Copilot Component.`,
+    ...plan.agentInstructions
   ].join("\n\n");
-  const description = tools.map(({ description: toolDescription }) => toolDescription).join(" ");
   const appId = stableUuid(componentId, plan.webpart);
-  const agent = {
+  const generatedAgent = {
     $schema: "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.8/schema.json",
     version: "v1.8",
-    name: componentName,
-    description,
+    name: agent.displayName,
+    description: agent.fullDescription,
     instructions: "$[file('instruction.txt')]",
-    conversation_starters: tools.slice(0, 3).map(({ name }) => ({
-      title: `Use ${name}`,
-      text: `Use ${name} to help me.`
-    })),
+    conversation_starters: agent.conversationStarters,
     actions: [{ id: actionId, file: "ai-plugin.json" }]
   };
   const plugin = {
     $schema: "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
     schema_version: "v2.4",
-    namespace: slug,
-    name_for_human: componentName,
-    description_for_human: description,
+    namespace,
+    name_for_human: agent.displayName,
+    description_for_human: agent.shortDescription,
     description_for_model: tools.map(
       ({ name, description: toolDescription }) => `${name}: ${toolDescription}`
     ).join(" "),
-    contact_email: "developer@example.com"
+    contact_email: agent.contactEmail
   };
+  let packageSolutionValue;
+  try {
+    packageSolutionValue = parseJsonWithComments(
+      await readFile(resolve(repo, "config/package-solution.json"), "utf8")
+    );
+  } catch {
+    throw new Error(
+      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl."
+    );
+  }
+  const solution = isRecord(packageSolutionValue) ? packageSolutionValue.solution : void 0;
+  const developer = isRecord(solution) ? solution.developer : void 0;
+  if (!isRecord(developer) || !["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"].every(
+    (key) => typeof developer[key] === "string" && developer[key].trim().length > 0
+  )) {
+    throw new Error(
+      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl."
+    );
+  }
   const teamsManifest = {
     $schema: "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
     manifestVersion: "1.29",
     version: "1.0.0",
     id: appId,
     developer: {
-      name: "Contoso",
-      websiteUrl: "https://aka.ms/community/home",
-      privacyUrl: "https://aka.ms/community/home",
-      termsOfUseUrl: "https://aka.ms/community/home"
+      name: developer.name,
+      websiteUrl: developer.websiteUrl,
+      privacyUrl: developer.privacyUrl,
+      termsOfUseUrl: developer.termsOfUseUrl
     },
     icons: { color: "color.png", outline: "outline.png" },
-    name: { short: componentName, full: componentName },
+    name: {
+      short: agent.displayName.slice(0, 30),
+      full: agent.displayName.slice(0, 100)
+    },
     description: {
-      short: `Use ${componentName} in Copilot.`.slice(0, 80),
-      full: description.slice(0, 4e3)
+      short: agent.shortDescription.slice(0, 80),
+      full: agent.fullDescription.slice(0, 4e3)
     },
     accentColor: "#075FCE",
     copilotAgents: {
@@ -14443,8 +14520,8 @@ async function generateCopilotAdapter(repoPath, outputPath) {
     validDomains: []
   };
   const generatedAgentConfig = {
-    name: { default: componentName },
-    description: { default: description },
+    name: { default: agent.displayName },
+    description: { default: agent.fullDescription },
     components: [componentId]
   };
   const existingAgents = await existingCopilotAgents(repo);
@@ -14467,8 +14544,8 @@ async function generateCopilotAdapter(repoPath, outputPath) {
     const currentComponents = Array.isArray(currentAgent.components) ? currentAgent.components : [];
     copilotAgents[index] = {
       ...currentAgent,
-      name: { ...currentName, default: componentName },
-      description: { ...currentDescription, default: description },
+      name: { ...currentName, default: agent.displayName },
+      description: { ...currentDescription, default: agent.fullDescription },
       components: [.../* @__PURE__ */ new Set([...currentComponents, componentId])]
     };
   }
@@ -14477,7 +14554,7 @@ async function generateCopilotAdapter(repoPath, outputPath) {
     agents: copilotAgents
   };
   const files = [
-    jsonFile("copilot/declarativeAgent.json", agent),
+    jsonFile("copilot/declarativeAgent.json", generatedAgent),
     jsonFile("copilot/ai-plugin.json", plugin),
     jsonFile("copilot/manifest.json", teamsManifest),
     jsonFile("config/copilot-agent.json", copilotConfig)
@@ -14518,9 +14595,9 @@ async function generateCopilotAdapter(repoPath, outputPath) {
   }
 }
 
-// packages/core/src/copilot-adapter/cli.ts
+// packages/core/src/declarative-agent/cli.ts
 function usage() {
-  return "Usage: node copilot-adapter.mjs --repo <project-path> --out <artifact-dir>";
+  return "Usage: node declarative-agent.mjs --repo <project-path> --out <artifact-dir>";
 }
 function parseArgs(args) {
   if (args.length !== 4) throw new Error(usage());
@@ -14542,18 +14619,18 @@ function parseArgs(args) {
   if (!options.repo || !options.out) throw new Error(usage());
   return options;
 }
-async function runCopilotAdapterCommand(args) {
+async function runDeclarativeAgentCommand(args) {
   const options = parseArgs(args);
-  await generateCopilotAdapter(options.repo, options.out);
+  await generateDeclarativeAgent(options.repo, options.out);
 }
 if (process.argv[1] && pathToFileURL(resolve2(process.argv[1])).href === import.meta.url) {
   try {
-    await runCopilotAdapterCommand(process.argv.slice(2));
+    await runDeclarativeAgentCommand(process.argv.slice(2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }
 }
 export {
-  runCopilotAdapterCommand
+  runDeclarativeAgentCommand
 };

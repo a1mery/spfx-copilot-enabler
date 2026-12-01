@@ -118,15 +118,18 @@ function normalizedAlias(alias: string): string {
   return alias.replace(/(?:WebPart|CopilotComponent)$/i, "").toLowerCase();
 }
 
-function webpartName(value: JsonRecord, alias: string): string {
-  const entries = value.preconfiguredEntries;
-  if (Array.isArray(entries) && isRecord(entries[0])) {
-    const title = entries[0].title;
-    if (isRecord(title) && typeof title.default === "string") {
-      return title.default;
-    }
-  }
-  return alias;
+function camelCaseIdentifier(alias: string): string {
+  const words = alias
+    .replace(/(?:WebPart|CopilotComponent)$/i, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.toLowerCase());
+  return words
+    .map((word, index) =>
+      index === 0 ? word : `${word[0]!.toUpperCase()}${word.slice(1)}`,
+    )
+    .join("");
 }
 
 function manifestTools(value: JsonRecord): {
@@ -388,7 +391,7 @@ function jsonFile(
   return { path, contents: `${JSON.stringify(value, null, 2)}\n` };
 }
 
-export async function generateCopilotAdapter(
+export async function generateDeclarativeAgent(
   repoPath: string,
   outputPath: string,
 ): Promise<void> {
@@ -465,53 +468,66 @@ export async function generateCopilotAdapter(
     );
   }
 
-  const componentName = webpartName(matchingWebparts[0]!.value, plan.webpart);
-  const slug = plan.webpart
-    .replace(/(?:WebPart|CopilotComponent)$/i, "")
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .replace(/[^a-zA-Z0-9-]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
-  const agentId = `${slug}Agent`;
-  const actionId = `${slug}Action`;
-  const toolNames = tools.map(({ name }) => name);
+  const agent = plan.agent;
+  const namespace = camelCaseIdentifier(plan.webpart);
+  const agentId = `${namespace}Agent`;
+  const actionId = `${namespace}Action`;
   const instruction = [
-    `You are the ${componentName} agent, backed by an interactive SPFx Copilot Component.`,
+    `You are the ${agent.displayName} agent, backed by an interactive SPFx Copilot Component.`,
     ...plan.agentInstructions,
-    `Use the component tool${tools.length === 1 ? "" : "s"} ${toolNames.join(", ")}.`,
   ].join("\n\n");
-  const description = tools
-    .map(({ description: toolDescription }) => toolDescription)
-    .join(" ");
   const appId = stableUuid(componentId, plan.webpart);
-  const agent = {
+  const generatedAgent = {
     $schema:
       "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.8/schema.json",
     version: "v1.8",
-    name: componentName,
-    description,
+    name: agent.displayName,
+    description: agent.fullDescription,
     instructions: "$[file('instruction.txt')]",
-    conversation_starters: tools.slice(0, 3).map(({ name }) => ({
-      title: `Use ${name}`,
-      text: `Use ${name} to help me.`,
-    })),
+    conversation_starters: agent.conversationStarters,
     actions: [{ id: actionId, file: "ai-plugin.json" }],
   };
   const plugin = {
     $schema:
       "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
     schema_version: "v2.4",
-    namespace: slug,
-    name_for_human: componentName,
-    description_for_human: description,
+    namespace,
+    name_for_human: agent.displayName,
+    description_for_human: agent.shortDescription,
     description_for_model: tools
       .map(
         ({ name, description: toolDescription }) =>
           `${name}: ${toolDescription}`,
       )
       .join(" "),
-    contact_email: "developer@example.com",
+    contact_email: agent.contactEmail,
   };
+  let packageSolutionValue: unknown;
+  try {
+    packageSolutionValue = parseJsonWithComments(
+      await readFile(resolve(repo, "config/package-solution.json"), "utf8"),
+    );
+  } catch {
+    throw new Error(
+      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl.",
+    );
+  }
+  const solution = isRecord(packageSolutionValue)
+    ? packageSolutionValue.solution
+    : undefined;
+  const developer = isRecord(solution) ? solution.developer : undefined;
+  if (
+    !isRecord(developer) ||
+    !["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"].every(
+      (key) =>
+        typeof developer[key] === "string" &&
+        (developer[key] as string).trim().length > 0,
+    )
+  ) {
+    throw new Error(
+      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl.",
+    );
+  }
   const teamsManifest = {
     $schema:
       "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
@@ -519,16 +535,19 @@ export async function generateCopilotAdapter(
     version: "1.0.0",
     id: appId,
     developer: {
-      name: "Contoso",
-      websiteUrl: "https://aka.ms/community/home",
-      privacyUrl: "https://aka.ms/community/home",
-      termsOfUseUrl: "https://aka.ms/community/home",
+      name: developer.name,
+      websiteUrl: developer.websiteUrl,
+      privacyUrl: developer.privacyUrl,
+      termsOfUseUrl: developer.termsOfUseUrl,
     },
     icons: { color: "color.png", outline: "outline.png" },
-    name: { short: componentName, full: componentName },
+    name: {
+      short: agent.displayName.slice(0, 30),
+      full: agent.displayName.slice(0, 100),
+    },
     description: {
-      short: `Use ${componentName} in Copilot.`.slice(0, 80),
-      full: description.slice(0, 4000),
+      short: agent.shortDescription.slice(0, 80),
+      full: agent.fullDescription.slice(0, 4000),
     },
     accentColor: "#075FCE",
     copilotAgents: {
@@ -538,8 +557,8 @@ export async function generateCopilotAdapter(
     validDomains: [],
   };
   const generatedAgentConfig = {
-    name: { default: componentName },
-    description: { default: description },
+    name: { default: agent.displayName },
+    description: { default: agent.fullDescription },
     components: [componentId],
   };
   const existingAgents = await existingCopilotAgents(repo);
@@ -570,8 +589,8 @@ export async function generateCopilotAdapter(
       : [];
     copilotAgents[index] = {
       ...currentAgent,
-      name: { ...currentName, default: componentName },
-      description: { ...currentDescription, default: description },
+      name: { ...currentName, default: agent.displayName },
+      description: { ...currentDescription, default: agent.fullDescription },
       components: [...new Set([...currentComponents, componentId])],
     };
   }
@@ -581,7 +600,7 @@ export async function generateCopilotAdapter(
     agents: copilotAgents,
   };
   const files = [
-    jsonFile("copilot/declarativeAgent.json", agent),
+    jsonFile("copilot/declarativeAgent.json", generatedAgent),
     jsonFile("copilot/ai-plugin.json", plugin),
     jsonFile("copilot/manifest.json", teamsManifest),
     jsonFile("config/copilot-agent.json", copilotConfig),

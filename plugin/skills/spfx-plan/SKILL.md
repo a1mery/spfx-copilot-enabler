@@ -12,10 +12,13 @@ description: Create, validate, and approve the SPFx Copilot implementation plan.
    ```
 
 2. Review and edit `plan.json`. Complete the tool descriptions and schemas,
-   property mappings, display-mode mapping, agent instructions, and files to
-   move. Keep every selected Teams host in `teamsHostsToRemove`; the final
-   approval confirms those removals. For a `Don't add` verdict, add an explicit
-   `override.reason` before proceeding.
+   property mappings, display-mode mapping, agent metadata and instructions,
+   and files to move. Set `agent.displayName`, `shortDescription` (up to 100
+   characters), `fullDescription`, one to six `conversationStarters`, and a
+   real `contactEmail`. Tool descriptions are used only for
+   `description_for_model`. Keep every selected Teams host in
+   `teamsHostsToRemove`; the final approval confirms those removals. For a
+   `Don't add` verdict, add an explicit `override.reason` before proceeding.
 3. Validate the plan before asking for approval:
 
    ```sh

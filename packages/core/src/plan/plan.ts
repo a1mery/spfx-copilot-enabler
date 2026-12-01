@@ -66,6 +66,9 @@ export function initializePlan(
   }
 
   const teamsHostsToRemove = [...new Set(teamsHosts.map(({ host }) => host))];
+  const selectedComponent = detected.components.find(
+    ({ alias }) => alias === detected.selectedWebpart,
+  )!;
 
   const plan: PlanArtifact = {
     schemaVersion: "1.0.0",
@@ -76,6 +79,21 @@ export function initializePlan(
     displayModeMapping: {
       Compact: "Inline Copilot and default webpart",
       Full: "Full screen Copilot and full-width webpart",
+    },
+    agent: {
+      displayName: selectedComponent.name,
+      shortDescription: `Use ${selectedComponent.name} in Copilot.`.slice(
+        0,
+        100,
+      ),
+      fullDescription: `Help users interact with ${selectedComponent.name} using Copilot.`,
+      conversationStarters: [
+        {
+          title: `Get started with ${selectedComponent.name}`,
+          text: `Help me use ${selectedComponent.name}.`,
+        },
+      ],
+      contactEmail: "copilot-agent@invalid.invalid",
     },
     agentInstructions: [],
     teamsHostsToRemove,
@@ -150,6 +168,14 @@ export function assertValidPlan(
   ) {
     throw new Error(
       "Plans that generate code require at least one non-empty agent instruction.",
+    );
+  }
+  if (
+    !artifact.agent.contactEmail.trim() ||
+    artifact.agent.contactEmail.toLowerCase().endsWith(".invalid")
+  ) {
+    throw new Error(
+      "Provide a real contact email in agent.contactEmail before validating the plan.",
     );
   }
 

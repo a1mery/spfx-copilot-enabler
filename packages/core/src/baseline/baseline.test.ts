@@ -83,6 +83,13 @@ async function baselineOptions(
       ],
       propertyMapping: [],
       displayModeMapping: { Compact: "Inline", Full: "Full screen" },
+      agent: {
+        displayName: "Sample",
+        shortDescription: "A sample agent.",
+        fullDescription: "A sample agent for the selected webpart.",
+        conversationStarters: [{ title: "Get started", text: "Help me." }],
+        contactEmail: "maintainer@sample.test",
+      },
       agentInstructions: [],
       teamsHostsToRemove: [],
       filesToMoveToShared: [],

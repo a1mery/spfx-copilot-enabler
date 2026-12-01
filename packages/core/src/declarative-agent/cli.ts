@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { generateCopilotAdapter } from "./copilot-adapter.js";
+import { generateDeclarativeAgent } from "./declarative-agent.js";
 
 interface CliOptions {
   repo?: string;
@@ -8,7 +8,7 @@ interface CliOptions {
 }
 
 function usage(): string {
-  return "Usage: node copilot-adapter.mjs --repo <project-path> --out <artifact-dir>";
+  return "Usage: node declarative-agent.mjs --repo <project-path> --out <artifact-dir>";
 }
 
 function parseArgs(args: string[]): CliOptions {
@@ -32,9 +32,11 @@ function parseArgs(args: string[]): CliOptions {
   return options;
 }
 
-export async function runCopilotAdapterCommand(args: string[]): Promise<void> {
+export async function runDeclarativeAgentCommand(
+  args: string[],
+): Promise<void> {
   const options = parseArgs(args);
-  await generateCopilotAdapter(options.repo!, options.out!);
+  await generateDeclarativeAgent(options.repo!, options.out!);
 }
 
 if (
@@ -42,7 +44,7 @@ if (
   pathToFileURL(resolve(process.argv[1])).href === import.meta.url
 ) {
   try {
-    await runCopilotAdapterCommand(process.argv.slice(2));
+    await runDeclarativeAgentCommand(process.argv.slice(2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
