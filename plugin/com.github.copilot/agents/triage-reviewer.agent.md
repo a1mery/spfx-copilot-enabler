@@ -19,9 +19,11 @@ Clamp the resulting score to 0–100 and set the verdict from that score: 65 or
 higher is `Add Copilot UX`, 40–64 is `Add with redesign`, and below 40 is
 `Don't add`.
 
-Propose 1–3 tools. Each tool must have a meaningful name, input schema, and
-supported display modes (`inline`, `fullscreen`). Its model-facing description
-must clearly say when to use it and when not to use it.
+For `Add Copilot UX` and `Add with redesign`, propose 1–3 tools. For `Don't
+add`, omit `tools` or return an empty array. Each proposed tool must have a
+meaningful name, input schema, and supported display modes (`inline`,
+`fullscreen`). Its model-facing description must clearly say when to use it
+and when not to use it.
 
 Map every property in `analysis.json` exactly once, in the same order, to
 `toolInput`, `hostDerived`, `sharedDefault`, or `webpartOnly`. Include a concise

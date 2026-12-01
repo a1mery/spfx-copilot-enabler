@@ -14077,8 +14077,22 @@ function assertReviewedTriage(analysis, reviewed) {
       "Review must map every webpart property exactly once, in analysis order."
     );
   }
-  if (!artifact.tools?.length) {
+  const tools = artifact.tools ?? [];
+  if (artifact.verdict === "Don't add" && tools.length > 0) {
+    throw new Error("Don't add reviews must not propose tools.");
+  }
+  if (artifact.verdict !== "Don't add" && tools.length === 0) {
     throw new Error("Review must propose between one and three tools.");
+  }
+  for (const mapping of artifact.propertyMapping ?? []) {
+    if (mapping.category === "toolInput" && !tools.some(({ inputSchema }) => {
+      const properties2 = inputSchema.properties;
+      return typeof properties2 === "object" && properties2 !== null && !Array.isArray(properties2) && Object.hasOwn(properties2, mapping.property);
+    })) {
+      throw new Error(
+        `Tool input property "${mapping.property}" is missing from every tool input schema.`
+      );
+    }
   }
 }
 

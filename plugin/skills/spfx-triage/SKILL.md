@@ -28,8 +28,8 @@ description: Score an SPFx webpart and review proposed Copilot tools and propert
    ```
 
    The validator checks the artifact schema, score adjustment, immutable rubric
-   signals, 1–3 proposed tools, verdict consistency, and complete property
-   mapping. Do not proceed if validation fails.
+   signals, verdict consistency, the verdict-specific tool proposal rules, and
+   complete property mapping. Do not proceed if validation fails.
 
 ## Tool descriptions
 

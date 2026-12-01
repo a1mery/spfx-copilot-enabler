@@ -32,7 +32,15 @@ function analysis(): AnalysisArtifact {
         evidence,
       },
     ],
-    dataAccess: [],
+    dataAccess: [
+      {
+        client: "fetch",
+        endpoint: "/items",
+        method: "GET",
+        userScoped: false,
+        evidence,
+      },
+    ],
     apiPermissions: [],
     interactivity: [],
     hostCoupling: [],
@@ -91,6 +99,14 @@ function reviewedTriage(input = analysis()): TriageArtifact {
   };
 }
 
+function nonAddAnalysis(): AnalysisArtifact {
+  const input = analysis();
+  input.properties = [];
+  input.dataAccess = [];
+  input.webpart = "LaunchButtonWebPart";
+  return input;
+}
+
 afterEach(async () => {
   await Promise.all(
     temporaryRoots
@@ -108,6 +124,22 @@ test("accepts a schema-valid review with a bounded adjustment and full mapping",
 test("rejects score adjustments outside ±15", () => {
   const reviewed = reviewedTriage();
   reviewed.llmReview!.adjustment = 16;
+  expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
+    "Reviewed triage artifact does not match its schema.",
+  );
+});
+
+test("schema rejects an empty LLM review reason", () => {
+  const reviewed = reviewedTriage();
+  reviewed.llmReview!.reason = "";
+  expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
+    "Reviewed triage artifact does not match its schema.",
+  );
+});
+
+test("schema rejects LLM review without evidence", () => {
+  const reviewed = reviewedTriage();
+  reviewed.llmReview!.evidence = [] as never;
   expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
     "Reviewed triage artifact does not match its schema.",
   );
@@ -143,6 +175,46 @@ test("requires at least one proposed tool", () => {
   expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
     "Review must propose between one and three tools.",
   );
+});
+
+test("Don't add reviews pass without tools", () => {
+  const input = nonAddAnalysis();
+  const reviewed = reviewedTriage(input);
+  reviewed.propertyMapping = [];
+  delete reviewed.tools;
+
+  expect(reviewed.verdict).toBe("Don't add");
+  expect(() => assertReviewedTriage(input, reviewed)).not.toThrow();
+});
+
+test("Don't add reviews cannot propose tools", () => {
+  const input = nonAddAnalysis();
+  const reviewed = reviewedTriage(input);
+  reviewed.propertyMapping = [];
+
+  expect(reviewed.verdict).toBe("Don't add");
+  expect(() => assertReviewedTriage(input, reviewed)).toThrow(
+    "Don't add reviews must not propose tools.",
+  );
+});
+
+test("toolInput property must appear in a tool input schema", () => {
+  const reviewed = reviewedTriage();
+  reviewed.propertyMapping![0]!.category = "toolInput";
+
+  expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
+    'Tool input property "title" is missing from every tool input schema.',
+  );
+});
+
+test("accepts a toolInput property declared by a proposed tool", () => {
+  const reviewed = reviewedTriage();
+  reviewed.propertyMapping![0]!.category = "toolInput";
+  reviewed.tools![0]!.inputSchema = {
+    properties: { title: { type: "string" } },
+  };
+
+  expect(() => assertReviewedTriage(analysis(), reviewed)).not.toThrow();
 });
 
 test("validation CLI rejects an out-of-range reviewed adjustment", async () => {
