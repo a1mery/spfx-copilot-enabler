@@ -61,6 +61,7 @@ export async function bundleSteps({ root, check = false }) {
       platform: "node",
       target: "node22",
       format: "esm",
+      minify: step.name === "analyze",
       charset: "utf8",
       legalComments: "inline",
       banner: {
