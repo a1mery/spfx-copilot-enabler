@@ -64,7 +64,14 @@ export async function bundleSteps({ root, check = false }) {
       charset: "utf8",
       legalComments: "inline",
       banner: {
-        js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
+        js: [
+          'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
+          ...(step.name === "analyze"
+            ? [
+                'import { fileURLToPath as __fileURLToPath } from "node:url"; import { dirname as __dirnameOf } from "node:path"; const __filename = __fileURLToPath(import.meta.url); const __dirname = __dirnameOf(__filename);',
+              ]
+            : []),
+        ].join(" "),
       },
       write: false,
     });

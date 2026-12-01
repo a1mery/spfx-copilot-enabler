@@ -11,9 +11,9 @@ import {
   type MethodDeclaration,
   type Node as MorphNode,
   type SourceFile,
+  type TypeNode,
 } from "ts-morph";
 import { relative, resolve, sep } from "node:path";
-import { parseConfigFileTextToJson } from "typescript";
 import type {
   AnalysisArtifact,
   Evidence,
@@ -41,6 +41,12 @@ interface PropertyField {
   options: unknown[];
   unresolved: string[];
   evidence: Evidence;
+}
+
+interface ManifestDefault {
+  value: unknown;
+  evidence: Evidence[];
+  unresolved: boolean;
 }
 
 interface AnalyzeOptions {
@@ -80,6 +86,78 @@ function readString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+function parseJsonWithComments(text: string): unknown {
+  let output = "";
+  let inString = false;
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index]!;
+    const next = text[index + 1];
+    if (lineComment) {
+      if (character === "\n") {
+        lineComment = false;
+        output += character;
+      } else {
+        output += " ";
+      }
+    } else if (blockComment) {
+      if (character === "*" && next === "/") {
+        output += "  ";
+        index += 1;
+        blockComment = false;
+      } else {
+        output += character === "\n" ? "\n" : " ";
+      }
+    } else if (inString) {
+      output += character;
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') inString = false;
+    } else if (character === '"') {
+      inString = true;
+      output += character;
+    } else if (character === "/" && next === "/") {
+      lineComment = true;
+      output += "  ";
+      index += 1;
+    } else if (character === "/" && next === "*") {
+      blockComment = true;
+      output += "  ";
+      index += 1;
+    } else {
+      output += character;
+    }
+  }
+  let cleaned = "";
+  inString = false;
+  escaped = false;
+  for (let index = 0; index < output.length; index += 1) {
+    const character = output[index]!;
+    if (inString) {
+      cleaned += character;
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') inString = false;
+    } else if (character === '"') {
+      inString = true;
+      cleaned += character;
+    } else if (character === ",") {
+      let nextIndex = index + 1;
+      while (/\s/.test(output[nextIndex] ?? "")) nextIndex += 1;
+      if (output[nextIndex] === "}" || output[nextIndex] === "]") {
+        cleaned += " ";
+      } else {
+        cleaned += character;
+      }
+    } else {
+      cleaned += character;
+    }
+  }
+  return JSON.parse(cleaned);
+}
+
 async function findFiles(
   directory: string,
   predicate: (name: string) => boolean,
@@ -106,13 +184,18 @@ async function loadManifests(repo: string): Promise<Manifest[]> {
   return Promise.all(
     paths.map(async (path) => {
       const text = await readFile(path, "utf8");
-      const parsed = parseConfigFileTextToJson(path, text);
-      if (parsed.error || !isRecord(parsed.config)) {
+      let value: unknown;
+      try {
+        value = parseJsonWithComments(text);
+      } catch {
+        value = null;
+      }
+      if (!isRecord(value)) {
         throw new Error(
           `Invalid component manifest: ${relative(repo, path).split(sep).join("/")}.`,
         );
       }
-      return { path, value: parsed.config, text };
+      return { path, value, text };
     }),
   );
 }
@@ -136,11 +219,18 @@ function jsonPropertyEvidence(
   repo: string,
   manifest: Manifest,
   property: string,
+  occurrence: number,
 ): Evidence {
   const escaped = property.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = new RegExp(`^\\s*"${escaped}"\\s*:`).exec(manifest.text);
+  const start = manifest.text.indexOf('"preconfiguredEntries"');
+  const text = start < 0 ? manifest.text : manifest.text.slice(start);
+  const match = [...text.matchAll(new RegExp(`^\\s*"${escaped}"\\s*:`, "gm"))][
+    occurrence
+  ];
   const line = match
-    ? manifest.text.slice(0, match.index).split(/\r?\n/).length
+    ? manifest.text
+        .slice(0, start < 0 ? match.index! : start + match.index!)
+        .split(/\r?\n/).length
     : 1;
   return evidenceForLine(repo, manifest.path, line);
 }
@@ -464,89 +554,62 @@ function resolveFields(
 }
 
 function propertyMembers(
-  typeName: string,
-  sourceFiles: SourceFile[],
-  visited = new Set<string>(),
-): Array<{ name: string; type: string; evidence: Evidence }> {
-  if (visited.has(typeName)) return [];
-  visited.add(typeName);
-  const shortName = typeName.split(".").at(-1) ?? typeName;
-  const declarations = sourceFiles.flatMap((sourceFile) => [
-    ...sourceFile
-      .getInterfaces()
-      .filter((item) => item.getName() === shortName),
-    ...sourceFile
-      .getTypeAliases()
-      .filter((item) => item.getName() === shortName),
-  ]);
-  const members: Array<{ name: string; type: string; evidence: Evidence }> = [];
-  for (const declaration of declarations) {
-    if (Node.isInterfaceDeclaration(declaration)) {
-      for (const base of declaration.getExtends()) {
-        members.push(
-          ...propertyMembers(
-            base.getExpression().getText(),
-            sourceFiles,
-            visited,
+  typeNode: TypeNode,
+): Array<{ name: string; type: string; evidence: Evidence[] }> {
+  return typeNode
+    .getType()
+    .getProperties()
+    .flatMap((property) => {
+      const declarations = property
+        .getDeclarations()
+        .filter(Node.isPropertySignature);
+      if (declarations.length === 0) return [];
+      const types = [
+        ...new Set(
+          declarations.map(
+            (declaration) =>
+              declaration.getTypeNode()?.getText() ?? "unresolved",
           ),
-        );
-      }
-      for (const member of declaration.getMembers()) {
-        if (!Node.isPropertySignature(member)) continue;
-        const name = member.getName();
-        if (
-          !Node.isIdentifier(member.getNameNode()) &&
-          !Node.isStringLiteral(member.getNameNode())
-        ) {
-          continue;
-        }
-        members.push({
-          name,
-          type: member.getTypeNode()?.getText() ?? "unresolved",
-          evidence: {
-            file: member.getSourceFile().getFilePath(),
-            startLine: member.getStartLineNumber(),
-            endLine: member.getEndLineNumber(),
-          },
-        });
-      }
-    } else {
-      const aliasType = declaration.getTypeNode();
-      if (Node.isTypeLiteral(aliasType)) {
-        for (const member of aliasType.getMembers()) {
-          if (!Node.isPropertySignature(member)) continue;
-          members.push({
-            name: member.getName(),
-            type: member.getTypeNode()?.getText() ?? "unresolved",
-            evidence: {
-              file: member.getSourceFile().getFilePath(),
-              startLine: member.getStartLineNumber(),
-              endLine: member.getEndLineNumber(),
-            },
-          });
-        }
-      } else if (Node.isTypeReference(aliasType)) {
-        members.push(
-          ...propertyMembers(
-            aliasType.getTypeName().getText(),
-            sourceFiles,
-            visited,
-          ),
-        );
-      }
-    }
-  }
-  return members;
+        ),
+      ];
+      return [
+        {
+          name: declarations[0]!.getName(),
+          type: types.length === 1 ? types[0]! : "unresolved",
+          evidence: declarations.map((declaration) => ({
+            file: declaration.getSourceFile().getFilePath(),
+            startLine: declaration.getStartLineNumber(),
+            endLine: declaration.getEndLineNumber(),
+          })),
+        },
+      ];
+    });
 }
 
-function manifestDefaults(manifest: Manifest): Map<string, unknown> {
-  const defaults = new Map<string, unknown>();
+function manifestDefaults(
+  repo: string,
+  manifest: Manifest,
+): Map<string, ManifestDefault> {
+  const defaults = new Map<string, ManifestDefault>();
+  const occurrences = new Map<string, number>();
   const entries = manifest.value.preconfiguredEntries;
   if (!Array.isArray(entries)) return defaults;
   for (const entry of entries) {
     if (!isRecord(entry) || !isRecord(entry.properties)) continue;
     for (const [name, value] of Object.entries(entry.properties)) {
-      defaults.set(name, value);
+      const occurrence = occurrences.get(name) ?? 0;
+      occurrences.set(name, occurrence + 1);
+      const evidence = jsonPropertyEvidence(repo, manifest, name, occurrence);
+      const existing = defaults.get(name);
+      if (!existing) {
+        defaults.set(name, { value, evidence: [evidence], unresolved: false });
+      } else {
+        existing.evidence.push(evidence);
+        if (JSON.stringify(existing.value) !== JSON.stringify(value)) {
+          existing.value = null;
+          existing.unresolved = true;
+        }
+      }
     }
   }
   return defaults;
@@ -635,20 +698,13 @@ export async function analyzeProject(
     );
   }
   const propsType = extendsClause?.getTypeArguments()[0];
-  const propsTypeName =
-    propsType && Node.isTypeReference(propsType)
-      ? propsType.getTypeName().getText()
-      : undefined;
-
   const fieldList = resolveFields(repo, sourceFile, alias);
   const fields = new Map<string, PropertyField>();
   for (const field of fieldList) {
     fields.set(field.name, field);
   }
-  const defaults = manifestDefaults(selected);
-  const members = propsTypeName
-    ? propertyMembers(propsTypeName, sourceFiles)
-    : [];
+  const defaults = manifestDefaults(repo, selected);
+  const members = propsType ? propertyMembers(propsType) : [];
   const propertyNames = new Set([
     ...members.map((member) => member.name),
     ...fieldList.map((field) => field.name),
@@ -662,21 +718,25 @@ export async function analyzeProject(
     const evidence: Evidence[] = [];
     const unresolved: string[] = field ? [...field.unresolved] : [];
     if (member) {
-      evidence.push({
-        ...member.evidence,
-        file: relative(repo, member.evidence.file).split(sep).join("/"),
-      });
+      evidence.push(
+        ...member.evidence.map((item) => ({
+          ...item,
+          file: relative(repo, item.file).split(sep).join("/"),
+        })),
+      );
       if (member.type === "unresolved") unresolved.push("type");
     } else {
       unresolved.push("type");
     }
     if (field) evidence.push(field.evidence);
     else unresolved.push("control", "label");
-    if (defaults.has(name)) {
-      evidence.push(jsonPropertyEvidence(repo, selected, name));
+    const defaultValue = defaults.get(name);
+    if (defaultValue) {
+      evidence.push(...defaultValue.evidence);
+      if (defaultValue.unresolved) unresolved.push("default");
     }
     if (!field) unresolved.push("options");
-    if (!defaults.has(name)) unresolved.push("default");
+    if (!defaultValue) unresolved.push("default");
     if (evidence.length === 0) {
       throw new Error(`Property "${name}" has no source evidence.`);
     }
@@ -686,7 +746,7 @@ export async function analyzeProject(
       control: field?.control ?? "unresolved",
       label: field?.label ?? null,
       options: field?.options ?? [],
-      default: defaults.get(name) ?? null,
+      default: defaultValue?.value ?? null,
       unresolved: [...new Set(unresolved)],
       evidence: evidence as [Evidence, ...Evidence[]],
     });

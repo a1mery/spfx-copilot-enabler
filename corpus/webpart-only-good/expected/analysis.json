@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "PersonalLinksWebPart",
+  "properties": [
+    {
+      "name": "experienceMode",
+      "type": "'auto' | PersonalLinksExperienceMode",
+      "control": "dropdown",
+      "label": null,
+      "options": [
+        { "key": "auto", "text": null },
+        { "key": "compact", "text": null },
+        { "key": "full", "text": null }
+      ],
+      "default": "auto",
+      "unresolved": ["label", "options"],
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 25,
+          "endLine": 25
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 127,
+          "endLine": 134
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+          "startLine": 25,
+          "endLine": 25
+        }
+      ]
+    },
+    {
+      "name": "demoMode",
+      "type": "boolean",
+      "control": "toggle",
+      "label": null,
+      "options": [],
+      "default": false,
+      "unresolved": ["label"],
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 26,
+          "endLine": 26
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 144,
+          "endLine": 148
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+          "startLine": 27,
+          "endLine": 27
+        }
+      ]
+    },
+    {
+      "name": "linksPerPage",
+      "type": "number",
+      "control": "dropdown",
+      "label": null,
+      "options": [
+        { "key": 3, "text": "3" },
+        { "key": 6, "text": "6" },
+        { "key": 9, "text": "9" },
+        { "key": 12, "text": "12" }
+      ],
+      "default": 6,
+      "unresolved": ["label"],
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 27,
+          "endLine": 27
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 135,
+          "endLine": 143
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+          "startLine": 26,
+          "endLine": 26
+        }
+      ]
+    }
+  ],
+  "dataAccess": [],
+  "apiPermissions": [],
+  "interactivity": [],
+  "hostCoupling": [],
+  "uxFiles": [],
+  "hostFiles": []
+}

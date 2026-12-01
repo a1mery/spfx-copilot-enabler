@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
@@ -25,6 +25,13 @@ test("extracts property types, pane fields, and manifest defaults from the corpu
   const actual = await analyzeProject({
     repo: new URL("webpart-only-good/", corpusRoot).pathname,
   });
+  const expected = JSON.parse(
+    await readFile(
+      new URL("webpart-only-good/expected/analysis.json", corpusRoot),
+      "utf8",
+    ),
+  ) as unknown;
+  expect(actual).toEqual(expected);
   const properties = Object.fromEntries(
     actual.properties.map((property) => [property.name, property]),
   );
@@ -70,6 +77,7 @@ test("extracts property types, pane fields, and manifest defaults from the corpu
       }),
       expect.objectContaining({
         file: "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+        startLine: 25,
       }),
     ]),
   );
@@ -88,11 +96,16 @@ test("resolves same-file field helpers and constants and marks unknown values", 
     }),
   );
   await writeFile(
-    join(webpartDirectory, "SampleWebPart.ts"),
-    `interface SampleProps {
+    join(webpartDirectory, "SampleProps.ts"),
+    `export interface SourceProps {
   mode: string;
   title: string;
-}
+}`,
+  );
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.ts"),
+    `import type { SourceProps as BaseProps } from "./SampleProps";
+type SampleProps = BaseProps & { extra: boolean };
 
 const choices = [{ key: "a", text: "A" }];
 const dropdown = (property: string, label: string) =>
@@ -129,6 +142,20 @@ class SampleWebPart extends BaseClientSideWebPart<SampleProps> {
       default: null,
       unresolved: ["label", "default"],
     },
+    {
+      name: "extra",
+      type: "boolean",
+      control: "unresolved",
+      default: null,
+      unresolved: ["control", "label", "options", "default"],
+      evidence: [
+        {
+          file: "src/webparts/sample/SampleWebPart.ts",
+          startLine: 2,
+          endLine: 2,
+        },
+      ],
+    },
   ]);
 });
 
@@ -138,4 +165,54 @@ test("requires explicit selection when multiple webparts are present", async () 
       repo: new URL("multi-webpart/", corpusRoot).pathname,
     }),
   ).rejects.toThrow("Pass --webpart <alias>");
+});
+
+test("reports conflicting manifest defaults as unresolved with matching evidence", async () => {
+  const repo = await temporaryDirectory();
+  const webpartDirectory = join(repo, "src/webparts/sample");
+  await mkdir(webpartDirectory, { recursive: true });
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.manifest.json"),
+    `{
+  // Both entries must be represented without choosing a default.
+  "alias": "SampleWebPart",
+  "componentType": "WebPart",
+  "preconfiguredEntries": [
+    {
+      "properties": {
+        "limit": 3,
+      },
+    },
+    {
+      "properties": {
+        "limit": 6,
+      },
+    },
+  ],
+}`,
+  );
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.ts"),
+    `interface SampleProps {
+  limit: number;
+}
+
+class SampleWebPart extends BaseClientSideWebPart<SampleProps> {}`,
+  );
+
+  const [property] = (await analyzeProject({ repo })).properties;
+  expect(property).toMatchObject({
+    name: "limit",
+    type: "number",
+    control: "unresolved",
+    default: null,
+    unresolved: ["control", "label", "default", "options"],
+  });
+  const manifestEvidence = property?.evidence.filter((item) =>
+    item.file.endsWith(".manifest.json"),
+  );
+  expect(manifestEvidence).toHaveLength(2);
+  expect(manifestEvidence?.[0]?.startLine).not.toBe(
+    manifestEvidence?.[1]?.startLine,
+  );
 });
