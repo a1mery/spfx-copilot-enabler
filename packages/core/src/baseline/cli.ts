@@ -1,6 +1,3 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { validateBaseline } from "../schemas.js";
 import { runBaseline } from "./baseline.js";
 
 interface CliOptions {
@@ -40,18 +37,9 @@ async function main(): Promise<void> {
     const options = parseArgs(process.argv.slice(2));
     const artifact = await runBaseline({
       repo: options.repo!,
+      out: options.out!,
       webpart: options.webpart!,
     });
-    if (!validateBaseline(artifact)) {
-      throw new Error("Baseline artifact does not match its schema.");
-    }
-    const output = resolve(options.out!);
-    await mkdir(output, { recursive: true });
-    await writeFile(
-      resolve(output, "baseline.json"),
-      `${JSON.stringify(artifact, null, 2)}\n`,
-      "utf8",
-    );
     if (
       artifact.build.status === "failed" ||
       artifact.tests.status === "failed"

@@ -1,13 +1,15 @@
 import { execFile as execFileCallback, spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { BaselineArtifact } from "../artifact-types/baseline.js";
+import { validateBaseline, validatePlan } from "../schemas.js";
 
 const execFile = promisify(execFileCallback);
 
 interface BaselineOptions {
   repo: string;
+  out: string;
   webpart: string;
 }
 
@@ -133,18 +135,39 @@ function hasTestsInBuild(buildScript: string): boolean {
 
 export async function runBaseline({
   repo,
+  out,
   webpart,
 }: BaselineOptions): Promise<BaselineArtifact> {
   if (!webpart || webpart.includes("/")) {
     throw new Error("Provide a valid webpart alias without slashes.");
   }
 
-  const root = (await git(repo, ["rev-parse", "--show-toplevel"])).trim();
+  const project = resolve(repo);
+  const output = resolve(out);
+  const plan: unknown = JSON.parse(
+    await readFile(join(output, "plan.json"), "utf8"),
+  );
+  if (!validatePlan(plan)) {
+    throw new Error("Input plan artifact does not match its schema.");
+  }
+  if (!plan.approved || plan.webpart !== webpart) {
+    throw new Error(
+      "Baseline requires an approved plan for the requested webpart.",
+    );
+  }
+
+  try {
+    await access(join(project, "node_modules"));
+  } catch {
+    throw new Error("Install dependencies first (npm ci)");
+  }
+
   const packageJson = JSON.parse(
-    await readFile(join(root, "package.json"), "utf8"),
+    await readFile(join(project, "package.json"), "utf8"),
   ) as { scripts?: Record<string, string> };
   const scripts = packageJson.scripts ?? {};
   const branch = `copilot/${webpart}`;
+  const root = (await git(project, ["rev-parse", "--show-toplevel"])).trim();
   await git(root, ["check-ref-format", "--branch", branch]);
 
   const status = await git(root, ["status", "--porcelain"]);
@@ -170,11 +193,18 @@ export async function runBaseline({
     throw new Error(`Branch already exists: ${branch}`);
   }
 
+  const originalBranch = (
+    await git(root, ["rev-parse", "--abbrev-ref", "HEAD"])
+  ).trim();
+  if (originalBranch === "HEAD") {
+    throw new Error("Baseline requires a named current branch.");
+  }
+
   await git(root, ["switch", "-c", branch]);
 
-  const buildCommand = scripts.build ? "npm" : "heft";
-  const buildArgs = scripts.build ? ["run", "build"] : ["build"];
-  const buildRun = await runCommand(buildCommand, buildArgs, root);
+  const buildCommand = scripts.build ? "npm" : "npx";
+  const buildArgs = scripts.build ? ["run", "build"] : ["heft", "build"];
+  const buildRun = await runCommand(buildCommand, buildArgs, project);
   const build = {
     status: buildRun.exitCode === 0 ? ("passed" as const) : ("failed" as const),
     exitCode: buildRun.exitCode,
@@ -189,7 +219,7 @@ export async function runBaseline({
     output: "",
   };
   if (buildRun.exitCode === 0 && scripts.test && !buildRunsTests) {
-    const testRun = await runCommand("npm", ["test"], root);
+    const testRun = await runCommand("npm", ["test"], project);
     tests = {
       status: testRun.exitCode === 0 ? "passed" : "failed",
       exitCode: testRun.exitCode,
@@ -201,7 +231,11 @@ export async function runBaseline({
     tests = {
       status:
         summary.status ?? (buildRun.exitCode === 0 ? "passed" : "not-run"),
-      exitCode: null,
+      exitCode: summary.status
+        ? summary.status === "passed"
+          ? 0
+          : buildRun.exitCode
+        : null,
       count: summary.count,
       output: buildRun.output,
     };
@@ -210,11 +244,27 @@ export async function runBaseline({
   await git(root, ["reset", "--hard", "HEAD"]);
   await git(root, ["clean", "-fd"]);
 
-  return {
+  const artifact: BaselineArtifact = {
     schemaVersion: "1.0.0",
     webpart,
     branch,
     build,
     tests,
   };
+  if (!validateBaseline(artifact)) {
+    throw new Error("Baseline artifact does not match its schema.");
+  }
+  await mkdir(output, { recursive: true });
+  await writeFile(
+    join(output, "baseline.json"),
+    `${JSON.stringify(artifact, null, 2)}\n`,
+    "utf8",
+  );
+
+  if (build.status === "failed" || tests.status === "failed") {
+    await git(root, ["switch", originalBranch]);
+    await git(root, ["branch", "-D", branch]);
+  }
+
+  return artifact;
 }

@@ -41,6 +41,8 @@ jobs:
           git add -A
           git commit --quiet -m "corpus fixture"
           npm ci
+          mkdir -p "$RUNNER_TEMP/baseline-output"
+          cp expected/plan.json "$RUNNER_TEMP/baseline-output/plan.json"
           node ../../plugin/skills/spfx-baseline/scripts/baseline.mjs \
             --repo . \
             --out "$RUNNER_TEMP/baseline-output" \
