@@ -1,0 +1,52 @@
+---
+name: spfx-extract-shared-ux
+description: Move analyzed SPFx UX into a shared app and separate host behavior behind props or services.
+---
+
+# Extract shared UX
+
+1. Confirm the approved `plan.json` and matching `analysis.json` are in the
+   artifact directory. Run the deterministic move script:
+
+   ```sh
+   node plugin/skills/spfx-extract-shared-ux/scripts/extract-shared-ux.mjs --repo <repo-path> --out <artifact-dir>
+   ```
+
+   The script moves only the UX files approved by the plan, updates imports,
+   and creates `src/shared/components/<Name>App.tsx` with a
+   `mode: "compact" | "full"` prop. Do not edit the generated bundle or move
+   host-only files.
+
+2. Refactor the moved UX so files under `src/shared/` do not import SPFx
+   webpart classes, context, property-pane APIs, or host SDKs. Keep the existing
+   behavior and Fluent UI version. Do not make unrelated UX or styling changes.
+
+3. Replace host dependencies with the narrowest suitable shared contract:
+   - Pass values such as display name, page size, and mode as props.
+   - Pass host actions as callbacks, including opening a link, requesting a
+     size change, and supplying the host theme.
+   - Put data access behind a service interface when the UX owns data
+     operations. Keep Graph/SPFx client construction in the webpart adapter.
+
+4. Use the `personal-links` implementation as the reference:
+   `corpus/already-dual/src/shared/components/PersonalLinksApp.tsx` defines
+   the shared root; `src/shared/services/IPersonalLinksService.ts` defines the
+   service contract; `GraphPersonalLinksService.ts` and
+   `MemoryPersonalLinksService.ts` are host-independent implementations; and
+   `src/webparts/personalLinks/PersonalLinksWebPart.ts` adapts SharePoint
+   services, theme, mode, user data, and the open-link callback.
+   For the Copilot host, `src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx`
+   demonstrates mode/theme mapping and routing host actions through the
+   Copilot bridge.
+
+5. Keep `src/webparts/<name>/` as the SharePoint adapter: preserve its
+   property pane and lifecycle, initialize host services there, and render the
+   shared app with props/callbacks. The shared UX must not depend on the
+   webpart. The extraction script does not stage or commit files.
+
+6. After the refactor, run the existing build and tests and verify behavior is
+   unchanged. Then commit the completed extraction:
+
+   ```sh
+   git commit -m "refactor: extract shared UX"
+   ```
