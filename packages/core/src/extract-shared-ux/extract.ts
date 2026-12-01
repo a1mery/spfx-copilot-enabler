@@ -1,3 +1,4 @@
+import { execFile as execFileCallback } from "node:child_process";
 import {
   access,
   lstat,
@@ -7,6 +8,7 @@ import {
   readFile,
 } from "node:fs/promises";
 import { dirname, extname, relative, resolve, sep } from "node:path";
+import { promisify } from "node:util";
 import {
   Project,
   SyntaxKind,
@@ -17,8 +19,15 @@ import type {
   AnalysisArtifact,
   FileFinding,
 } from "../artifact-types/analysis.js";
+import type { BaselineArtifact } from "../artifact-types/baseline.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
-import { validateAnalysis, validatePlan } from "../schemas.js";
+import {
+  validateAnalysis,
+  validateBaseline,
+  validatePlan,
+} from "../schemas.js";
+
+const execFile = promisify(execFileCallback);
 
 const ignoredDirectories = new Set([
   ".git",
@@ -421,6 +430,34 @@ export async function extractSharedUx({
   }
   if (plan.webpart !== analysis.webpart) {
     throw new Error("Plan and analysis artifacts target different webparts.");
+  }
+  const baselineValue: unknown = JSON.parse(
+    await readFile(resolve(output, "baseline.json"), "utf8"),
+  );
+  if (!validateBaseline(baselineValue)) {
+    throw new Error("Input baseline artifact does not match its schema.");
+  }
+  const baseline = baselineValue as BaselineArtifact;
+  if (baseline.webpart !== plan.webpart || baseline.build.status !== "passed") {
+    throw new Error(
+      "Extraction requires a passed build baseline for the selected webpart.",
+    );
+  }
+  let currentBranch: string;
+  try {
+    const { stdout } = await execFile(
+      "git",
+      ["-C", repo, "branch", "--show-current"],
+      { encoding: "utf8" },
+    );
+    currentBranch = stdout.trim();
+  } catch {
+    throw new Error("Extraction requires the baseline git branch.");
+  }
+  if (!currentBranch || currentBranch !== baseline.branch) {
+    throw new Error(
+      `Current branch "${currentBranch || "(detached)"}" does not match baseline branch "${baseline.branch}".`,
+    );
   }
 
   const findings = new Map(

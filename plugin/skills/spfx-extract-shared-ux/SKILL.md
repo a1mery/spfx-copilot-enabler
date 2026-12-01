@@ -42,4 +42,11 @@ description: Move analyzed SPFx UX into a shared app and separate host behavior 
 5. Keep `src/webparts/<name>/` as the SharePoint adapter: preserve its
    property pane and lifecycle, initialize host services there, and render the
    shared app with props/callbacks. The shared UX must not depend on the
-   webpart. Run the existing build and tests and verify behavior is unchanged.
+   webpart. The extraction script does not stage or commit files.
+
+6. After the refactor, run the existing build and tests and verify behavior is
+   unchanged. Then commit the completed extraction:
+
+   ```sh
+   git commit -m "refactor: extract shared UX"
+   ```

@@ -46,7 +46,7 @@ jobs:
           node ../../plugin/skills/spfx-baseline/scripts/baseline.mjs \
             --repo . \
             --out "$RUNNER_TEMP/baseline-output" \
-            --webpart personalLinks
+            --webpart PersonalLinksWebPart
           node -e 'const { readFileSync } = require("node:fs"); const baseline = JSON.parse(readFileSync(process.argv[1], "utf8")); if (baseline.tests.count < 1) throw new Error("Baseline did not count the corpus tests");' \
             "$RUNNER_TEMP/baseline-output/baseline.json"
         working-directory: corpus/webpart-only-good

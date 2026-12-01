@@ -1,4 +1,6 @@
+import { execFile as execFileCallback } from "node:child_process";
 import {
+  cp,
   mkdtemp,
   mkdir,
   readFile,
@@ -9,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import type {
   AnalysisArtifact,
@@ -18,6 +21,7 @@ import type {
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import { extractSharedUx } from "./extract.js";
 
+const execFile = promisify(execFileCallback);
 const evidence: [Evidence, ...Evidence[]] = [
   { file: "src/webparts/sample/SampleWebPart.tsx", startLine: 1, endLine: 1 },
 ];
@@ -133,6 +137,38 @@ export function SampleView(props: ISampleViewProps): React.ReactElement {
   await mkdir(out, { recursive: true });
   await writeFile(join(out, "analysis.json"), JSON.stringify(analysis));
   await writeFile(join(out, "plan.json"), JSON.stringify(plan));
+  await writeFile(
+    join(out, "baseline.json"),
+    JSON.stringify({
+      schemaVersion: "1.0.0",
+      webpart: "sample",
+      branch: "copilot/sample",
+      build: { status: "passed", exitCode: 0, output: "" },
+      tests: { status: "passed", exitCode: 0, count: 1, output: "" },
+    }),
+  );
+  await initializeGit(repo, "copilot/sample");
+}
+
+async function initializeGit(repo: string, branch: string): Promise<void> {
+  await execFile("git", ["init", "--quiet", "--initial-branch=main", repo]);
+  await execFile("git", [
+    "-C",
+    repo,
+    "config",
+    "user.name",
+    "Extraction tests",
+  ]);
+  await execFile("git", [
+    "-C",
+    repo,
+    "config",
+    "user.email",
+    "extraction-tests@example.invalid",
+  ]);
+  await execFile("git", ["-C", repo, "add", "-A"]);
+  await execFile("git", ["-C", repo, "commit", "--quiet", "-m", "fixture"]);
+  await execFile("git", ["-C", repo, "switch", "--quiet", "-c", branch]);
 }
 
 test("moves approved UX files, rewrites imports, and creates a mode-aware shared app", async () => {
@@ -198,6 +234,65 @@ test("rejects an unapproved plan without moving source files", async () => {
     await expect(
       extractSharedUx({ repo, out: join(repo, "artifacts") }),
     ).rejects.toThrow("Approve the plan before extracting shared UX.");
+    await expect(
+      readFile(
+        join(repo, "src/webparts/sample/components/SampleView.tsx"),
+        "utf8",
+      ),
+    ).resolves.toContain("SampleView");
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  ["failed build", "failed", "copilot/sample", "sample"],
+  ["different alias", "passed", "copilot/sample", "other"],
+  ["different branch", "passed", "copilot/other", "sample"],
+])(
+  "requires a passed baseline for the same webpart and branch (%s)",
+  async (_reason, buildStatus, branch, webpart) => {
+    const repo = await mkdtemp(join(tmpdir(), "extract-shared-ux-"));
+    try {
+      await writeProject(repo);
+      const baselinePath = join(repo, "artifacts/baseline.json");
+      const baseline = JSON.parse(await readFile(baselinePath, "utf8")) as {
+        build: { status: string };
+        branch: string;
+        webpart: string;
+      };
+      baseline.build.status = buildStatus!;
+      baseline.branch = branch!;
+      baseline.webpart = webpart!;
+      await writeFile(baselinePath, JSON.stringify(baseline));
+
+      await expect(
+        extractSharedUx({ repo, out: join(repo, "artifacts") }),
+      ).rejects.toThrow(
+        branch !== "copilot/sample"
+          ? "does not match baseline branch"
+          : "passed build baseline",
+      );
+      await expect(
+        readFile(
+          join(repo, "src/webparts/sample/components/SampleView.tsx"),
+          "utf8",
+        ),
+      ).resolves.toContain("SampleView");
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  },
+);
+
+test("requires baseline.json before moving any UX files", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "extract-shared-ux-"));
+  try {
+    await writeProject(repo);
+    await rm(join(repo, "artifacts/baseline.json"));
+    await expect(
+      extractSharedUx({ repo, out: join(repo, "artifacts") }),
+    ).rejects.toThrow();
     await expect(
       readFile(
         join(repo, "src/webparts/sample/components/SampleView.tsx"),
@@ -377,33 +472,52 @@ test("rejects a root file that would collide with the generated app path", async
 });
 
 test("leaves the pre-shared personal-links corpus structure unchanged", async () => {
-  const repo = fileURLToPath(
+  const source = fileURLToPath(
     new URL("../../../../corpus/webpart-only-good/", import.meta.url),
   );
-  const appPath = join(repo, "src/shared/components/PersonalLinksApp.tsx");
-  const webpartPath = join(
-    repo,
-    "src/webparts/personalLinks/PersonalLinksWebPart.ts",
-  );
-  const before = await Promise.all([
-    readFile(appPath, "utf8"),
-    readFile(webpartPath, "utf8"),
-  ]);
-  const result = await extractSharedUx({
-    repo,
-    out: join(repo, "expected"),
-  });
-  const after = await Promise.all([
-    readFile(appPath, "utf8"),
-    readFile(webpartPath, "utf8"),
-  ]);
+  const repo = await mkdtemp(join(tmpdir(), "extract-personal-links-"));
+  try {
+    await cp(join(source, "src"), join(repo, "src"), { recursive: true });
+    const out = join(repo, "expected");
+    await mkdir(out, { recursive: true });
+    for (const artifact of ["analysis.json", "plan.json"]) {
+      await cp(join(source, "expected", artifact), join(out, artifact));
+    }
+    await writeFile(
+      join(out, "baseline.json"),
+      JSON.stringify({
+        schemaVersion: "1.0.0",
+        webpart: "PersonalLinksWebPart",
+        branch: "copilot/personal-links",
+        build: { status: "passed", exitCode: 0, output: "" },
+        tests: { status: "passed", exitCode: 0, count: 1, output: "" },
+      }),
+    );
+    await initializeGit(repo, "copilot/personal-links");
+    const appPath = join(repo, "src/shared/components/PersonalLinksApp.tsx");
+    const webpartPath = join(
+      repo,
+      "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+    );
+    const before = await Promise.all([
+      readFile(appPath, "utf8"),
+      readFile(webpartPath, "utf8"),
+    ]);
+    const result = await extractSharedUx({ repo, out });
+    const after = await Promise.all([
+      readFile(appPath, "utf8"),
+      readFile(webpartPath, "utf8"),
+    ]);
 
-  expect(result).toEqual({
-    movedFiles: [],
-    appFile: "src/shared/components/PersonalLinksApp.tsx",
-  });
-  expect(after).toEqual(before);
-  expect(after[0]).toContain("mode: PersonalLinksExperienceMode");
-  expect(after[1]).toContain("PersonalLinksApp");
-  expect(after[1]).toContain("onOpenLink");
+    expect(result).toEqual({
+      movedFiles: [],
+      appFile: "src/shared/components/PersonalLinksApp.tsx",
+    });
+    expect(after).toEqual(before);
+    expect(after[0]).toContain("mode: PersonalLinksExperienceMode");
+    expect(after[1]).toContain("PersonalLinksApp");
+    expect(after[1]).toContain("onOpenLink");
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
 });

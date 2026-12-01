@@ -112,9 +112,12 @@ test("creates the alias branch and runs build and tests with bounded output", as
     'console.log("Tests  2 passed (2)");',
   );
 
-  const artifact = await runBaseline(await baselineOptions(root, "sample"));
+  const artifact = await runBaseline(
+    await baselineOptions(root, "PersonalLinksWebPart"),
+  );
 
-  expect(artifact.branch).toBe("copilot/sample");
+  expect(artifact.webpart).toBe("PersonalLinksWebPart");
+  expect(artifact.branch).toBe("copilot/personal-links");
   expect(artifact.build).toMatchObject({ status: "passed", exitCode: 0 });
   expect(artifact.build.output.split("\n").at(-1)).toBe(root);
   expect(artifact.build.output.split("\n")).not.toContain("build-4");
@@ -131,7 +134,7 @@ test("creates the alias branch and runs build and tests with bounded output", as
   ).toBe(`${resolve(root, "..")}\n`);
   expect(
     (await execFile("git", ["-C", root, "branch", "--show-current"])).stdout,
-  ).toBe("copilot/sample\n");
+  ).toBe("copilot/personal-links\n");
   expect(
     (await execFile("git", ["-C", root, "status", "--porcelain"])).stdout,
   ).toBe("");

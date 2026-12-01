@@ -24,6 +24,22 @@ interface TestSummary {
   status?: "passed" | "failed";
 }
 
+function branchForWebpart(webpart: string): string {
+  const name = webpart
+    .replace(/WebPart$/, "")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2")
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
+  if (!name) {
+    throw new Error(
+      "Provide a webpart alias that produces a valid branch name.",
+    );
+  }
+  return `copilot/${name}`;
+}
+
 async function git(repo: string, args: string[]): Promise<string> {
   const { stdout } = await execFile("git", ["-C", repo, ...args], {
     encoding: "utf8",
@@ -138,8 +154,8 @@ export async function runBaseline({
   out,
   webpart,
 }: BaselineOptions): Promise<BaselineArtifact> {
-  if (!webpart || webpart.includes("/")) {
-    throw new Error("Provide a valid webpart alias without slashes.");
+  if (!webpart || webpart.includes("/") || webpart.includes("\\")) {
+    throw new Error("Provide a valid webpart alias without path separators.");
   }
 
   const project = resolve(repo);
@@ -166,7 +182,7 @@ export async function runBaseline({
     await readFile(join(project, "package.json"), "utf8"),
   ) as { scripts?: Record<string, string> };
   const scripts = packageJson.scripts ?? {};
-  const branch = `copilot/${webpart}`;
+  const branch = branchForWebpart(webpart);
   const root = (await git(project, ["rev-parse", "--show-toplevel"])).trim();
   await git(root, ["check-ref-format", "--branch", branch]);
 
