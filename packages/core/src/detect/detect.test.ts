@@ -1,5 +1,5 @@
 import { execFile as execFileCallback } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -19,6 +19,11 @@ async function temporaryDirectory(): Promise<string> {
 async function cleanCorpusCopy(name: string): Promise<string> {
   const root = await temporaryDirectory();
   await cp(new URL(`${name}/`, corpusRoot), root, { recursive: true });
+  await initializeGit(root);
+  return root;
+}
+
+async function initializeGit(root: string): Promise<void> {
   await execFile("git", ["init", "--quiet", root]);
   await execFile("git", ["-C", root, "config", "user.name", "Detect tests"]);
   await execFile("git", [
@@ -30,7 +35,22 @@ async function cleanCorpusCopy(name: string): Promise<string> {
   ]);
   await execFile("git", ["-C", root, "add", "-A"]);
   await execFile("git", ["-C", root, "commit", "--quiet", "-m", "fixture"]);
-  return root;
+}
+
+async function commitChanges(root: string, message: string): Promise<void> {
+  await execFile("git", ["-C", root, "add", "-A"]);
+  await execFile("git", [
+    "-C",
+    root,
+    "-c",
+    "user.name=Detect tests",
+    "-c",
+    "user.email=detect-tests@example.invalid",
+    "commit",
+    "--quiet",
+    "-m",
+    message,
+  ]);
 }
 
 afterEach(async () => {
@@ -73,15 +93,35 @@ test("selects an explicitly named webpart in the multi-webpart corpus", async ()
   expect(actual).toEqual(expected);
 });
 
-test("requires a git repository root and a clean working tree", async () => {
+test("requires a folder inside a git work tree with no local changes", async () => {
   const notGit = await temporaryDirectory();
   await expect(detectProject({ repo: notGit })).rejects.toThrow(
-    "root of a git repository",
+    "inside a git work tree",
   );
 
   const repo = await cleanCorpusCopy("webpart-only-good");
   await writeFile(join(repo, "untracked.txt"), "not committed");
   await expect(detectProject({ repo })).rejects.toThrow(
+    "working tree is dirty",
+  );
+});
+
+test("accepts an SPFx project in a clean subfolder when the parent has unrelated changes", async () => {
+  const root = await temporaryDirectory();
+  const gitRoot = join(root, "repo");
+  const project = join(gitRoot, "spfx");
+  await mkdir(project, { recursive: true });
+  await cp(new URL("webpart-only-good/", corpusRoot), project, {
+    recursive: true,
+  });
+  await initializeGit(gitRoot);
+  await writeFile(join(gitRoot, "outside.txt"), "unrelated untracked file");
+  await expect(detectProject({ repo: project })).resolves.toMatchObject({
+    selectedWebpart: "PersonalLinksWebPart",
+  });
+
+  await writeFile(join(project, "inside.txt"), "untracked project file");
+  await expect(detectProject({ repo: project })).rejects.toThrow(
     "working tree is dirty",
   );
 });
@@ -114,6 +154,43 @@ test("rejects unsupported SPFx and React versions with upgrade guidance", async 
   ]);
   await expect(detectProject({ repo: wrongReact })).rejects.toThrow(
     "Upgrade React to version 18",
+  );
+});
+
+test("uses package.json SPFx version before .yo-rc.json and checks it before webpart selection", async () => {
+  const repo = await cleanCorpusCopy("too-old");
+  const packagePath = join(repo, "package.json");
+  const packageJson = JSON.parse(await readFile(packagePath, "utf8")) as {
+    dependencies: Record<string, string>;
+  };
+  packageJson.dependencies["@microsoft/sp-core-library"] = "1.24.2";
+  packageJson.dependencies.react = "18.3.1";
+  await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+  await commitChanges(repo, "use package SPFx version");
+  await expect(detectProject({ repo })).resolves.toMatchObject({
+    spfxVersion: "1.24.2",
+    selectedWebpart: "LegacyTasksWebPart",
+  });
+
+  const multi = await cleanCorpusCopy("multi-webpart");
+  const multiPackagePath = join(multi, "package.json");
+  const multiPackage = JSON.parse(await readFile(multiPackagePath, "utf8")) as {
+    dependencies: Record<string, string>;
+  };
+  multiPackage.dependencies["@microsoft/sp-core-library"] = "1.21.0";
+  await writeFile(
+    multiPackagePath,
+    `${JSON.stringify(multiPackage, null, 2)}\n`,
+  );
+  const yoPath = join(multi, ".yo-rc.json");
+  const yo = JSON.parse(await readFile(yoPath, "utf8")) as {
+    "@microsoft/generator-sharepoint": { version: string };
+  };
+  yo["@microsoft/generator-sharepoint"].version = "1.21.0";
+  await writeFile(yoPath, `${JSON.stringify(yo, null, 2)}\n`);
+  await commitChanges(multi, "set old SPFx versions");
+  await expect(detectProject({ repo: multi })).rejects.toThrow(
+    "Upgrade SPFx before continuing",
   );
 });
 
@@ -204,6 +281,18 @@ test("Fluent UI detection follows imports rather than dependencies", async () =>
   const expected = await detectProject({ repo });
   expect(expected.fluentUiVersion).toBe("9.74.6");
   expect(expected.pnpjsVersion).toBe("3.28.0");
+
+  delete packageJson.dependencies["@pnp/sp"];
+  packageJson.dependencies["@pnp/graph"] = "3.28.0";
+  await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+  await commitChanges(repo, "use PnP Graph dependency");
+  expect((await detectProject({ repo })).pnpjsVersion).toBe("3.28.0");
+
+  delete packageJson.dependencies["@pnp/graph"];
+  packageJson.dependencies["@pnp/core"] = "3.28.0";
+  await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+  await commitChanges(repo, "use PnP core dependency");
+  expect((await detectProject({ repo })).pnpjsVersion).toBe("3.28.0");
 
   const sourceFiles = [
     "src/shared/components/PersonalLinksApp.tsx",

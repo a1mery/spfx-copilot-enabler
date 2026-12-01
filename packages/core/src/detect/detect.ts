@@ -119,15 +119,15 @@ async function assertCleanGitRepository(repo: string): Promise<void> {
   try {
     const { stdout } = await execFile(
       "git",
-      ["-C", repo, "rev-parse", "--show-toplevel"],
+      ["-C", repo, "rev-parse", "--is-inside-work-tree"],
       { encoding: "utf8" },
     );
-    if (resolve(stdout.trim()) !== repo) {
-      throw new Error();
+    if (stdout.trim() !== "true") {
+      throw new Error("The requested folder is not inside a git work tree.");
     }
     const status = await execFile(
       "git",
-      ["-C", repo, "status", "--porcelain", "--untracked-files=all"],
+      ["-C", repo, "status", "--porcelain", "--untracked-files=all", "--", "."],
       { encoding: "utf8" },
     );
     if (status.stdout.trim().length > 0) {
@@ -143,9 +143,7 @@ async function assertCleanGitRepository(repo: string): Promise<void> {
     ) {
       throw error;
     }
-    throw new Error(
-      "The requested folder must be the root of a git repository.",
-    );
+    throw new Error("The requested folder must be inside a git work tree.");
   }
 }
 
@@ -182,12 +180,9 @@ function evidenceForLine(
 function dependencyVersion(
   packageJson: JsonRecord,
   packageName: string,
+  sections = ["dependencies", "devDependencies", "peerDependencies"],
 ): string | undefined {
-  for (const section of [
-    "dependencies",
-    "devDependencies",
-    "peerDependencies",
-  ]) {
+  for (const section of sections) {
     const dependencies = packageJson[section];
     if (!isRecord(dependencies)) continue;
     const version = readString(dependencies[packageName]);
@@ -355,10 +350,6 @@ export async function detectProject(
       "Not an SPFx project: .yo-rc.json does not contain @microsoft/generator-sharepoint.",
     );
   }
-  const spfxVersion = readString(generator.version);
-  if (!spfxVersion) {
-    throw new Error("Not an SPFx project: SPFx version is missing.");
-  }
   const solution = await readJson(
     resolve(repo, "config/package-solution.json"),
     "config/package-solution.json",
@@ -372,6 +363,27 @@ export async function detectProject(
     resolve(repo, "package.json"),
     "package.json",
   );
+  const spfxVersion =
+    dependencyVersion(packageJson, "@microsoft/sp-core-library", [
+      "dependencies",
+      "devDependencies",
+    ]) ?? readString(generator.version);
+  if (!spfxVersion) {
+    throw new Error("Not an SPFx project: SPFx version is missing.");
+  }
+  if (!versionAtLeast(spfxVersion, MIN_SPFX_VERSION)) {
+    throw new Error(
+      `SPFx ${spfxVersion} is below ${MIN_SPFX_VERSION}. Upgrade SPFx before continuing.`,
+    );
+  }
+  const reactVersion =
+    dependencyVersion(packageJson, "react") ??
+    dependencyVersion(packageJson, "react-dom");
+  if (!reactVersion || majorVersion(reactVersion) !== 18) {
+    throw new Error(
+      `React ${reactVersion ?? "is not declared"} is not React 18. Upgrade React to version 18 before continuing.`,
+    );
+  }
   const manifests = await loadManifests(repo);
   if (manifests.length === 0) {
     throw new Error(
@@ -431,20 +443,6 @@ export async function detectProject(
     selectedWebpart = found;
   }
 
-  if (!versionAtLeast(spfxVersion, MIN_SPFX_VERSION)) {
-    throw new Error(
-      `SPFx ${spfxVersion} is below ${MIN_SPFX_VERSION}. Upgrade SPFx before continuing.`,
-    );
-  }
-  const reactVersion =
-    dependencyVersion(packageJson, "react") ??
-    dependencyVersion(packageJson, "react-dom");
-  if (!reactVersion || majorVersion(reactVersion) !== 18) {
-    throw new Error(
-      `React ${reactVersion ?? "is not declared"} is not React 18. Upgrade React to version 18 before continuing.`,
-    );
-  }
-
   const sourcePaths = await findFiles(repo, (name) =>
     sourceExtensions.has(name.slice(name.lastIndexOf("."))),
   );
@@ -498,7 +496,11 @@ export async function detectProject(
     spfxVersion,
     reactVersion,
     fluentUiVersion: fluentVersion(packageJson, sourceFiles),
-    pnpjsVersion: dependencyVersion(packageJson, "@pnp/sp") ?? null,
+    pnpjsVersion:
+      dependencyVersion(packageJson, "@pnp/sp") ??
+      dependencyVersion(packageJson, "@pnp/graph") ??
+      dependencyVersion(packageJson, "@pnp/core") ??
+      null,
     selectedWebpart: selectedWebpart.alias,
     components,
     teamsHosts,
