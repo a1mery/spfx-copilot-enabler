@@ -1,6 +1,7 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { triageProject } from "./triage.js";
+import { validateAnalysis } from "../schemas.js";
+import { triageAnalysis } from "./triage.js";
 
 interface CliOptions {
   repo?: string;
@@ -28,10 +29,13 @@ async function main(): Promise<void> {
   try {
     const options = parseArgs(process.argv.slice(2));
     const output = resolve(options.out!);
-    const artifact = await triageProject({
-      repo: options.repo!,
-      analysisFile: resolve(output, "analysis.json"),
-    });
+    const parsed: unknown = JSON.parse(
+      await readFile(resolve(output, "analysis.json"), "utf8"),
+    );
+    if (!validateAnalysis(parsed)) {
+      throw new Error("Input analysis artifact does not match its schema.");
+    }
+    const artifact = triageAnalysis(parsed);
     await mkdir(output, { recursive: true });
     await writeFile(
       resolve(output, "triage.json"),

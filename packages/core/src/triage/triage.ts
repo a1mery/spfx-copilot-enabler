@@ -1,9 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { resolve, sep } from "node:path";
 import rubric from "./rubric.v1.json" with { type: "json" };
 import type { AnalysisArtifact, Evidence } from "../artifact-types/analysis.js";
 import type { Reason, TriageArtifact } from "../artifact-types/triage.js";
-import { validateAnalysis, validateTriage } from "../schemas.js";
+import { validateTriage } from "../schemas.js";
 
 type SignalId =
   | "businessDataAccess"
@@ -16,11 +14,6 @@ type SignalId =
   | "pageCoupling"
   | "directDomManipulation"
   | "largeComponentSet";
-
-interface SourceFile {
-  path: string;
-  text: string;
-}
 
 const signalDefinitions = rubric.signals as {
   id: SignalId;
@@ -55,37 +48,87 @@ function firstEvidence(analysis: AnalysisArtifact): Evidence[] {
   );
 }
 
-function sourceMatches(sourceFiles: SourceFile[], pattern: RegExp): Evidence[] {
-  return sourceFiles.flatMap(({ path, text }) =>
-    text
-      .split(/\r?\n/)
-      .flatMap((line, index) =>
-        pattern.test(line)
-          ? [{ file: path, startLine: index + 1, endLine: index + 1 }]
-          : [],
-      ),
+function domEvidence(analysis: AnalysisArtifact): Evidence[] {
+  return uniqueEvidence(
+    ...analysis.hostCoupling
+      .filter(({ kind }) =>
+        ["domelement", "document", "window", "jquery", "iframe"].includes(
+          kind.toLowerCase(),
+        ),
+      )
+      .map((finding) => finding.evidence),
+    ...analysis.layeredComponents
+      .filter(({ name }) => name.toLowerCase() === "iframe")
+      .map(({ evidence }) => evidence),
   );
 }
 
-function hasDirectDomSignal(
-  analysis: AnalysisArtifact,
-  sourceFiles: SourceFile[],
-): Evidence[] {
-  return uniqueEvidence(
-    ...analysis.hostCoupling
-      .filter((finding) => finding.kind.toLowerCase() === "jquery")
-      .map((finding) => finding.evidence),
-    sourceMatches(
-      sourceFiles,
-      /\b(?:innerHTML|outerHTML|textContent|innerText)\s*=|\.(?:append|appendChild|insertBefore|insertAdjacentElement|insertAdjacentHTML|insertAdjacentText|removeChild|replaceChildren|replaceWith|setAttribute)\s*\(|\bdocument\s*\.\s*(?:createElement|getElementById|querySelector(?:All)?)\s*\(|\bquerySelector(?:All)?\s*\(|<iframe\b|\bfrom\s*["']jquery["']|require\(["']jquery["']\)/i,
-    ),
+function terminalNameWords(name: string): string[] {
+  // Match only the final PascalCase word of the final kebab segment. Thus
+  // PendingApprovalsList matches "list", while ListPanel does not.
+  const fileName = name.split("/").at(-1) ?? name;
+  const withoutExtension = fileName.replace(/\.[^.]+$/, "");
+  const segments = withoutExtension.split(/[-_ ]+/).filter(Boolean);
+  const words = segments.flatMap(
+    (segment) =>
+      segment.match(/[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+/g) ?? [],
   );
+  if (
+    words.at(-1)?.toLowerCase() === "part" &&
+    words.at(-2)?.toLowerCase() === "web"
+  ) {
+    words.splice(-2);
+  } else if (words.at(-1)?.toLowerCase() === "webpart") {
+    words.pop();
+  }
+  return words.map((word) => word.toLowerCase());
+}
+
+function isTerminalNameMatch(
+  name: string,
+  words: ReadonlySet<string>,
+  phrases: readonly string[][] = [],
+): boolean {
+  const tokens = terminalNameWords(name);
+  const terminal = tokens.at(-1);
+  return (
+    (terminal !== undefined && words.has(terminal)) ||
+    phrases.some((phrase) =>
+      phrase.every(
+        (word, index) => tokens.at(-(phrase.length - index)) === word,
+      ),
+    )
+  );
+}
+
+function matchingNameEvidence(
+  analysis: AnalysisArtifact,
+  words: ReadonlySet<string>,
+  phrases: readonly string[][] = [],
+): Evidence[] {
+  const evidence: Evidence[][] = [];
+  if (isTerminalNameMatch(analysis.webpart, words, phrases)) {
+    const host = analysis.hostFiles.find(({ role }) => role === "webpart");
+    const manifest = analysis.hostFiles.find(({ role }) => role === "manifest");
+    if (host) evidence.push(host.evidence);
+    else if (manifest) evidence.push(manifest.evidence);
+  }
+  for (const file of analysis.uxFiles) {
+    if (
+      file.role === "component" &&
+      isTerminalNameMatch(file.path, words, phrases)
+    ) {
+      evidence.push(file.evidence);
+    }
+  }
+  return uniqueEvidence(...evidence);
 }
 
 function createReason(
   signalId: SignalId,
   evidence: Evidence[],
   description: string,
+  heuristic = false,
 ): Reason | undefined {
   if (!evidence.length) return undefined;
   const definition = signalDefinitions.find(({ id }) => id === signalId);
@@ -95,16 +138,17 @@ function createReason(
     points: pointsBySignal.get(signalId)!,
     description,
     evidence: evidence as [Evidence, ...Evidence[]],
+    ...(heuristic ? { heuristic: true } : {}),
   };
 }
 
-function effortFor(
-  analysis: AnalysisArtifact,
-  directDomEvidence: Evidence[],
-): TriageArtifact["effort"] {
+function effortFor(analysis: AnalysisArtifact): TriageArtifact["effort"] {
   const deepestCoupling = Math.max(
     0,
     ...analysis.hostCoupling.map(({ depth }) => depth),
+  );
+  const highEffortDomCoupling = analysis.hostCoupling.some(({ kind }) =>
+    ["jquery", "iframe"].includes(kind.toLowerCase()),
   );
   const hasSeparatedUx =
     analysis.metrics.components > 0 &&
@@ -113,18 +157,20 @@ function effortFor(
     analysis.metrics.components > 0 &&
     analysis.hostFiles.some(({ role }) => role === "webpart");
 
-  // FR2.4 depth and direct DOM coupling require High; FR2.5 file separation is
-  // Low when UX files are already outside the host, otherwise host-owned logic is High.
-  if (deepestCoupling >= 4 || directDomEvidence.length > 0) return "High";
+  // FR2.4 deep host coupling and jQuery/iframe usage, plus FR2.5 file split,
+  // determine effort. The webpart's DOM mount alone is not a DOM rewrite.
+  if (deepestCoupling >= 4 || highEffortDomCoupling) return "High";
   if (!hasSeparatedUx && hostOwnsComponents) return "High";
-  if (deepestCoupling >= 2 || !hasSeparatedUx) return "Medium";
+  if (
+    deepestCoupling >= 2 ||
+    !hasSeparatedUx ||
+    analysis.layeredComponents.length > 0
+  )
+    return "Medium";
   return "Low";
 }
 
-export function triageAnalysis(
-  analysis: AnalysisArtifact,
-  sourceFiles: SourceFile[] = [],
-): TriageArtifact {
+export function triageAnalysis(analysis: AnalysisArtifact): TriageArtifact {
   const dataEvidence = analysis.dataAccess.flatMap(({ evidence }) => evidence);
   const propertyEvidence = analysis.properties.flatMap(
     ({ evidence }) => evidence,
@@ -143,23 +189,41 @@ export function triageAnalysis(
       ["displayMode", "dynamicData", "pageContext", "section"].includes(kind),
     )
     .flatMap(({ evidence }) => evidence);
-  const directDomEvidence = hasDirectDomSignal(analysis, sourceFiles);
-  const names = [
-    analysis.webpart,
-    ...analysis.uxFiles.map(({ path }) => path),
-  ].join(" ");
-  const answerEvidence =
-    /approval|request|task|dashboard|report|search|directory|inventory|list|detail|status|profile/i.test(
-      names,
-    )
-      ? firstEvidence(analysis)
-      : [];
-  const navigationEvidence =
-    /hero|banner|carousel|navigation|nav[-_ ]?bar|call[-_ ]?to[-_ ]?action|\bcta\b|launch[-_ ]?button/i.test(
-      names,
-    )
-      ? firstEvidence(analysis)
-      : [];
+  const answerEvidence = matchingNameEvidence(
+    analysis,
+    new Set([
+      "approval",
+      "approvals",
+      "request",
+      "requests",
+      "task",
+      "tasks",
+      "dashboard",
+      "report",
+      "reports",
+      "search",
+      "directory",
+      "inventory",
+      "list",
+      "detail",
+      "details",
+      "status",
+      "profile",
+    ]),
+  );
+  const navigationEvidence = matchingNameEvidence(
+    analysis,
+    new Set([
+      "hero",
+      "banner",
+      "carousel",
+      "navigation",
+      "nav",
+      "cta",
+      "launch",
+    ]),
+    [["launch", "button"]],
+  );
   const reasons = [
     createReason(
       "businessDataAccess",
@@ -179,7 +243,8 @@ export function triageAnalysis(
     createReason(
       "questionAnswering",
       answerEvidence,
-      "The webpart or UX file names indicate a data view that answers a user question.",
+      "The final PascalCase or kebab-case name token indicates a data view that may answer a user question.",
+      true,
     ),
     createReason(
       "userScopedData",
@@ -194,7 +259,8 @@ export function triageAnalysis(
     createReason(
       "navigationLayout",
       navigationEvidence,
-      "The webpart or UX file names indicate a navigation or layout component.",
+      "The final PascalCase or kebab-case name token indicates a navigation or layout component.",
+      true,
     ),
     createReason(
       "pageCoupling",
@@ -203,7 +269,7 @@ export function triageAnalysis(
     ),
     createReason(
       "directDomManipulation",
-      directDomEvidence,
+      domEvidence(analysis),
       "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
     ),
     createReason(
@@ -224,7 +290,7 @@ export function triageAnalysis(
     webpart: analysis.webpart,
     rubricVersion: rubric.version,
     score,
-    effort: effortFor(analysis, directDomEvidence),
+    effort: effortFor(analysis),
     verdict:
       score >= 65
         ? "Add Copilot UX"
@@ -239,37 +305,3 @@ export function triageAnalysis(
   }
   return artifact;
 }
-
-export async function triageProject(options: {
-  repo: string;
-  analysisFile: string;
-}): Promise<TriageArtifact> {
-  const repo = resolve(options.repo);
-  const parsedAnalysis: unknown = JSON.parse(
-    await readFile(options.analysisFile, "utf8"),
-  );
-  if (!validateAnalysis(parsedAnalysis)) {
-    throw new Error("Input analysis artifact does not match its schema.");
-  }
-  const analysis = parsedAnalysis;
-  const paths = [
-    ...new Set([
-      ...analysis.uxFiles.map(({ path }) => path),
-      ...analysis.hostFiles.map(({ path }) => path),
-    ]),
-  ].filter((path) => /\.(?:tsx?|jsx?|html?)$/i.test(path));
-  const sourceFiles = await Promise.all(
-    paths.map(async (path) => {
-      const absolute = resolve(repo, path);
-      if (absolute === repo || !absolute.startsWith(`${repo}${sep}`)) {
-        throw new Error(
-          `Analysis returned a file outside the repository: ${path}`,
-        );
-      }
-      return { path, text: await readFile(absolute, "utf8") };
-    }),
-  );
-  return triageAnalysis(analysis, sourceFiles);
-}
-
-export type { SourceFile };

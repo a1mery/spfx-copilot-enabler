@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "TeamStatusWebPart",
+  "rubricVersion": "v1",
+  "score": 35,
+  "effort": "Low",
+  "verdict": "Don't add",
+  "reasons": [
+    {
+      "signal": "Output answers a question",
+      "points": 10,
+      "description": "The final PascalCase or kebab-case name token indicates a data view that may answer a user question.",
+      "evidence": [
+        {
+          "file": "src/webparts/teamStatus/TeamStatusWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        },
+        {
+          "file": "src/webparts/teamStatus/TeamStatus.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ],
+      "heuristic": true
+    },
+    {
+      "signal": "Purely presentational, no data access",
+      "points": -25,
+      "description": "No data-access calls were found in the analyzed webpart.",
+      "evidence": [
+        {
+          "file": "src/webparts/teamStatus/TeamStatus.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "llmReview": null
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "LegacyDomWebPart",
+  "rubricVersion": "v1",
+  "score": 15,
+  "effort": "High",
+  "verdict": "Don't add",
+  "reasons": [
+    {
+      "signal": "Purely presentational, no data access",
+      "points": -25,
+      "description": "No data-access calls were found in the analyzed webpart.",
+      "evidence": [
+        {
+          "file": "src/webparts/legacyDom/LegacyDom.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "signal": "Direct DOM manipulation, jQuery, iframe embeds",
+      "points": -10,
+      "description": "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
+      "evidence": [
+        {
+          "file": "src/webparts/legacyDom/LegacyDomWebPart.ts",
+          "startLine": 6,
+          "endLine": 6
+        },
+        {
+          "file": "src/webparts/legacyDom/LegacyDom.ts",
+          "startLine": 1,
+          "endLine": 1
+        },
+        {
+          "file": "src/webparts/legacyDom/LegacyDom.ts",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    }
+  ],
+  "llmReview": null
+}

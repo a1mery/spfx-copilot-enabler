@@ -47,12 +47,23 @@
           "endLine": 3
         }
       ]
+    },
+    {
+      "path": "src/webparts/launchButton/LaunchButtonWebPart.tsx",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/LaunchButtonWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        }
+      ]
     }
   ],
   "layeredComponents": [],
   "metrics": {
-    "files": 2,
-    "lines": 27,
+    "files": 3,
+    "lines": 36,
     "components": 1,
     "thirdPartyDependencies": [
       "react"

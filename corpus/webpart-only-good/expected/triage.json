@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "webpart": "PersonalLinksWebPart",
   "rubricVersion": "v1",
-  "score": 80,
+  "score": 70,
   "effort": "Low",
   "verdict": "Add Copilot UX",
   "reasons": [
@@ -168,6 +168,133 @@
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
           "startLine": 64,
           "endLine": 64
+        }
+      ]
+    },
+    {
+      "signal": "Direct DOM manipulation, jQuery, iframe embeds",
+      "points": -10,
+      "description": "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 52,
+          "endLine": 52
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 73,
+          "endLine": 73
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 66,
+          "endLine": 66
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 111,
+          "endLine": 111
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 470,
+          "endLine": 470
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 489,
+          "endLine": 489
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 491,
+          "endLine": 491
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 492,
+          "endLine": 492
+        },
+        {
+          "file": "src/shared/models/personalLinks.ts",
+          "startLine": 51,
+          "endLine": 51
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 93,
+          "endLine": 93
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 100,
+          "endLine": 100
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 115,
+          "endLine": 115
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 130,
+          "endLine": 130
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 132,
+          "endLine": 132
+        },
+        {
+          "file": "src/shared/services/IPersonalLinksService.ts",
+          "startLine": 24,
+          "endLine": 24
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 73,
+          "endLine": 73
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 84,
+          "endLine": 84
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 90,
+          "endLine": 90
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 98,
+          "endLine": 98
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 99,
+          "endLine": 99
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 100,
+          "endLine": 100
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 103,
+          "endLine": 103
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 110,
+          "endLine": 110
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 111,
+          "endLine": 111
         }
       ]
     }

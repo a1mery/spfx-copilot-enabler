@@ -13693,6 +13693,7 @@ var triage_schema_default = {
         signal: { type: "string", minLength: 1 },
         points: { type: "integer" },
         description: { type: "string", minLength: 1 },
+        heuristic: { type: "boolean" },
         evidence: {
           type: "array",
           minItems: 1,

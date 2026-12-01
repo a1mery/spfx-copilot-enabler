@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "TeamStatusWebPart",
+  "properties": [],
+  "dataAccess": [],
+  "apiPermissions": [],
+  "interactivity": [],
+  "hostCoupling": [],
+  "uxFiles": [
+    {
+      "path": "src/webparts/teamStatus/TeamStatus.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/teamStatus/TeamStatus.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/teamStatus/TeamStatusWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/teamStatus/TeamStatusWebPart.manifest.json",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/teamStatus/TeamStatusWebPart.tsx",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/teamStatus/TeamStatusWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 3,
+    "lines": 29,
+    "components": 1,
+    "thirdPartyDependencies": [
+      "react"
+    ]
+  }
+}

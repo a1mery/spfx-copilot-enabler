@@ -2980,7 +2980,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve3.call(this, root, ref);
+      let _sch = resolve2.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a = root.localRefs) === null || _a === void 0 ? void 0 : _a[ref];
         const { schemaId } = this.opts;
@@ -3007,7 +3007,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve3(root, ref) {
+    function resolve2(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3871,7 +3871,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve3(baseURI, relativeURI, options) {
+    function resolve2(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -4262,7 +4262,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve3,
+      resolve: resolve2,
       resolveComponent,
       equal,
       serialize,
@@ -10053,7 +10053,7 @@ var require_compile2 = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve3.call(this, root, ref);
+      let _sch = resolve2.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a = root.localRefs) === null || _a === void 0 ? void 0 : _a[ref];
         const { schemaId } = this.opts;
@@ -10080,7 +10080,7 @@ var require_compile2 = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve3(root, ref) {
+    function resolve2(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -12947,61 +12947,8 @@ var require_dist = __commonJS({
 });
 
 // packages/core/src/triage/cli.ts
-import { mkdir, writeFile } from "node:fs/promises";
-import { resolve as resolve2 } from "node:path";
-
-// packages/core/src/triage/triage.ts
-import { readFile } from "node:fs/promises";
-import { resolve, sep } from "node:path";
-
-// packages/core/src/triage/rubric.v1.json
-var rubric_v1_default = {
-  version: "v1",
-  signals: [
-    {
-      id: "businessDataAccess",
-      name: "Reads M365 or business data",
-      points: 15
-    },
-    {
-      id: "configurableInputs",
-      name: "Has configurable inputs that map to tool parameters",
-      points: 10
-    },
-    { id: "actions", name: "Performs actions", points: 10 },
-    {
-      id: "questionAnswering",
-      name: "Output answers a question",
-      points: 10
-    },
-    {
-      id: "userScopedData",
-      name: "Data scoped to the signed-in user",
-      points: 5
-    },
-    {
-      id: "presentationOnly",
-      name: "Purely presentational, no data access",
-      points: -25
-    },
-    {
-      id: "navigationLayout",
-      name: "Navigation or layout role",
-      points: -20
-    },
-    { id: "pageCoupling", name: "Coupled to the page", points: -10 },
-    {
-      id: "directDomManipulation",
-      name: "Direct DOM manipulation, jQuery, iframe embeds",
-      points: -10
-    },
-    {
-      id: "largeComponentSet",
-      name: "Very large (more than 30 components)",
-      points: -5
-    }
-  ]
-};
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
 
 // packages/core/src/schemas.ts
 var import_ajv = __toESM(require_ajv(), 1);
@@ -13737,6 +13684,7 @@ var triage_schema_default = {
         signal: { type: "string", minLength: 1 },
         points: { type: "integer" },
         description: { type: "string", minLength: 1 },
+        heuristic: { type: "boolean" },
         evidence: {
           type: "array",
           minItems: 1,
@@ -13814,6 +13762,55 @@ function validateTriage(value) {
   return triageValidator(value);
 }
 
+// packages/core/src/triage/rubric.v1.json
+var rubric_v1_default = {
+  version: "v1",
+  signals: [
+    {
+      id: "businessDataAccess",
+      name: "Reads M365 or business data",
+      points: 15
+    },
+    {
+      id: "configurableInputs",
+      name: "Has configurable inputs that map to tool parameters",
+      points: 10
+    },
+    { id: "actions", name: "Performs actions", points: 10 },
+    {
+      id: "questionAnswering",
+      name: "Output answers a question",
+      points: 10
+    },
+    {
+      id: "userScopedData",
+      name: "Data scoped to the signed-in user",
+      points: 5
+    },
+    {
+      id: "presentationOnly",
+      name: "Purely presentational, no data access",
+      points: -25
+    },
+    {
+      id: "navigationLayout",
+      name: "Navigation or layout role",
+      points: -20
+    },
+    { id: "pageCoupling", name: "Coupled to the page", points: -10 },
+    {
+      id: "directDomManipulation",
+      name: "Direct DOM manipulation, jQuery, iframe embeds",
+      points: -10
+    },
+    {
+      id: "largeComponentSet",
+      name: "Very large (more than 30 components)",
+      points: -5
+    }
+  ]
+};
+
 // packages/core/src/triage/triage.ts
 var signalDefinitions = rubric_v1_default.signals;
 var pointsBySignal = new Map(
@@ -13834,23 +13831,55 @@ function uniqueEvidence(...groups) {
 function firstEvidence(analysis) {
   return analysis.uxFiles.find(({ role }) => role === "component")?.evidence ?? analysis.uxFiles[0]?.evidence ?? analysis.hostFiles.find(({ role }) => role === "webpart")?.evidence ?? analysis.hostFiles[0]?.evidence ?? analysis.properties[0]?.evidence ?? [];
 }
-function sourceMatches(sourceFiles, pattern) {
-  return sourceFiles.flatMap(
-    ({ path, text }) => text.split(/\r?\n/).flatMap(
-      (line, index) => pattern.test(line) ? [{ file: path, startLine: index + 1, endLine: index + 1 }] : []
-    )
-  );
-}
-function hasDirectDomSignal(analysis, sourceFiles) {
+function domEvidence(analysis) {
   return uniqueEvidence(
-    ...analysis.hostCoupling.filter((finding) => finding.kind.toLowerCase() === "jquery").map((finding) => finding.evidence),
-    sourceMatches(
-      sourceFiles,
-      /\b(?:innerHTML|outerHTML|textContent|innerText)\s*=|\.(?:append|appendChild|insertBefore|insertAdjacentElement|insertAdjacentHTML|insertAdjacentText|removeChild|replaceChildren|replaceWith|setAttribute)\s*\(|\bdocument\s*\.\s*(?:createElement|getElementById|querySelector(?:All)?)\s*\(|\bquerySelector(?:All)?\s*\(|<iframe\b|\bfrom\s*["']jquery["']|require\(["']jquery["']\)/i
+    ...analysis.hostCoupling.filter(
+      ({ kind }) => ["domelement", "document", "window", "jquery", "iframe"].includes(
+        kind.toLowerCase()
+      )
+    ).map((finding) => finding.evidence),
+    ...analysis.layeredComponents.filter(({ name }) => name.toLowerCase() === "iframe").map(({ evidence }) => evidence)
+  );
+}
+function terminalNameWords(name) {
+  const fileName = name.split("/").at(-1) ?? name;
+  const withoutExtension = fileName.replace(/\.[^.]+$/, "");
+  const segments = withoutExtension.split(/[-_ ]+/).filter(Boolean);
+  const words = segments.flatMap(
+    (segment) => segment.match(/[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+/g) ?? []
+  );
+  if (words.at(-1)?.toLowerCase() === "part" && words.at(-2)?.toLowerCase() === "web") {
+    words.splice(-2);
+  } else if (words.at(-1)?.toLowerCase() === "webpart") {
+    words.pop();
+  }
+  return words.map((word) => word.toLowerCase());
+}
+function isTerminalNameMatch(name, words, phrases = []) {
+  const tokens = terminalNameWords(name);
+  const terminal = tokens.at(-1);
+  return terminal !== void 0 && words.has(terminal) || phrases.some(
+    (phrase) => phrase.every(
+      (word, index) => tokens.at(-(phrase.length - index)) === word
     )
   );
 }
-function createReason(signalId, evidence, description) {
+function matchingNameEvidence(analysis, words, phrases = []) {
+  const evidence = [];
+  if (isTerminalNameMatch(analysis.webpart, words, phrases)) {
+    const host = analysis.hostFiles.find(({ role }) => role === "webpart");
+    const manifest = analysis.hostFiles.find(({ role }) => role === "manifest");
+    if (host) evidence.push(host.evidence);
+    else if (manifest) evidence.push(manifest.evidence);
+  }
+  for (const file of analysis.uxFiles) {
+    if (file.role === "component" && isTerminalNameMatch(file.path, words, phrases)) {
+      evidence.push(file.evidence);
+    }
+  }
+  return uniqueEvidence(...evidence);
+}
+function createReason(signalId, evidence, description, heuristic = false) {
   if (!evidence.length) return void 0;
   const definition = signalDefinitions.find(({ id }) => id === signalId);
   if (!definition) throw new Error(`Unknown rubric signal: ${signalId}`);
@@ -13858,22 +13887,27 @@ function createReason(signalId, evidence, description) {
     signal: definition.name,
     points: pointsBySignal.get(signalId),
     description,
-    evidence
+    evidence,
+    ...heuristic ? { heuristic: true } : {}
   };
 }
-function effortFor(analysis, directDomEvidence) {
+function effortFor(analysis) {
   const deepestCoupling = Math.max(
     0,
     ...analysis.hostCoupling.map(({ depth }) => depth)
   );
+  const highEffortDomCoupling = analysis.hostCoupling.some(
+    ({ kind }) => ["jquery", "iframe"].includes(kind.toLowerCase())
+  );
   const hasSeparatedUx = analysis.metrics.components > 0 && analysis.uxFiles.some(({ role }) => role === "component");
   const hostOwnsComponents = analysis.metrics.components > 0 && analysis.hostFiles.some(({ role }) => role === "webpart");
-  if (deepestCoupling >= 4 || directDomEvidence.length > 0) return "High";
+  if (deepestCoupling >= 4 || highEffortDomCoupling) return "High";
   if (!hasSeparatedUx && hostOwnsComponents) return "High";
-  if (deepestCoupling >= 2 || !hasSeparatedUx) return "Medium";
+  if (deepestCoupling >= 2 || !hasSeparatedUx || analysis.layeredComponents.length > 0)
+    return "Medium";
   return "Low";
 }
-function triageAnalysis(analysis, sourceFiles = []) {
+function triageAnalysis(analysis) {
   const dataEvidence = analysis.dataAccess.flatMap(({ evidence }) => evidence);
   const propertyEvidence = analysis.properties.flatMap(
     ({ evidence }) => evidence
@@ -13886,17 +13920,41 @@ function triageAnalysis(analysis, sourceFiles = []) {
   const pageCouplingEvidence = analysis.hostCoupling.filter(
     ({ kind }) => ["displayMode", "dynamicData", "pageContext", "section"].includes(kind)
   ).flatMap(({ evidence }) => evidence);
-  const directDomEvidence = hasDirectDomSignal(analysis, sourceFiles);
-  const names = [
-    analysis.webpart,
-    ...analysis.uxFiles.map(({ path }) => path)
-  ].join(" ");
-  const answerEvidence = /approval|request|task|dashboard|report|search|directory|inventory|list|detail|status|profile/i.test(
-    names
-  ) ? firstEvidence(analysis) : [];
-  const navigationEvidence = /hero|banner|carousel|navigation|nav[-_ ]?bar|call[-_ ]?to[-_ ]?action|\bcta\b|launch[-_ ]?button/i.test(
-    names
-  ) ? firstEvidence(analysis) : [];
+  const answerEvidence = matchingNameEvidence(
+    analysis,
+    /* @__PURE__ */ new Set([
+      "approval",
+      "approvals",
+      "request",
+      "requests",
+      "task",
+      "tasks",
+      "dashboard",
+      "report",
+      "reports",
+      "search",
+      "directory",
+      "inventory",
+      "list",
+      "detail",
+      "details",
+      "status",
+      "profile"
+    ])
+  );
+  const navigationEvidence = matchingNameEvidence(
+    analysis,
+    /* @__PURE__ */ new Set([
+      "hero",
+      "banner",
+      "carousel",
+      "navigation",
+      "nav",
+      "cta",
+      "launch"
+    ]),
+    [["launch", "button"]]
+  );
   const reasons = [
     createReason(
       "businessDataAccess",
@@ -13916,7 +13974,8 @@ function triageAnalysis(analysis, sourceFiles = []) {
     createReason(
       "questionAnswering",
       answerEvidence,
-      "The webpart or UX file names indicate a data view that answers a user question."
+      "The final PascalCase or kebab-case name token indicates a data view that may answer a user question.",
+      true
     ),
     createReason(
       "userScopedData",
@@ -13931,7 +13990,8 @@ function triageAnalysis(analysis, sourceFiles = []) {
     createReason(
       "navigationLayout",
       navigationEvidence,
-      "The webpart or UX file names indicate a navigation or layout component."
+      "The final PascalCase or kebab-case name token indicates a navigation or layout component.",
+      true
     ),
     createReason(
       "pageCoupling",
@@ -13940,7 +14000,7 @@ function triageAnalysis(analysis, sourceFiles = []) {
     ),
     createReason(
       "directDomManipulation",
-      directDomEvidence,
+      domEvidence(analysis),
       "The analysis found direct DOM manipulation, jQuery, or an iframe embed."
     ),
     createReason(
@@ -13961,7 +14021,7 @@ function triageAnalysis(analysis, sourceFiles = []) {
     webpart: analysis.webpart,
     rubricVersion: rubric_v1_default.version,
     score,
-    effort: effortFor(analysis, directDomEvidence),
+    effort: effortFor(analysis),
     verdict: score >= 65 ? "Add Copilot UX" : score >= 40 ? "Add with redesign" : "Don't add",
     reasons,
     llmReview: null
@@ -13970,34 +14030,6 @@ function triageAnalysis(analysis, sourceFiles = []) {
     throw new Error("Generated triage artifact does not match its schema.");
   }
   return artifact;
-}
-async function triageProject(options) {
-  const repo = resolve(options.repo);
-  const parsedAnalysis = JSON.parse(
-    await readFile(options.analysisFile, "utf8")
-  );
-  if (!validateAnalysis(parsedAnalysis)) {
-    throw new Error("Input analysis artifact does not match its schema.");
-  }
-  const analysis = parsedAnalysis;
-  const paths = [
-    .../* @__PURE__ */ new Set([
-      ...analysis.uxFiles.map(({ path }) => path),
-      ...analysis.hostFiles.map(({ path }) => path)
-    ])
-  ].filter((path) => /\.(?:tsx?|jsx?|html?)$/i.test(path));
-  const sourceFiles = await Promise.all(
-    paths.map(async (path) => {
-      const absolute = resolve(repo, path);
-      if (absolute === repo || !absolute.startsWith(`${repo}${sep}`)) {
-        throw new Error(
-          `Analysis returned a file outside the repository: ${path}`
-        );
-      }
-      return { path, text: await readFile(absolute, "utf8") };
-    })
-  );
-  return triageAnalysis(analysis, sourceFiles);
 }
 
 // packages/core/src/triage/cli.ts
@@ -14020,14 +14052,17 @@ function parseArgs(args) {
 async function main() {
   try {
     const options = parseArgs(process.argv.slice(2));
-    const output = resolve2(options.out);
-    const artifact = await triageProject({
-      repo: options.repo,
-      analysisFile: resolve2(output, "analysis.json")
-    });
+    const output = resolve(options.out);
+    const parsed = JSON.parse(
+      await readFile(resolve(output, "analysis.json"), "utf8")
+    );
+    if (!validateAnalysis(parsed)) {
+      throw new Error("Input analysis artifact does not match its schema.");
+    }
+    const artifact = triageAnalysis(parsed);
     await mkdir(output, { recursive: true });
     await writeFile(
-      resolve2(output, "triage.json"),
+      resolve(output, "triage.json"),
       `${JSON.stringify(artifact, null, 2)}
 `,
       "utf8"

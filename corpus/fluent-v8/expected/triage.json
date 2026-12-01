@@ -2,22 +2,10 @@
   "schemaVersion": "1.0.0",
   "webpart": "FluentV8WebPart",
   "rubricVersion": "v1",
-  "score": 35,
-  "effort": "Low",
+  "score": 25,
+  "effort": "Medium",
   "verdict": "Don't add",
   "reasons": [
-    {
-      "signal": "Output answers a question",
-      "points": 10,
-      "description": "The webpart or UX file names indicate a data view that answers a user question.",
-      "evidence": [
-        {
-          "file": "src/webparts/listPanel/ListPanel.tsx",
-          "startLine": 1,
-          "endLine": 1
-        }
-      ]
-    },
     {
       "signal": "Purely presentational, no data access",
       "points": -25,

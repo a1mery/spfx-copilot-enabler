@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "webpart": "PendingApprovalsWebPart",
   "rubricVersion": "v1",
-  "score": 90,
+  "score": 100,
   "effort": "Low",
   "verdict": "Add Copilot UX",
   "reasons": [
@@ -25,6 +25,18 @@
           "file": "src/webparts/pendingApprovals/services/approvals.ts",
           "startLine": 18,
           "endLine": 21
+        }
+      ]
+    },
+    {
+      "signal": "Has configurable inputs that map to tool parameters",
+      "points": 10,
+      "description": "The webpart exposes configurable properties that can become tool inputs.",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/PendingApprovalsWebPart.manifest.json",
+          "startLine": 1,
+          "endLine": 1
         }
       ]
     },
@@ -58,14 +70,20 @@
     {
       "signal": "Output answers a question",
       "points": 10,
-      "description": "The webpart or UX file names indicate a data view that answers a user question.",
+      "description": "The final PascalCase or kebab-case name token indicates a data view that may answer a user question.",
       "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/PendingApprovalsWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        },
         {
           "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
           "startLine": 1,
           "endLine": 1
         }
-      ]
+      ],
+      "heuristic": true
     },
     {
       "signal": "Data scoped to the signed-in user",

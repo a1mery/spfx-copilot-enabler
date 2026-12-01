@@ -1,10 +1,17 @@
-import { readFile } from "node:fs/promises";
+import { execFile as execFileCallback } from "node:child_process";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { promisify } from "node:util";
+import { afterEach, expect, test } from "vitest";
 import type { AnalysisArtifact, Evidence } from "../artifact-types/analysis.js";
+import { analyzeProject } from "../analyze/analyze.js";
+import { detectProject } from "../detect/detect.js";
 import rubric from "./rubric.v1.json" with { type: "json" };
-import { triageAnalysis, triageProject } from "./triage.js";
+import { triageAnalysis } from "./triage.js";
 
+const execFile = promisify(execFileCallback);
 const evidence: [Evidence, ...Evidence[]] = [
   { file: "src/webparts/sample/Sample.tsx", startLine: 1, endLine: 1 },
 ];
@@ -40,6 +47,33 @@ function analysis(overrides: Partial<AnalysisArtifact> = {}): AnalysisArtifact {
 const corpusRoot = fileURLToPath(
   new URL("../../../../corpus/", import.meta.url),
 );
+const temporaryRoots: string[] = [];
+
+async function cleanCorpusCopy(name: string): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "spfx-triage-"));
+  temporaryRoots.push(root);
+  await cp(`${corpusRoot}/${name}`, root, { recursive: true });
+  await execFile("git", ["init", "--quiet", root]);
+  await execFile("git", ["-C", root, "config", "user.name", "Triage tests"]);
+  await execFile("git", [
+    "-C",
+    root,
+    "config",
+    "user.email",
+    "triage-tests@example.invalid",
+  ]);
+  await execFile("git", ["-C", root, "add", "-A"]);
+  await execFile("git", ["-C", root, "commit", "--quiet", "-m", "fixture"]);
+  return root;
+}
+
+afterEach(async () => {
+  await Promise.all(
+    temporaryRoots
+      .splice(0)
+      .map((root) => rm(root, { recursive: true, force: true })),
+  );
+});
 
 test("rubric v1 contains every spec signal and its point weight", () => {
   expect(rubric.version).toBe("v1");
@@ -89,17 +123,12 @@ test("applies detected signals with evidence and clamps its score", () => {
       thirdPartyDependencies: ["react"],
     },
   });
-  const triage = triageAnalysis(input, [
-    {
-      path: evidence[0]!.file,
-      text: "const frame = document.createElement('iframe');",
-    },
-  ]);
-  expect(triage.score).toBe(75);
+  const triage = triageAnalysis(input);
+  expect(triage.score).toBe(85);
   expect(triage.verdict).toBe("Add Copilot UX");
   expect(triage.llmReview).toBeNull();
   expect(triage.reasons.map(({ points }) => points)).toEqual([
-    15, 10, 10, 10, 5, -10, -10, -5,
+    15, 10, 10, 10, 5, -10, -5,
   ]);
   expect(triage.reasons.every((reason) => reason.evidence.length > 0)).toBe(
     true,
@@ -108,7 +137,10 @@ test("applies detected signals with evidence and clamps its score", () => {
     triageAnalysis(
       analysis({
         webpart: "NavigationBannerWebPart",
-        hostCoupling: [{ kind: "displayMode", depth: 4, evidence }],
+        hostCoupling: [
+          { kind: "displayMode", depth: 4, evidence },
+          { kind: "iframe", depth: 0, evidence },
+        ],
         uxFiles: [],
         metrics: {
           files: 2,
@@ -117,21 +149,82 @@ test("applies detected signals with evidence and clamps its score", () => {
           thirdPartyDependencies: [],
         },
       }),
-      [{ path: evidence[0]!.file, text: "element.innerHTML = '<iframe />';" }],
     ).score,
   ).toBe(0);
-  const directMutation = triageAnalysis(analysis(), [
-    {
-      path: evidence[0]!.file,
-      text: 'document.getElementById("message")!.textContent = "Updated";',
-    },
-  ]);
+  const directMutation = triageAnalysis(
+    analysis({
+      hostCoupling: [{ kind: "domElement", depth: 0, evidence }],
+    }),
+  );
   expect(
     directMutation.reasons.find(({ signal }) =>
       signal.includes("DOM manipulation"),
     )?.points,
   ).toBe(-10);
-  expect(directMutation.effort).toBe("High");
+  expect(directMutation.effort).toBe("Low");
+  expect(
+    triageAnalysis(
+      analysis({
+        hostCoupling: [{ kind: "jQuery", depth: 0, evidence }],
+      }),
+    ).effort,
+  ).toBe("High");
+});
+
+test("URLSearchParams.append in source does not produce a DOM triage signal", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "spfx-triage-urlparams-"));
+  temporaryRoots.push(repo);
+  await cp(`${corpusRoot}/teams-hosted`, repo, { recursive: true });
+  const sourcePath = `${repo}/src/webparts/teamStatus/TeamStatus.tsx`;
+  await writeFile(
+    sourcePath,
+    `${await readFile(sourcePath, "utf8")}\nnew URLSearchParams("?x=1").append("x", "2");\n`,
+  );
+  const artifact = triageAnalysis(await analyzeProject({ repo }));
+  expect(
+    artifact.reasons.some(({ signal }) => signal.includes("DOM manipulation")),
+  ).toBe(false);
+});
+
+test("ListPanel does not match while PendingApprovalsList matches the terminal token", () => {
+  const listPanel = triageAnalysis(
+    analysis({
+      webpart: "ListPanelWebPart",
+      uxFiles: [
+        { path: "src/components/ListPanel.tsx", role: "component", evidence },
+      ],
+    }),
+  );
+  const pendingApprovalsList = triageAnalysis(
+    analysis({
+      webpart: "PendingApprovalsListWebPart",
+      uxFiles: [
+        {
+          path: "src/components/PendingApprovalsList.tsx",
+          role: "component",
+          evidence,
+        },
+      ],
+    }),
+  );
+  const launchButton = triageAnalysis(
+    analysis({ webpart: "LaunchButtonWebPart" }),
+  );
+  expect(
+    listPanel.reasons.some(
+      ({ signal }) => signal === "Output answers a question",
+    ),
+  ).toBe(false);
+  expect(
+    pendingApprovalsList.reasons.find(
+      ({ signal }) => signal === "Output answers a question",
+    ),
+  ).toMatchObject({ heuristic: true, points: 10 });
+  expect(
+    launchButton.reasons.find(
+      ({ signal }) => signal === "Navigation or layout role",
+    ),
+  ).toMatchObject({ heuristic: true, points: -20 });
 });
 
 test("CTA and approvals corpus cases receive the expected score outcomes", async () => {
@@ -212,11 +305,13 @@ test("verdict thresholds and separation effort reflect score, coupling, and file
 });
 
 test("webpart-only-good has an Add verdict and Low effort", async () => {
-  const analysisFile = `${corpusRoot}/webpart-only-good/expected/analysis.json`;
-  const triage = await triageProject({
-    repo: `${corpusRoot}/webpart-only-good`,
-    analysisFile,
-  });
+  const input = JSON.parse(
+    await readFile(
+      `${corpusRoot}/webpart-only-good/expected/analysis.json`,
+      "utf8",
+    ),
+  ) as AnalysisArtifact;
+  const triage = triageAnalysis(input);
   expect(triage.score).toBeGreaterThanOrEqual(65);
   expect(triage.verdict).toBe("Add Copilot UX");
   expect(triage.effort).toBe("Low");
@@ -229,109 +324,62 @@ test.each([
   "fluent-v8",
   "webpart-only-good",
 ])("matches the %s triage corpus artifact", async (name) => {
-  const actual = await triageProject({
-    repo: `${corpusRoot}/${name}`,
-    analysisFile: `${corpusRoot}/${name}/expected/analysis.json`,
-  });
+  const analysisArtifact = JSON.parse(
+    await readFile(`${corpusRoot}/${name}/expected/analysis.json`, "utf8"),
+  ) as AnalysisArtifact;
+  const actual = triageAnalysis(analysisArtifact);
   const expected = JSON.parse(
     await readFile(`${corpusRoot}/${name}/expected/triage.json`, "utf8"),
   ) as unknown;
   expect(actual).toEqual(expected);
 });
 
-test("corpus verdicts match for eight scored cases; two fixtures stop before triage", async () => {
-  for (const name of ["already-dual", "too-old"]) {
-    await expect(
-      readFile(`${corpusRoot}/${name}/expected/analysis.json`, "utf8"),
-    ).rejects.toThrow();
+test("detect → analyze → triage matches verdicts across all ten corpus cases", async () => {
+  const expectedVerdicts: Record<string, string> = {
+    "already-dual": "stopped at detect",
+    "webpart-only-good": "Add Copilot UX",
+    "approvals-list": "Add Copilot UX",
+    "cta-button": "Don't add",
+    "teams-hosted": "Don't add",
+    "multi-webpart": "Don't add",
+    "too-old": "stopped at detect",
+    "deep-context": "Don't add",
+    "fluent-v8": "Don't add",
+    "dom-jquery": "Don't add",
+  };
+  const actualVerdicts: Record<string, string> = {};
+  for (const [name, expectedVerdict] of Object.entries(expectedVerdicts)) {
+    const repo = await cleanCorpusCopy(name);
+    if (expectedVerdict === "stopped at detect") {
+      await expect(detectProject({ repo })).rejects.toThrow();
+      actualVerdicts[name] = "stopped at detect";
+      continue;
+    }
+    const options =
+      name === "multi-webpart"
+        ? { repo, webpart: "AnnouncementsWebPart" }
+        : { repo };
+    const detected = await detectProject(options);
+    const analysisArtifact = await analyzeProject(options);
+    expect(detected.selectedWebpart).toBe(analysisArtifact.webpart);
+    const triageArtifact = triageAnalysis(analysisArtifact);
+    const expectedAnalysis = JSON.parse(
+      await readFile(`${corpusRoot}/${name}/expected/analysis.json`, "utf8"),
+    ) as AnalysisArtifact;
+    expect(analysisArtifact).toEqual(expectedAnalysis);
+    expect(triageArtifact.verdict).toBe(expectedVerdict);
+    const expectedTriage = JSON.parse(
+      await readFile(`${corpusRoot}/${name}/expected/triage.json`, "utf8"),
+    ) as unknown;
+    expect(triageArtifact).toEqual(expectedTriage);
+    actualVerdicts[name] = triageArtifact.verdict;
   }
-  const analyzedCases = [
-    "approvals-list",
-    "cta-button",
-    "deep-context",
-    "fluent-v8",
-    "webpart-only-good",
-  ];
-  const actual = await Promise.all(
-    analyzedCases.map(async (name) => {
-      const artifact = await triageProject({
-        repo: `${corpusRoot}/${name}`,
-        analysisFile: `${corpusRoot}/${name}/expected/analysis.json`,
-      });
-      return artifact.verdict;
-    }),
+  const matches = Object.entries(expectedVerdicts).filter(
+    ([name, expected]) => actualVerdicts[name] === expected,
   );
-  const isolatedCases = [
-    {
-      name: "teams-hosted",
-      webpart: "TeamStatusWebPart",
-      file: "src/webparts/teamStatus/TeamStatus.tsx",
-      source: await readFile(
-        `${corpusRoot}/teams-hosted/src/webparts/teamStatus/TeamStatus.tsx`,
-        "utf8",
-      ),
-    },
-    {
-      name: "multi-webpart",
-      webpart: "QuickTasksWebPart",
-      file: "src/webparts/quickTasks/QuickTasks.tsx",
-      source: await readFile(
-        `${corpusRoot}/multi-webpart/src/webparts/quickTasks/QuickTasks.tsx`,
-        "utf8",
-      ),
-    },
-    {
-      name: "dom-jquery",
-      webpart: "LegacyDomWebPart",
-      file: "src/webparts/legacyDom/LegacyDom.ts",
-      source: await readFile(
-        `${corpusRoot}/dom-jquery/src/webparts/legacyDom/LegacyDom.ts`,
-        "utf8",
-      ),
-    },
-  ];
-  const isolatedResults = isolatedCases.map(({ webpart, file, source }) => {
-    const sourceEvidence: [Evidence, ...Evidence[]] = [
-      { file, startLine: 1, endLine: 1 },
-    ];
-    const result = triageAnalysis(
-      analysis({
-        webpart,
-        uxFiles: [{ path: file, role: "component", evidence: sourceEvidence }],
-        hostFiles: [
-          {
-            path: "src/webparts/manifest.json",
-            role: "manifest",
-            evidence: sourceEvidence,
-          },
-        ],
-      }),
-      [{ path: file, text: source }],
-    );
-    return {
-      verdict: result.verdict,
-      domPoints: result.reasons.find(({ signal }) =>
-        signal.includes("DOM manipulation"),
-      )?.points,
-    };
-  });
-  const actualVerdicts = [
-    ...actual,
-    ...isolatedResults.map(({ verdict }) => verdict),
-  ];
-  expect(actualVerdicts).toEqual([
-    "Add Copilot UX",
-    "Don't add",
-    "Don't add",
-    "Don't add",
-    "Add Copilot UX",
-    "Don't add",
-    "Don't add",
-    "Don't add",
-  ]);
-  expect(isolatedResults[2]?.domPoints).toBe(-10);
-  expect(actualVerdicts).toHaveLength(8);
-});
+  expect(matches.length).toBeGreaterThanOrEqual(8);
+  expect(actualVerdicts).toEqual(expectedVerdicts);
+}, 30_000);
 
 test("triage output is byte-stable for the same analysis and rubric version", () => {
   const input = analysis({
