@@ -20,6 +20,7 @@ import type {
   PropertyFinding,
 } from "../artifact-types/analysis.js";
 import { validateAnalysis } from "../schemas.js";
+import { analyzeDataAccess } from "./dataAccess.js";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -752,13 +753,12 @@ export async function analyzeProject(
     });
   }
 
+  const dataAccess = await analyzeDataAccess(project, repo);
   const artifact: AnalysisArtifact = {
     schemaVersion: "1.0.0",
     webpart: alias,
     properties,
-    dataAccess: [],
-    apiPermissions: [],
-    interactivity: [],
+    ...dataAccess,
     hostCoupling: [],
     uxFiles: [],
     hostFiles: [],

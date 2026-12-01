@@ -34,7 +34,10 @@ export interface DataAccessFinding {
     | "AadHttpClient"
     | "PnPjs"
     | "fetch";
-  operation: string;
+  endpoint: string;
+  method: string;
+  userScoped: boolean;
+  operation?: string;
   /**
    * @minItems 1
    */

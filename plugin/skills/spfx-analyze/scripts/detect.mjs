@@ -13061,7 +13061,7 @@ var analysis_schema_default = {
     dataAccessFinding: {
       type: "object",
       additionalProperties: false,
-      required: ["client", "operation", "evidence"],
+      required: ["client", "endpoint", "method", "userScoped", "evidence"],
       properties: {
         client: {
           type: "string",
@@ -13073,6 +13073,9 @@ var analysis_schema_default = {
             "fetch"
           ]
         },
+        endpoint: { type: "string", minLength: 1 },
+        method: { type: "string", minLength: 1 },
+        userScoped: { type: "boolean" },
         operation: { type: "string", minLength: 1 },
         evidence: {
           type: "array",
