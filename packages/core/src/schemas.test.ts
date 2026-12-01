@@ -49,7 +49,15 @@ const examples: {
       properties: [
         { name: "title", type: "string", default: "Title", evidence },
       ],
-      dataAccess: [{ client: "fetch", operation: "GET /items", evidence }],
+      dataAccess: [
+        {
+          client: "fetch",
+          endpoint: "/items",
+          method: "GET",
+          userScoped: false,
+          evidence,
+        },
+      ],
       apiPermissions: [{ permission: "Sites.Read.All", evidence }],
       interactivity: [{ kind: "submit", description: "Save item", evidence }],
       hostCoupling: [{ kind: "displayMode", depth: 1, evidence }],
