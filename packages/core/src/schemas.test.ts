@@ -159,6 +159,7 @@ const examples: {
       propertyMapping: [],
       agentInstructions: ["Use the tool."],
       commits: [{ hash: "abc123", message: "refactor: extract UX", files: [] }],
+      branchDiffStat: "1 file changed, 1 insertion(+)",
       webpartRegressionCheck: { status: "Passed", behaviorChanges: [] },
       todos: [
         { file: "src/TODO.ts", reason: "Review generated code", evidence },
@@ -197,6 +198,17 @@ test("report cannot be ready when its build failed", () => {
     report.validate({
       ...report.valid,
       buildStatus: "Failed",
+      status: "Ready",
+    }),
+  ).toBe(false);
+});
+
+test("report cannot be ready before a build for an add verdict", () => {
+  const report = examples.find((example) => example.name === "report")!;
+  expect(
+    report.validate({
+      ...report.valid,
+      buildStatus: "Not run",
       status: "Ready",
     }),
   ).toBe(false);

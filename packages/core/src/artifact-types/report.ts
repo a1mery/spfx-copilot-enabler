@@ -19,6 +19,7 @@ export interface ReportArtifact {
   propertyMapping: PropertyMapping[];
   agentInstructions: string[];
   commits: Commit[];
+  branchDiffStat: string;
   webpartRegressionCheck: RegressionCheck;
   todos: Todo[];
   buildStatus: "Passed" | "Failed" | "Not run";

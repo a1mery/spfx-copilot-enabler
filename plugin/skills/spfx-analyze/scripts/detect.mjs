@@ -13438,6 +13438,7 @@ var report_schema_default = {
     "propertyMapping",
     "agentInstructions",
     "commits",
+    "branchDiffStat",
     "webpartRegressionCheck",
     "todos",
     "buildStatus",
@@ -13449,9 +13450,17 @@ var report_schema_default = {
       {
         properties: {
           status: { enum: ["Ready", "Ready with TODOs"] },
-          buildStatus: { enum: ["Failed", "Not run"] }
+          buildStatus: { const: "Failed" }
         },
         required: ["status", "buildStatus"]
+      },
+      {
+        properties: {
+          status: { enum: ["Ready", "Ready with TODOs"] },
+          verdict: { not: { const: "Don't add" } },
+          buildStatus: { const: "Not run" }
+        },
+        required: ["status", "verdict", "buildStatus"]
       }
     ]
   },
@@ -13498,6 +13507,7 @@ var report_schema_default = {
       type: "array",
       items: { $ref: "#/definitions/commit" }
     },
+    branchDiffStat: { type: "string" },
     webpartRegressionCheck: { $ref: "#/definitions/regressionCheck" },
     todos: {
       type: "array",
