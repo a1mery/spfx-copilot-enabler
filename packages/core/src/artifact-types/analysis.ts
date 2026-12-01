@@ -19,7 +19,11 @@ export interface AnalysisArtifact {
 export interface PropertyFinding {
   name: string;
   type: string;
-  default?: unknown;
+  control: string;
+  label: string | null;
+  options: unknown[];
+  default: unknown;
+  unresolved: string[];
   /**
    * @minItems 1
    */
@@ -37,7 +41,10 @@ export interface DataAccessFinding {
     | "AadHttpClient"
     | "PnPjs"
     | "fetch";
-  operation: string;
+  endpoint: string;
+  method: string;
+  userScoped: boolean;
+  operation?: string;
   /**
    * @minItems 1
    */

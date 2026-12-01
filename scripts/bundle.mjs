@@ -52,29 +52,27 @@ export async function bundleSteps({ root, check = false }) {
       : undefined;
     if (!skill) throw new Error(`No skill mapping for step: ${step.name}`);
     const output = `plugin/skills/${skill}/scripts/${step.name}.mjs`;
-    const nodeGlobals =
-      step.name === "analyze"
-        ? 'import { dirname as __pathDirname } from "node:path"; import { fileURLToPath as __fileURLToPath } from "node:url"; const __filename = __fileURLToPath(import.meta.url); const __dirname = __pathDirname(__filename);'
-        : "";
     const result = await build({
       absWorkingDir: root,
       entryPoints: [`packages/core/src/${step.name}/cli.ts`],
       outfile: output,
       bundle: true,
       packages: "bundle",
-      minify: step.name === "analyze",
       platform: "node",
       target: "node22",
       format: "esm",
+      minify: step.name === "analyze",
       charset: "utf8",
       legalComments: "inline",
       banner: {
         js: [
           'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
-          nodeGlobals,
-        ]
-          .filter(Boolean)
-          .join(" "),
+          ...(step.name === "analyze"
+            ? [
+                'import { fileURLToPath as __fileURLToPath } from "node:url"; import { dirname as __dirnameOf } from "node:path"; const __filename = __fileURLToPath(import.meta.url); const __dirname = __dirnameOf(__filename);',
+              ]
+            : []),
+        ].join(" "),
       },
       write: false,
     });

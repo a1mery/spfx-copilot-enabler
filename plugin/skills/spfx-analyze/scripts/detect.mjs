@@ -13047,11 +13047,30 @@ var analysis_schema_default = {
     propertyFinding: {
       type: "object",
       additionalProperties: false,
-      required: ["name", "type", "evidence"],
+      required: [
+        "name",
+        "type",
+        "control",
+        "label",
+        "options",
+        "default",
+        "unresolved",
+        "evidence"
+      ],
       properties: {
         name: { type: "string", minLength: 1 },
         type: { type: "string", minLength: 1 },
+        control: { type: "string", minLength: 1 },
+        label: { type: ["string", "null"] },
+        options: {
+          type: "array",
+          items: {}
+        },
         default: {},
+        unresolved: {
+          type: "array",
+          items: { type: "string", minLength: 1 }
+        },
         evidence: {
           type: "array",
           minItems: 1,
@@ -13062,7 +13081,7 @@ var analysis_schema_default = {
     dataAccessFinding: {
       type: "object",
       additionalProperties: false,
-      required: ["client", "operation", "evidence"],
+      required: ["client", "endpoint", "method", "userScoped", "evidence"],
       properties: {
         client: {
           type: "string",
@@ -13074,6 +13093,9 @@ var analysis_schema_default = {
             "fetch"
           ]
         },
+        endpoint: { type: "string", minLength: 1 },
+        method: { type: "string", minLength: 1 },
+        userScoped: { type: "boolean" },
         operation: { type: "string", minLength: 1 },
         evidence: {
           type: "array",

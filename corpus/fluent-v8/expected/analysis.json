@@ -30,6 +30,17 @@
           "endLine": 3
         }
       ]
+    },
+    {
+      "path": "src/webparts/listPanel/FluentV8WebPart.tsx",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/listPanel/FluentV8WebPart.tsx",
+          "startLine": 5,
+          "endLine": 11
+        }
+      ]
     }
   ],
   "layeredComponents": [
@@ -45,8 +56,8 @@
     }
   ],
   "metrics": {
-    "files": 2,
-    "lines": 24,
+    "files": 3,
+    "lines": 35,
     "components": 1,
     "thirdPartyDependencies": [
       "@fluentui/react",
