@@ -1,0 +1,289 @@
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Project } from "ts-morph";
+import { afterEach, expect, test } from "vitest";
+import { analyzeDataAccess } from "./dataAccess.js";
+
+const corpusRoot = new URL("../../../../corpus/", import.meta.url);
+const temporaryRoots: string[] = [];
+const ignoredDirectories = new Set([
+  ".git",
+  "dist",
+  "lib",
+  "lib-commonjs",
+  "node_modules",
+  "release",
+  "sharepoint",
+  "temp",
+]);
+
+async function temporaryDirectory(): Promise<string> {
+  const path = await mkdtemp(join(tmpdir(), "spfx-data-access-"));
+  temporaryRoots.push(path);
+  return path;
+}
+
+async function sourcePaths(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries
+      .filter(
+        (entry) => !entry.isDirectory() || !ignoredDirectories.has(entry.name),
+      )
+      .map(async (entry) => {
+        const path = join(directory, entry.name);
+        if (entry.isDirectory()) return sourcePaths(path);
+        return /\.(?:tsx?|jsx?)$/i.test(entry.name) ? [path] : [];
+      }),
+  );
+  return nested.flat();
+}
+
+async function analyze(repo: string) {
+  const project = new Project({
+    skipAddingFilesFromTsConfig: true,
+    compilerOptions: { allowJs: true },
+  });
+  project.addSourceFilesAtPaths(await sourcePaths(repo));
+  return analyzeDataAccess(project, repo);
+}
+
+afterEach(async () => {
+  await Promise.all(
+    temporaryRoots
+      .splice(0)
+      .map((path) => rm(path, { recursive: true, force: true })),
+  );
+});
+
+test("reports approvals Graph reads, writes, user scope, and write buttons", async () => {
+  const repo = new URL("approvals-list/", corpusRoot).pathname;
+  const result = await analyze(repo);
+  const expected = JSON.parse(
+    await readFile(
+      new URL("approvals-list/expected/analysis.json", corpusRoot),
+      "utf8",
+    ),
+  ) as {
+    dataAccess: unknown;
+    apiPermissions: unknown;
+    interactivity: unknown;
+  };
+
+  expect(result).toEqual({
+    dataAccess: expected.dataAccess,
+    apiPermissions: expected.apiPermissions,
+    interactivity: expected.interactivity,
+  });
+  expect(result.dataAccess).toEqual([
+    expect.objectContaining({
+      client: "fetch",
+      endpoint: "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals",
+      method: "GET",
+      userScoped: true,
+    }),
+    expect.objectContaining({
+      client: "fetch",
+      endpoint:
+        "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      method: "POST",
+      userScoped: true,
+    }),
+    expect.objectContaining({
+      client: "fetch",
+      endpoint:
+        "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      method: "POST",
+      userScoped: true,
+    }),
+  ]);
+  expect(result.interactivity).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: "button-write",
+        description: expect.stringContaining("POST"),
+      }),
+    ]),
+  );
+});
+
+test("CTA has no data access or write interactivity", async () => {
+  const repo = new URL("cta-button/", corpusRoot).pathname;
+  const result = await analyze(repo);
+  const expected = JSON.parse(
+    await readFile(
+      new URL("cta-button/expected/analysis.json", corpusRoot),
+      "utf8",
+    ),
+  ) as {
+    dataAccess: unknown;
+    apiPermissions: unknown;
+    interactivity: unknown;
+  };
+
+  expect(result).toEqual({
+    dataAccess: expected.dataAccess,
+    apiPermissions: expected.apiPermissions,
+    interactivity: expected.interactivity,
+  });
+  expect(result).toEqual({
+    dataAccess: [],
+    apiPermissions: [],
+    interactivity: [],
+  });
+});
+
+test("reports Graph calls and declared permissions in webpart-only-good", async () => {
+  const repo = new URL("webpart-only-good/", corpusRoot).pathname;
+  const result = await analyze(repo);
+  const expected = JSON.parse(
+    await readFile(
+      new URL("webpart-only-good/expected/analysis.json", corpusRoot),
+      "utf8",
+    ),
+  ) as {
+    dataAccess: unknown;
+    apiPermissions: unknown;
+    interactivity: unknown;
+  };
+
+  expect(result).toEqual({
+    dataAccess: expected.dataAccess,
+    apiPermissions: expected.apiPermissions,
+    interactivity: expected.interactivity,
+  });
+  expect(result.dataAccess.length).toBeGreaterThan(0);
+  expect(result.dataAccess).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        client: "MSGraphClientV3",
+        endpoint: "/me/drive/special/approot",
+        method: "GET",
+        userScoped: true,
+      }),
+      expect.objectContaining({
+        client: "MSGraphClientV3",
+        endpoint: "/me/drive/special/approot:/personal-links-v1.json:/content",
+        method: "PUT",
+        userScoped: true,
+      }),
+    ]),
+  );
+  expect(result.apiPermissions).toEqual([
+    expect.objectContaining({
+      permission: "Microsoft Graph / Files.ReadWrite.AppFolder",
+    }),
+  ]);
+});
+
+test("detects clients, permission requests, forms, and submit writes", async () => {
+  const repo = await temporaryDirectory();
+  await mkdir(join(repo, "config"), { recursive: true });
+  await mkdir(join(repo, "src"), { recursive: true });
+  await writeFile(
+    join(repo, "src/sample.ts"),
+    `declare class SPHttpClient { get(url: string): void; }
+declare class MSGraphClientV3 { api(url: string): { get(): void }; }
+declare class AadHttpClient { post(url: string): void; }
+declare function spfi(): { web: { lists: { getByTitle(name: string): { items: { add(value: object): void } } } } };
+declare function graphfi(): { api(url: string): { get(): void } };
+declare const currentUserId: string;
+const spClient: SPHttpClient = new SPHttpClient();
+const graphClient: MSGraphClientV3 = new MSGraphClientV3();
+const aadClient: AadHttpClient = new AadHttpClient();
+const sp = spfi();
+const graph = graphfi();
+export function read() {
+  spClient.get("/_api/web/lists");
+  graphClient.api("/me/messages").get();
+  aadClient.post("https://example.test/submit");
+  sp.web.lists.getByTitle("Requests").items.add({ title: "New" });
+  sp.web.lists.getByTitle("Requests").items.filter("AuthorId eq " + currentUserId).get();
+  sp.web.lists.getByTitle("Requests").items.getById("1").update({ title: "Changed" });
+  sp.web.lists.getByTitle("Requests").items.getById("1").delete();
+  graph.api("/me/events").get();
+  fetch(\`https://example.test/items/\${id}\`, { method: "PUT" });
+  fetch("/patch", { method: "PATCH" });
+  fetch("/delete", { method: "DELETE" });
+}
+`,
+  );
+  await writeFile(
+    join(repo, "src/form.tsx"),
+    `declare class AadHttpClient { post(url: string): void; }
+declare const aadClient: AadHttpClient;
+function save() { aadClient.post("/write"); }
+export function Form() {
+  return <form onSubmit={save}><button onClick={save}>Save</button></form>;
+}
+`,
+  );
+  await writeFile(
+    join(repo, "config/package-solution.json"),
+    JSON.stringify({
+      solution: {
+        webApiPermissionRequests: [
+          { resource: "Microsoft Graph", scope: "Sites.Read.All" },
+        ],
+      },
+    }),
+  );
+
+  const result = await analyze(repo);
+  const clients = result.dataAccess.map((finding) => finding.client);
+  expect(clients).toEqual(
+    expect.arrayContaining([
+      "SPHttpClient",
+      "MSGraphClientV3",
+      "AadHttpClient",
+      "PnPjs",
+      "fetch",
+    ]),
+  );
+  expect(result.dataAccess).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        endpoint: "/me/messages",
+        method: "GET",
+        userScoped: true,
+      }),
+      expect.objectContaining({
+        endpoint: "https://example.test/items/",
+        method: "PUT",
+      }),
+      expect.objectContaining({ client: "PnPjs", method: "PATCH" }),
+      expect.objectContaining({ client: "PnPjs", method: "DELETE" }),
+      expect.objectContaining({
+        client: "PnPjs",
+        endpoint: "/me/events",
+        method: "GET",
+        userScoped: true,
+      }),
+      expect.objectContaining({ client: "fetch", method: "PATCH" }),
+      expect.objectContaining({ client: "fetch", method: "DELETE" }),
+    ]),
+  );
+  expect(result.apiPermissions).toEqual([
+    expect.objectContaining({
+      permission: "Microsoft Graph / Sites.Read.All",
+      evidence: [
+        expect.objectContaining({ file: "config/package-solution.json" }),
+      ],
+    }),
+  ]);
+  expect(result.interactivity).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ kind: "form" }),
+      expect.objectContaining({ kind: "submit-handler" }),
+      expect.objectContaining({ kind: "button-write" }),
+    ]),
+  );
+});

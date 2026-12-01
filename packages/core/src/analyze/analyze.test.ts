@@ -21,185 +21,198 @@ afterEach(async () => {
   );
 });
 
-test("approvals-list reports Graph reads, writes, user scope, and write buttons", async () => {
-  const repo = new URL("approvals-list/", corpusRoot);
-  const artifact = await analyzeProject({ repo: repo.pathname });
-  const expected = JSON.parse(
-    await readFile(
-      new URL("approvals-list/expected/analysis.json", corpusRoot),
-      "utf8",
-    ),
-  ) as unknown;
-  const reads = artifact.dataAccess.filter(
-    (finding) => finding.method === "GET",
-  );
-  const writes = artifact.dataAccess.filter(
-    (finding) => finding.method === "POST",
-  );
-
-  expect(artifact.webpart).toBe("PendingApprovalsWebPart");
-  expect(artifact).toEqual(expected);
-  expect(reads).toEqual([
-    expect.objectContaining({
-      client: "fetch",
-      endpoint: "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals",
-      method: "GET",
-      userScoped: true,
-    }),
-  ]);
-  expect(writes).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        client: "fetch",
-        endpoint:
-          "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
-        method: "POST",
-        userScoped: true,
-      }),
-      expect.objectContaining({
-        endpoint:
-          "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
-        method: "POST",
-        userScoped: true,
-      }),
-    ]),
-  );
-  expect(artifact.interactivity).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        kind: "button-write",
-        description: expect.stringContaining("POST"),
-      }),
-    ]),
-  );
-  expect(
-    artifact.dataAccess.every((finding) => finding.evidence[0]!.startLine > 0),
-  ).toBe(true);
-});
-
-test("cta-button has no data access or write interactivity", async () => {
-  const artifact = await analyzeProject({
-    repo: new URL("cta-button/", corpusRoot).pathname,
+test("extracts property types, pane fields, and manifest defaults from the corpus", async () => {
+  const actual = await analyzeProject({
+    repo: new URL("webpart-only-good/", corpusRoot).pathname,
   });
   const expected = JSON.parse(
     await readFile(
-      new URL("cta-button/expected/analysis.json", corpusRoot),
+      new URL("webpart-only-good/expected/analysis.json", corpusRoot),
       "utf8",
     ),
   ) as unknown;
+  expect(actual).toEqual(expected);
+  const properties = Object.fromEntries(
+    actual.properties.map((property) => [property.name, property]),
+  );
 
-  expect(artifact).toEqual(expected);
-  expect(artifact.dataAccess).toEqual([]);
-  expect(artifact.apiPermissions).toEqual([]);
-  expect(artifact.interactivity).toEqual([]);
+  expect(properties).toMatchObject({
+    experienceMode: {
+      type: "'auto' | PersonalLinksExperienceMode",
+      control: "dropdown",
+      options: [
+        { key: "auto", text: null },
+        { key: "compact", text: null },
+        { key: "full", text: null },
+      ],
+      default: "auto",
+      unresolved: ["label", "options"],
+    },
+    linksPerPage: {
+      type: "number",
+      control: "dropdown",
+      options: [
+        { key: 3, text: "3" },
+        { key: 6, text: "6" },
+        { key: 9, text: "9" },
+        { key: 12, text: "12" },
+      ],
+      default: 6,
+      unresolved: ["label"],
+    },
+    demoMode: {
+      type: "boolean",
+      control: "toggle",
+      options: [],
+      default: false,
+      unresolved: ["label"],
+    },
+  });
+  expect(actual.properties).toHaveLength(3);
+  expect(properties.experienceMode?.evidence).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        file: "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+        startLine: 25,
+      }),
+      expect.objectContaining({
+        file: "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+        startLine: 25,
+      }),
+    ]),
+  );
 });
 
-test("detects supported clients, permissions, forms, and submit writes", async () => {
+test("resolves same-file field helpers and constants and marks unknown values", async () => {
   const repo = await temporaryDirectory();
-  await mkdir(join(repo, "config"), { recursive: true });
-  await mkdir(join(repo, "src"), { recursive: true });
+  const webpartDirectory = join(repo, "src/webparts/sample");
+  await mkdir(webpartDirectory, { recursive: true });
   await writeFile(
-    join(repo, "src/sample.ts"),
-    `declare class SPHttpClient { get(url: string): void; }
-declare class MSGraphClientV3 { api(url: string): { get(): void }; }
-declare class AadHttpClient { post(url: string): void; }
-declare function spfi(): { web: { lists: { getByTitle(name: string): { items: { add(value: object): void } } } } };
-declare function graphfi(): { api(url: string): { get(): void } };
-declare const currentUserId: string;
-const spClient: SPHttpClient = new SPHttpClient();
-const graphClient: MSGraphClientV3 = new MSGraphClientV3();
-const aadClient: AadHttpClient = new AadHttpClient();
-const sp = spfi();
-const graph = graphfi();
-export function read() {
-  spClient.get("/_api/web/lists");
-  graphClient.api("/me/messages").get();
-  aadClient.post("https://example.test/submit");
-  sp.web.lists.getByTitle("Requests").items.add({ title: "New" });
-  sp.web.lists.getByTitle("Requests").items.filter("AuthorId eq " + currentUserId).get();
-  sp.web.lists.getByTitle("Requests").items.getById("1").update({ title: "Changed" });
-  sp.web.lists.getByTitle("Requests").items.getById("1").delete();
-  graph.api("/me/events").get();
-  fetch(\`https://example.test/items/\${id}\`, { method: "PUT" });
-  fetch("/patch", { method: "PATCH" });
-  fetch("/delete", { method: "DELETE" });
-}
-`,
-  );
-  await writeFile(
-    join(repo, "src/form.tsx"),
-    `import * as React from "react";
-declare class AadHttpClient { post(url: string): void; }
-declare const aadClient: AadHttpClient;
-function save() { aadClient.post("/write"); }
-export function Form() {
-  return <form onSubmit={save}><button onClick={save}>Save</button></form>;
-}
-`,
-  );
-  await writeFile(
-    join(repo, "config/package-solution.json"),
+    join(webpartDirectory, "SampleWebPart.manifest.json"),
     JSON.stringify({
-      solution: {
-        webApiPermissionRequests: [
-          { resource: "Microsoft Graph", scope: "Sites.Read.All" },
-        ],
-      },
+      alias: "SampleWebPart",
+      componentType: "WebPart",
+      preconfiguredEntries: [{ properties: { mode: "a" } }],
     }),
+  );
+  await writeFile(
+    join(webpartDirectory, "SampleProps.ts"),
+    `export interface SourceProps {
+  mode: string;
+  title: string;
+}`,
+  );
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.ts"),
+    `import type { SourceProps as BaseProps } from "./SampleProps";
+type SampleProps = BaseProps & { extra: boolean };
+
+const choices = [{ key: "a", text: "A" }];
+const dropdown = (property: string, label: string) =>
+  PropertyPaneDropdown(property, { label, options: choices });
+
+class SampleWebPart extends BaseClientSideWebPart<SampleProps> {
+  protected getPropertyPaneConfiguration() {
+    const fields = [
+      dropdown("mode", "Mode"),
+      PropertyPaneTextField("title", { label: getLabel() }),
+    ];
+    return { pages: [{ groups: [{ groupFields: fields }] }] };
+  }
+}`,
   );
 
-  const artifact = await analyzeProject({ repo });
-  const clients = artifact.dataAccess.map((finding) => finding.client);
-  expect(clients).toEqual(
-    expect.arrayContaining([
-      "SPHttpClient",
-      "MSGraphClientV3",
-      "AadHttpClient",
-      "PnPjs",
-      "fetch",
-    ]),
-  );
-  expect(artifact.dataAccess).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        endpoint: "/me/messages",
-        method: "GET",
-        userScoped: true,
-      }),
-      expect.objectContaining({
-        endpoint: "https://example.test/items/",
-        method: "PUT",
-      }),
-      expect.objectContaining({
-        client: "PnPjs",
-        method: "GET",
-        userScoped: true,
-      }),
-      expect.objectContaining({ client: "PnPjs", method: "PATCH" }),
-      expect.objectContaining({ client: "PnPjs", method: "DELETE" }),
-      expect.objectContaining({
-        client: "PnPjs",
-        endpoint: "/me/events",
-        method: "GET",
-        userScoped: true,
-      }),
-      expect.objectContaining({ client: "fetch", method: "PATCH" }),
-      expect.objectContaining({ client: "fetch", method: "DELETE" }),
-    ]),
-  );
-  expect(artifact.apiPermissions).toEqual([
-    expect.objectContaining({
-      permission: "Microsoft Graph / Sites.Read.All",
+  const actual = await analyzeProject({ repo });
+  expect(actual.properties).toMatchObject([
+    {
+      name: "mode",
+      type: "string",
+      control: "dropdown",
+      label: "Mode",
+      options: [{ key: "a", text: "A" }],
+      default: "a",
+      unresolved: [],
+    },
+    {
+      name: "title",
+      type: "string",
+      control: "text",
+      label: null,
+      options: [],
+      default: null,
+      unresolved: ["label", "default"],
+    },
+    {
+      name: "extra",
+      type: "boolean",
+      control: "unresolved",
+      default: null,
+      unresolved: ["control", "label", "options", "default"],
       evidence: [
-        expect.objectContaining({ file: "config/package-solution.json" }),
+        {
+          file: "src/webparts/sample/SampleWebPart.ts",
+          startLine: 2,
+          endLine: 2,
+        },
       ],
-    }),
+    },
   ]);
-  expect(artifact.interactivity).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ kind: "form" }),
-      expect.objectContaining({ kind: "submit-handler" }),
-      expect.objectContaining({ kind: "button-write" }),
-    ]),
+});
+
+test("requires explicit selection when multiple webparts are present", async () => {
+  await expect(
+    analyzeProject({
+      repo: new URL("multi-webpart/", corpusRoot).pathname,
+    }),
+  ).rejects.toThrow("Pass --webpart <alias>");
+});
+
+test("reports conflicting manifest defaults as unresolved with matching evidence", async () => {
+  const repo = await temporaryDirectory();
+  const webpartDirectory = join(repo, "src/webparts/sample");
+  await mkdir(webpartDirectory, { recursive: true });
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.manifest.json"),
+    `{
+  // Both entries must be represented without choosing a default.
+  "alias": "SampleWebPart",
+  "componentType": "WebPart",
+  "preconfiguredEntries": [
+    {
+      "properties": {
+        "limit": 3,
+      },
+    },
+    {
+      "properties": {
+        "limit": 6,
+      },
+    },
+  ],
+}`,
+  );
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.ts"),
+    `interface SampleProps {
+  limit: number;
+}
+
+class SampleWebPart extends BaseClientSideWebPart<SampleProps> {}`,
+  );
+
+  const [property] = (await analyzeProject({ repo })).properties;
+  expect(property).toMatchObject({
+    name: "limit",
+    type: "number",
+    control: "unresolved",
+    default: null,
+    unresolved: ["control", "label", "default", "options"],
+  });
+  const manifestEvidence = property?.evidence.filter((item) =>
+    item.file.endsWith(".manifest.json"),
+  );
+  expect(manifestEvidence).toHaveLength(2);
+  expect(manifestEvidence?.[0]?.startLine).not.toBe(
+    manifestEvidence?.[1]?.startLine,
   );
 });
