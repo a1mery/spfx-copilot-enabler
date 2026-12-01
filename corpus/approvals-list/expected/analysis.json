@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "PendingApprovalsWebPart",
+  "properties": [],
+  "dataAccess": [
+    {
+      "client": "fetch",
+      "endpoint": "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals",
+      "method": "GET",
+      "userScoped": true,
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 2,
+          "endLine": 4
+        }
+      ]
+    },
+    {
+      "client": "fetch",
+      "endpoint": "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "method": "POST",
+      "userScoped": true,
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 10,
+          "endLine": 13
+        }
+      ]
+    },
+    {
+      "client": "fetch",
+      "endpoint": "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "method": "POST",
+      "userScoped": true,
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 18,
+          "endLine": 21
+        }
+      ]
+    }
+  ],
+  "apiPermissions": [],
+  "interactivity": [
+    {
+      "kind": "button-write",
+      "description": "Button handler reaches POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
+          "startLine": 17,
+          "endLine": 17
+        }
+      ]
+    },
+    {
+      "kind": "button-write",
+      "description": "Button handler reaches POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
+          "startLine": 18,
+          "endLine": 18
+        }
+      ]
+    },
+    {
+      "kind": "write-call",
+      "description": "POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 10,
+          "endLine": 13
+        }
+      ]
+    },
+    {
+      "kind": "write-call",
+      "description": "POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 18,
+          "endLine": 21
+        }
+      ]
+    }
+  ],
+  "hostCoupling": [],
+  "uxFiles": [],
+  "hostFiles": []
+}

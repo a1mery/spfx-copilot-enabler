@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
@@ -24,6 +24,12 @@ afterEach(async () => {
 test("approvals-list reports Graph reads, writes, user scope, and write buttons", async () => {
   const repo = new URL("approvals-list/", corpusRoot);
   const artifact = await analyzeProject({ repo: repo.pathname });
+  const expected = JSON.parse(
+    await readFile(
+      new URL("approvals-list/expected/analysis.json", corpusRoot),
+      "utf8",
+    ),
+  ) as unknown;
   const reads = artifact.dataAccess.filter(
     (finding) => finding.method === "GET",
   );
@@ -32,6 +38,7 @@ test("approvals-list reports Graph reads, writes, user scope, and write buttons"
   );
 
   expect(artifact.webpart).toBe("PendingApprovalsWebPart");
+  expect(artifact).toEqual(expected);
   expect(reads).toEqual([
     expect.objectContaining({
       client: "fetch",
@@ -44,12 +51,14 @@ test("approvals-list reports Graph reads, writes, user scope, and write buttons"
     expect.arrayContaining([
       expect.objectContaining({
         client: "fetch",
-        endpoint: "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+        endpoint:
+          "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
         method: "POST",
         userScoped: true,
       }),
       expect.objectContaining({
-        endpoint: "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+        endpoint:
+          "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
         method: "POST",
         userScoped: true,
       }),
@@ -64,9 +73,7 @@ test("approvals-list reports Graph reads, writes, user scope, and write buttons"
     ]),
   );
   expect(
-    artifact.dataAccess.every(
-      (finding) => finding.evidence[0]!.startLine > 0,
-    ),
+    artifact.dataAccess.every((finding) => finding.evidence[0]!.startLine > 0),
   ).toBe(true);
 });
 
@@ -74,7 +81,14 @@ test("cta-button has no data access or write interactivity", async () => {
   const artifact = await analyzeProject({
     repo: new URL("cta-button/", corpusRoot).pathname,
   });
+  const expected = JSON.parse(
+    await readFile(
+      new URL("cta-button/expected/analysis.json", corpusRoot),
+      "utf8",
+    ),
+  ) as unknown;
 
+  expect(artifact).toEqual(expected);
   expect(artifact.dataAccess).toEqual([]);
   expect(artifact.apiPermissions).toEqual([]);
   expect(artifact.interactivity).toEqual([]);
@@ -176,7 +190,9 @@ export function Form() {
   expect(artifact.apiPermissions).toEqual([
     expect.objectContaining({
       permission: "Microsoft Graph / Sites.Read.All",
-      evidence: [expect.objectContaining({ file: "config/package-solution.json" })],
+      evidence: [
+        expect.objectContaining({ file: "config/package-solution.json" }),
+      ],
     }),
   ]);
   expect(artifact.interactivity).toEqual(

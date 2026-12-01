@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "LaunchButtonWebPart",
+  "properties": [],
+  "dataAccess": [],
+  "apiPermissions": [],
+  "interactivity": [],
+  "hostCoupling": [],
+  "uxFiles": [],
+  "hostFiles": []
+}

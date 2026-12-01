@@ -1,4 +1,4 @@
-import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);
+import { createRequire as __createRequire } from "node:module"; import { dirname as __dirnameFromPath } from "node:path"; import { fileURLToPath as __fileURLToPath } from "node:url"; const __filename = __fileURLToPath(import.meta.url); const __dirname = __dirnameFromPath(__filename); const require = __createRequire(import.meta.url);
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -13042,7 +13042,7 @@ var analysis_schema_default = {
     dataAccessFinding: {
       type: "object",
       additionalProperties: false,
-      required: ["client", "operation", "evidence"],
+      required: ["client", "endpoint", "method", "userScoped", "evidence"],
       properties: {
         client: {
           type: "string",
@@ -13054,6 +13054,9 @@ var analysis_schema_default = {
             "fetch"
           ]
         },
+        endpoint: { type: "string", minLength: 1 },
+        method: { type: "string", minLength: 1 },
+        userScoped: { type: "boolean" },
         operation: { type: "string", minLength: 1 },
         evidence: {
           type: "array",

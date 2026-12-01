@@ -95,7 +95,9 @@ function evidenceForNode(
   node: ts.Node,
   source = node.getSourceFile(),
 ): Evidence {
-  const start = source.getLineAndCharacterOfPosition(node.getStart(source)).line;
+  const start = source.getLineAndCharacterOfPosition(
+    node.getStart(source),
+  ).line;
   const end = source.getLineAndCharacterOfPosition(
     Math.max(node.getStart(source), node.getEnd() - 1),
   ).line;
@@ -125,7 +127,10 @@ function rootIdentifier(node: ts.Expression): string | undefined {
 
 function literalText(node: ts.Expression | undefined): string | undefined {
   if (!node) return undefined;
-  if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+  if (
+    ts.isStringLiteralLike(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node)
+  ) {
     return node.text;
   }
   if (ts.isTemplateExpression(node)) return node.head.text;
@@ -151,8 +156,7 @@ function objectProperty(
     (property): property is ts.PropertyAssignment =>
       ts.isPropertyAssignment(property) &&
       ((ts.isIdentifier(property.name) && property.name.text === name) ||
-        (ts.isStringLiteralLike(property.name) &&
-          property.name.text === name)),
+        (ts.isStringLiteralLike(property.name) && property.name.text === name)),
   )?.initializer;
 }
 
@@ -208,6 +212,15 @@ function collectTypedClients(source: ts.SourceFile): {
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const initializer = node.initializer?.getText(source) ?? "";
+      if (/msGraphClientFactory|graphClient/i.test(initializer)) {
+        clients.graph.add(node.name.text);
+      }
+      if (/aadHttpClientFactory|aadHttpClient/i.test(initializer)) {
+        clients.aad.add(node.name.text);
+      }
+      if (/spHttpClient/i.test(initializer)) {
+        clients.sharepoint.add(node.name.text);
+      }
       if (/\b(?:spfi|graphfi)\s*\(/.test(initializer)) {
         clients.pnp.add(node.name.text);
       }
@@ -233,17 +246,15 @@ function classifyCall(
   if (!receiver) return undefined;
   const root = rootIdentifier(receiver) ?? "";
   const receiverText = receiver.getText();
-  if (
-    clients.pnp.has(root) ||
-    root === "spfi" ||
-    root === "graphfi"
-  ) {
+  if (clients.pnp.has(root) || root === "spfi" || root === "graphfi") {
     return "PnPjs";
   }
   const apiCall = apiCallIn(receiver);
   if (
     apiCall &&
-    (clients.graph.has(root) || /graph/i.test(root) || /graph/i.test(receiverText))
+    (clients.graph.has(root) ||
+      /graph/i.test(root) ||
+      /graph/i.test(receiverText))
   ) {
     return "MSGraphClientV3";
   }
@@ -306,18 +317,16 @@ function isWriteMethod(method: string): boolean {
   return ["POST", "PATCH", "PUT", "DELETE"].includes(method);
 }
 
-function isUserScoped(
-  endpoint: string,
-  call: ts.CallExpression,
-): boolean {
+function isUserScoped(endpoint: string, call: ts.CallExpression): boolean {
   const text = `${endpoint} ${call.getText()}`;
   if (userScopePattern.test(text)) return true;
   return /filter\s*\([^)]*(?:user|me)/i.test(text);
 }
 
-function collectDataAccess(
-  sources: SourceFile[],
-): { findings: DataAccessFinding[]; writes: WriteCall[] } {
+function collectDataAccess(sources: SourceFile[]): {
+  findings: DataAccessFinding[];
+  writes: WriteCall[];
+} {
   const findings: DataAccessFinding[] = [];
   const writes: WriteCall[] = [];
   for (const source of sources) {
@@ -347,16 +356,13 @@ function collectDataAccess(
   return { findings, writes };
 }
 
-function jsonProperty(
-  node: ts.Node,
-  name: string,
-): ts.Expression | undefined {
+function jsonProperty(node: ts.Node, name: string): ts.Expression | undefined {
   if (!ts.isObjectLiteralExpression(node)) return undefined;
   const property = node.properties.find(
     (entry): entry is ts.PropertyAssignment =>
       ts.isPropertyAssignment(entry) &&
-      ((ts.isIdentifier(entry.name) || ts.isStringLiteralLike(entry.name)) &&
-        entry.name.text === name),
+      (ts.isIdentifier(entry.name) || ts.isStringLiteralLike(entry.name)) &&
+      entry.name.text === name,
   );
   if (!property) return undefined;
   const value = property.initializer;
@@ -442,10 +448,7 @@ function functionName(node: ExecutableFunction): string | undefined {
       ts.isSetAccessorDeclaration(node)) &&
     node.name
   ) {
-    if (
-      ts.isIdentifier(node.name) ||
-      ts.isStringLiteralLike(node.name)
-    ) {
+    if (ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name)) {
       return node.name.text;
     }
   }
@@ -502,7 +505,9 @@ function reachableWrites(
     pending.delete(name);
     if (visited.has(name)) continue;
     visited.add(name);
-    for (const info of functions.filter((candidate) => candidate.name === name)) {
+    for (const info of functions.filter(
+      (candidate) => candidate.name === name,
+    )) {
       for (const write of writes) {
         if (
           write.node.getSourceFile().fileName ===
@@ -525,10 +530,14 @@ function reachableWrites(
       }
     }
   }
-  return [...new Map(results.map((finding) => [
-    `${finding.method}:${finding.endpoint}:${finding.evidence[0]?.file}:${finding.evidence[0]?.startLine}`,
-    finding,
-  ])).values()];
+  return [
+    ...new Map(
+      results.map((finding) => [
+        `${finding.method}:${finding.endpoint}:${finding.evidence[0]?.file}:${finding.evidence[0]?.startLine}`,
+        finding,
+      ]),
+    ).values(),
+  ];
 }
 
 function collectInteractivity(
@@ -563,7 +572,12 @@ function collectInteractivity(
         for (const attribute of attributes) {
           const event = attribute.name.getText(source.source);
           if (event === "onSubmit") {
-            add("submit-handler", "Form submit handler", source.file, attribute);
+            add(
+              "submit-handler",
+              "Form submit handler",
+              source.file,
+              attribute,
+            );
           }
           const isButton =
             tag.toLowerCase() === "button" || /button$/i.test(tag);
@@ -668,8 +682,9 @@ export async function analyzeProject(
   const repo = resolve(options.repo);
   const sources = await readSources(repo);
   const access = collectDataAccess(sources);
-  const permissionFiles = await findFiles(repo, (name) =>
-    name === "package-solution.json",
+  const permissionFiles = await findFiles(
+    repo,
+    (name) => name === "package-solution.json",
   );
   const artifact: AnalysisArtifact = {
     schemaVersion: "1.0.0",
