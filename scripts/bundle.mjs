@@ -70,7 +70,7 @@ export async function bundleSteps({ root, check = false }) {
       banner: {
         js: [
           'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
-          ...(step.name === "analyze"
+          ...(step.name === "analyze" || step.name === "extract-shared-ux"
             ? [
                 'import { fileURLToPath as __fileURLToPath } from "node:url"; import { dirname as __dirnameOf } from "node:path"; const __filename = __fileURLToPath(import.meta.url); const __dirname = __dirnameOf(__filename);',
               ]

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "webpart": "personalLinks",
+  "webpart": "PersonalLinksWebPart",
   "verdict": "Add Copilot UX",
   "tools": [
     {
