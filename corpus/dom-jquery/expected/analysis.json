@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "LegacyDomWebPart",
+  "properties": [],
+  "dataAccess": [],
+  "apiPermissions": [],
+  "interactivity": [],
+  "hostCoupling": [
+    {
+      "kind": "domElement",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/legacyDom/LegacyDomWebPart.ts",
+          "startLine": 6,
+          "endLine": 6
+        }
+      ]
+    },
+    {
+      "kind": "jQuery",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/legacyDom/LegacyDom.ts",
+          "startLine": 1,
+          "endLine": 1
+        },
+        {
+          "file": "src/webparts/legacyDom/LegacyDom.ts",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    }
+  ],
+  "uxFiles": [
+    {
+      "path": "src/webparts/legacyDom/LegacyDom.ts",
+      "role": "ux",
+      "evidence": [
+        {
+          "file": "src/webparts/legacyDom/LegacyDom.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/legacyDom/LegacyDomWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/legacyDom/LegacyDomWebPart.manifest.json",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/legacyDom/LegacyDomWebPart.ts",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/legacyDom/LegacyDomWebPart.ts",
+          "startLine": 4,
+          "endLine": 8
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 3,
+    "lines": 27,
+    "components": 0,
+    "thirdPartyDependencies": [
+      "jquery",
+      "react"
+    ]
+  }
+}

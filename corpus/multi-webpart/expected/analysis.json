@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "AnnouncementsWebPart",
+  "properties": [],
+  "dataAccess": [],
+  "apiPermissions": [],
+  "interactivity": [],
+  "hostCoupling": [],
+  "uxFiles": [
+    {
+      "path": "src/webparts/announcements/Announcements.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/announcements/Announcements.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/announcements/AnnouncementsWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/announcements/AnnouncementsWebPart.manifest.json",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/announcements/AnnouncementsWebPart.tsx",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/announcements/AnnouncementsWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 3,
+    "lines": 28,
+    "components": 1,
+    "thirdPartyDependencies": [
+      "react"
+    ]
+  }
+}

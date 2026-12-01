@@ -1,7 +1,29 @@
 {
   "schemaVersion": "1.0.0",
   "webpart": "PendingApprovalsWebPart",
-  "properties": [],
+  "properties": [
+    {
+      "name": "pageSize",
+      "type": "unresolved",
+      "control": "unresolved",
+      "label": null,
+      "options": [],
+      "default": 10,
+      "unresolved": [
+        "type",
+        "control",
+        "label",
+        "options"
+      ],
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/PendingApprovalsWebPart.manifest.json",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
   "dataAccess": [
     {
       "client": "fetch",
@@ -126,12 +148,23 @@
           "endLine": 3
         }
       ]
+    },
+    {
+      "path": "src/webparts/pendingApprovals/PendingApprovalsWebPart.tsx",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/PendingApprovalsWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        }
+      ]
     }
   ],
   "layeredComponents": [],
   "metrics": {
-    "files": 3,
-    "lines": 60,
+    "files": 4,
+    "lines": 69,
     "components": 1,
     "thirdPartyDependencies": [
       "react"

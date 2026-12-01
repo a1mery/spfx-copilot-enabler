@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "PendingApprovalsWebPart",
+  "rubricVersion": "v1",
+  "score": 100,
+  "effort": "Low",
+  "verdict": "Add Copilot UX",
+  "reasons": [
+    {
+      "signal": "Reads M365 or business data",
+      "points": 15,
+      "description": "The analysis found calls that read or write M365 or business data.",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 2,
+          "endLine": 4
+        },
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 10,
+          "endLine": 13
+        },
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 18,
+          "endLine": 21
+        }
+      ]
+    },
+    {
+      "signal": "Has configurable inputs that map to tool parameters",
+      "points": 10,
+      "description": "The webpart exposes configurable properties that can become tool inputs.",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/PendingApprovalsWebPart.manifest.json",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "signal": "Performs actions",
+      "points": 10,
+      "description": "The analysis found interactive actions or non-read data calls.",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
+          "startLine": 17,
+          "endLine": 17
+        },
+        {
+          "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
+          "startLine": 18,
+          "endLine": 18
+        },
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 10,
+          "endLine": 13
+        },
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 18,
+          "endLine": 21
+        }
+      ]
+    },
+    {
+      "signal": "Output answers a question",
+      "points": 10,
+      "description": "The final PascalCase or kebab-case name token indicates a data view that may answer a user question.",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/PendingApprovalsWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        },
+        {
+          "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ],
+      "heuristic": true
+    },
+    {
+      "signal": "Data scoped to the signed-in user",
+      "points": 5,
+      "description": "The analysis found data access scoped to the signed-in user.",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 2,
+          "endLine": 4
+        },
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 10,
+          "endLine": 13
+        },
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 18,
+          "endLine": 21
+        }
+      ]
+    }
+  ],
+  "llmReview": null
+}

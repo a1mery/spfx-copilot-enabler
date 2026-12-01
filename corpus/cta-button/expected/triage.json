@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "LaunchButtonWebPart",
+  "rubricVersion": "v1",
+  "score": 0,
+  "effort": "Low",
+  "verdict": "Don't add",
+  "reasons": [
+    {
+      "signal": "Purely presentational, no data access",
+      "points": -25,
+      "description": "No data-access calls were found in the analyzed webpart.",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "signal": "Navigation or layout role",
+      "points": -20,
+      "description": "The final PascalCase or kebab-case name token indicates a navigation or layout component.",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/LaunchButtonWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        },
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ],
+      "heuristic": true
+    },
+    {
+      "signal": "Direct DOM manipulation, jQuery, iframe embeds",
+      "points": -10,
+      "description": "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 7,
+          "endLine": 7
+        },
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 6,
+          "endLine": 8
+        }
+      ]
+    }
+  ],
+  "llmReview": null
+}

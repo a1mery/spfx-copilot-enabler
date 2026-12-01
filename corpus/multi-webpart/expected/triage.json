@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "AnnouncementsWebPart",
+  "rubricVersion": "v1",
+  "score": 25,
+  "effort": "Low",
+  "verdict": "Don't add",
+  "reasons": [
+    {
+      "signal": "Purely presentational, no data access",
+      "points": -25,
+      "description": "No data-access calls were found in the analyzed webpart.",
+      "evidence": [
+        {
+          "file": "src/webparts/announcements/Announcements.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "llmReview": null
+}

@@ -18,6 +18,7 @@ export interface Reason {
   signal: string;
   points: number;
   description: string;
+  heuristic?: boolean;
   /**
    * @minItems 1
    */
