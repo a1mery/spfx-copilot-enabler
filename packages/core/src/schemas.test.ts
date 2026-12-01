@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   validateAnalysis,
+  validateBaseline,
   validateDetect,
   validatePlan,
   validateReport,
@@ -37,6 +38,18 @@ const examples: {
       ],
       teamsHosts: [{ host: "TeamsTab", evidence }],
       copilotComponents: [],
+    },
+  },
+  {
+    name: "baseline",
+    validate: validateBaseline,
+    omittedRequiredField: "tests",
+    valid: {
+      schemaVersion: "1.0.0",
+      webpart: "sample",
+      branch: "copilot/sample",
+      build: { status: "passed", exitCode: 0, output: "" },
+      tests: { status: "not-run", exitCode: null, count: 0, output: "" },
     },
   },
   {
