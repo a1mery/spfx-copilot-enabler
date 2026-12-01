@@ -4,8 +4,11 @@ Each case is a small, static SPFx solution. `expected/detect.json` contains the
 snapshot for cases where detection completes; cases that stop during detection
 intentionally have no artifact. `expected/analysis.json` snapshots are provided
 for `approvals-list`, `cta-button`, `deep-context`, `fluent-v8`, and
-`webpart-only-good`; `triage.json` will be populated when that step is
-implemented.
+`webpart-only-good`; matching `expected/triage.json` snapshots capture their
+deterministic rubric results. The triage tests also exercise source-level
+signals in `teams-hosted`, `multi-webpart`, and `dom-jquery`; `already-dual` and
+`too-old` stop before triage. The eight scored corpus cases match their
+expected verdicts.
 
 | Case                | What it covers                                                                     | Expected behavior                                   |
 | ------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |

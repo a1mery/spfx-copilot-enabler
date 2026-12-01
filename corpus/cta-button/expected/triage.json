@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "LaunchButtonWebPart",
+  "rubricVersion": "v1",
+  "score": 5,
+  "effort": "Low",
+  "verdict": "Don't add",
+  "reasons": [
+    {
+      "signal": "Purely presentational, no data access",
+      "points": -25,
+      "description": "No data-access calls were found in the analyzed webpart.",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "signal": "Navigation or layout role",
+      "points": -20,
+      "description": "The webpart or UX file names indicate a navigation or layout component.",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "llmReview": null
+}

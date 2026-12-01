@@ -1,0 +1,47 @@
+{
+  "version": "v1",
+  "signals": [
+    {
+      "id": "businessDataAccess",
+      "name": "Reads M365 or business data",
+      "points": 15
+    },
+    {
+      "id": "configurableInputs",
+      "name": "Has configurable inputs that map to tool parameters",
+      "points": 10
+    },
+    { "id": "actions", "name": "Performs actions", "points": 10 },
+    {
+      "id": "questionAnswering",
+      "name": "Output answers a question",
+      "points": 10
+    },
+    {
+      "id": "userScopedData",
+      "name": "Data scoped to the signed-in user",
+      "points": 5
+    },
+    {
+      "id": "presentationOnly",
+      "name": "Purely presentational, no data access",
+      "points": -25
+    },
+    {
+      "id": "navigationLayout",
+      "name": "Navigation or layout role",
+      "points": -20
+    },
+    { "id": "pageCoupling", "name": "Coupled to the page", "points": -10 },
+    {
+      "id": "directDomManipulation",
+      "name": "Direct DOM manipulation, jQuery, iframe embeds",
+      "points": -10
+    },
+    {
+      "id": "largeComponentSet",
+      "name": "Very large (more than 30 components)",
+      "points": -5
+    }
+  ]
+}
