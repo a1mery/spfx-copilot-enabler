@@ -5,13 +5,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, expect, test } from "vitest";
-import type { AnalysisArtifact } from "../artifact-types/analysis.js";
+import type { AnalysisArtifact, Evidence } from "../artifact-types/analysis.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
 import { triageAnalysis } from "../triage/triage.js";
 import { assertReviewedTriage } from "./validate.js";
 
 const execFile = promisify(execFileCallback);
-const evidence = [{ file: "src/webparts/sample/Sample.tsx", startLine: 1, endLine: 2 }];
+const evidence: [Evidence, ...Evidence[]] = [
+  { file: "src/webparts/sample/Sample.tsx", startLine: 1, endLine: 2 },
+];
 const temporaryRoots: string[] = [];
 
 function analysis(): AnalysisArtifact {
@@ -98,7 +100,9 @@ afterEach(async () => {
 });
 
 test("accepts a schema-valid review with a bounded adjustment and full mapping", () => {
-  expect(() => assertReviewedTriage(analysis(), reviewedTriage())).not.toThrow();
+  expect(() =>
+    assertReviewedTriage(analysis(), reviewedTriage()),
+  ).not.toThrow();
 });
 
 test("rejects score adjustments outside ±15", () => {
@@ -159,13 +163,7 @@ test("validation CLI rejects an out-of-range reviewed adjustment", async () => {
     ),
   );
   await expect(
-    execFile(process.execPath, [
-      cli,
-      "--repo",
-      root,
-      "--out",
-      output,
-    ]),
+    execFile(process.execPath, [cli, "--repo", root, "--out", output]),
   ).rejects.toMatchObject({
     code: 1,
     stderr: expect.stringContaining(
