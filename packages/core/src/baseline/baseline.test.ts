@@ -20,6 +20,7 @@ async function createRepo(
   if (testScript) scripts.test = "node test.mjs";
   await writeFile(join(root, "package.json"), JSON.stringify({ scripts }));
   await writeFile(join(root, "build.mjs"), buildScript);
+  await writeFile(join(root, "source.txt"), "original");
   if (testScript) await writeFile(join(root, "test.mjs"), testScript);
   await execFile("git", ["init", "--quiet", "--initial-branch=main", root]);
   await execFile("git", ["-C", root, "config", "user.name", "Baseline tests"]);
@@ -71,7 +72,7 @@ test("creates the alias branch and runs build and tests with bounded output", as
 
 test("records build failures without running tests or changing solution files", async () => {
   const root = await createRepo(
-    'console.log("failure-output"); process.exitCode = 3;',
+    'await import("node:fs/promises").then(async ({ writeFile }) => { await writeFile("source.txt", "modified"); await writeFile("generated.txt", "created"); }); console.log("failure-output"); process.exitCode = 3;',
     'throw new Error("tests should not run");',
   );
 
@@ -87,6 +88,8 @@ test("records build failures without running tests or changing solution files", 
     exitCode: null,
     count: 0,
   });
+  expect(await readFile(join(root, "source.txt"), "utf8")).toBe("original");
+  await expect(readFile(join(root, "generated.txt"), "utf8")).rejects.toThrow();
   expect(
     (await execFile("git", ["-C", root, "status", "--porcelain"])).stdout,
   ).toBe("");
@@ -110,9 +113,17 @@ test("records test failures and the reported test count", async () => {
 });
 
 test("records tests invoked by the build without running them twice", async () => {
+  const testOutput = [
+    " ---- test started ---- ",
+    "[test:jest] Tests finished:",
+    "[test:jest]   Successes: 11",
+    "[test:jest]   Failures: 0",
+    "[test:jest]   Total: 11",
+    ...Array.from({ length: 205 }, (_, index) => `noise-${index}`),
+  ].join("\n");
   const root = await createRepo(
     'console.log("build script");',
-    'console.log("Tests: 2 passed, 2 total");',
+    `console.log(${JSON.stringify(testOutput)});`,
     "npm test",
   );
 
@@ -122,8 +133,9 @@ test("records tests invoked by the build without running them twice", async () =
   expect(artifact.tests).toMatchObject({
     status: "passed",
     exitCode: null,
-    count: 2,
+    count: 11,
   });
+  expect(artifact.tests.output).not.toContain("Total: 11");
 });
 
 test("refuses an existing baseline branch before running the build", async () => {

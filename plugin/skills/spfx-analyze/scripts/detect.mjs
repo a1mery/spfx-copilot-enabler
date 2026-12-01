@@ -13175,6 +13175,45 @@ var analysis_schema_default = {
   }
 };
 
+// schemas/baseline.schema.json
+var baseline_schema_default = {
+  $schema: "http://json-schema.org/draft-07/schema#",
+  $id: "https://spfx-copilot-enabler.dev/schemas/baseline.schema.json",
+  title: "Baseline artifact",
+  type: "object",
+  additionalProperties: false,
+  required: ["schemaVersion", "webpart", "branch", "build", "tests"],
+  properties: {
+    schemaVersion: { const: "1.0.0" },
+    webpart: { type: "string", minLength: 1 },
+    branch: { type: "string", minLength: 1 },
+    build: { $ref: "#/definitions/commandResult" },
+    tests: {
+      type: "object",
+      additionalProperties: false,
+      required: ["status", "exitCode", "count", "output"],
+      properties: {
+        status: { enum: ["passed", "failed", "not-run"] },
+        exitCode: { type: ["integer", "null"] },
+        count: { type: "integer", minimum: 0 },
+        output: { type: "string" }
+      }
+    }
+  },
+  definitions: {
+    commandResult: {
+      type: "object",
+      additionalProperties: false,
+      required: ["status", "exitCode", "output"],
+      properties: {
+        status: { enum: ["passed", "failed"] },
+        exitCode: { type: "integer" },
+        output: { type: "string" }
+      }
+    }
+  }
+};
+
 // schemas/detect.schema.json
 var detect_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
@@ -13761,6 +13800,7 @@ var ajv = new import_ajv.Ajv({ allErrors: true });
 import_ajv_formats.default.default(ajv);
 var detectValidator = ajv.compile(detect_schema_default);
 var analysisValidator = ajv.compile(analysis_schema_default);
+var baselineValidator = ajv.compile(baseline_schema_default);
 var triageValidator = ajv.compile(triage_schema_default);
 var planValidator = ajv.compile(plan_schema_default);
 var reportValidator = ajv.compile(report_schema_default);

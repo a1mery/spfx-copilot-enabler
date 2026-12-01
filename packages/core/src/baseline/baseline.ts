@@ -14,6 +14,7 @@ interface BaselineOptions {
 interface CommandResult {
   exitCode: number;
   output: string;
+  fullOutput: string;
 }
 
 interface TestSummary {
@@ -60,6 +61,7 @@ function runCommand(
       resolve({
         exitCode: code ?? (spawnError ? 127 : 1),
         output: last200Lines(output),
+        fullOutput: output,
       });
     });
   });
@@ -87,6 +89,19 @@ function summarizeTests(output: string): TestSummary {
           : "passed",
       };
     }
+  }
+
+  const heft = output.match(
+    /^\s*(?:\[[^\]]+\]\s*)?Tests finished:\s*([\s\S]*?)^\s*(?:\[[^\]]+\]\s*)?Total:\s*([\d,]+)/im,
+  );
+  if (heft) {
+    const failures =
+      heft[1]?.match(/^\s*(?:\[[^\]]+\]\s*)?Failures:\s*([\d,]+)/im)?.[1] ??
+      "0";
+    return {
+      count: Number(heft[2]?.replaceAll(",", "")),
+      status: Number(failures.replaceAll(",", "")) > 0 ? "failed" : "passed",
+    };
   }
 
   const mochaPassing = output.match(/^\s*(\d+)\s+passing\b/gim);
@@ -178,11 +193,11 @@ export async function runBaseline({
     tests = {
       status: testRun.exitCode === 0 ? "passed" : "failed",
       exitCode: testRun.exitCode,
-      count: summarizeTests(testRun.output).count,
+      count: summarizeTests(testRun.fullOutput).count,
       output: testRun.output,
     };
   } else if (buildRunsTests) {
-    const summary = summarizeTests(buildRun.output);
+    const summary = summarizeTests(buildRun.fullOutput);
     tests = {
       status:
         summary.status ?? (buildRun.exitCode === 0 ? "passed" : "not-run"),
@@ -191,6 +206,9 @@ export async function runBaseline({
       output: buildRun.output,
     };
   }
+
+  await git(root, ["reset", "--hard", "HEAD"]);
+  await git(root, ["clean", "-fd"]);
 
   return {
     schemaVersion: "1.0.0",
