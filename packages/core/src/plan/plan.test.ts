@@ -61,10 +61,10 @@ const detect: DetectArtifact = {
   reactVersion: "18.3.1",
   fluentUiVersion: null,
   pnpjsVersion: null,
-  selectedWebpart: "sample",
+  selectedWebpart: "SampleWebPart",
   components: [
     {
-      alias: "sample",
+      alias: "SampleWebPart",
       name: "Sample",
       type: "WebPart",
       evidence,
@@ -153,7 +153,7 @@ test("initializes an unapproved plan from triage and selected artifacts", () => 
   const plan = createPlan();
 
   expect(plan).toMatchObject({
-    webpart: "sample",
+    webpart: "SampleWebPart",
     verdict: "Add Copilot UX",
     tools: triage().tools,
     propertyMapping: triage().propertyMapping,
@@ -163,6 +163,24 @@ test("initializes an unapproved plan from triage and selected artifacts", () => 
   });
   expect(validatePlan(plan)).toBe(true);
   expect(() => assertValidPlan(plan, triage(), analysis, detect)).not.toThrow();
+});
+
+test("rejects a detected selection without a matching webpart component", () => {
+  expect(() =>
+    initializePlan(triage(), analysis, {
+      ...detect,
+      selectedWebpart: "missing",
+    }),
+  ).toThrow("Detect artifact has no component matching its selection.");
+});
+
+test("rejects triage and analysis artifacts for another selected webpart", () => {
+  expect(() =>
+    initializePlan(triage(), analysis, {
+      ...detect,
+      selectedWebpart: "other",
+    }),
+  ).toThrow("Triage and analysis artifacts must target the selected webpart.");
 });
 
 test("requires unique tool names and one mapping per analyzed property", () => {

@@ -19,17 +19,18 @@ function parseArgs(args: string[]): CliOptions {
     throw new Error(usage());
   }
   const options: CliOptions = { command };
+  const seen = new Set<string>();
   for (let index = 1; index < args.length; index += 2) {
     const key = args[index];
     const value = args[index + 1];
     if (!value || !["--out", "--repo", "--by"].includes(key ?? "")) {
       throw new Error(usage());
     }
+    if (seen.has(key!)) throw new Error(usage());
+    seen.add(key!);
     if (key === "--out") {
-      if (options.out) throw new Error(usage());
       options.out = value;
     } else if (key === "--by") {
-      if (options.approvedBy) throw new Error(usage());
       options.approvedBy = value;
     }
   }

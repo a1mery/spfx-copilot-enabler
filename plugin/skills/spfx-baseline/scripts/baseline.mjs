@@ -13330,6 +13330,15 @@ var plan_schema_default = {
   allOf: [
     {
       if: {
+        properties: { verdict: { not: { const: "Don't add" } } },
+        required: ["verdict"]
+      },
+      then: {
+        properties: { tools: { type: "array", minItems: 1 } }
+      }
+    },
+    {
+      if: {
         properties: { approved: { const: true } },
         required: ["approved"]
       },
@@ -13355,7 +13364,7 @@ var plan_schema_default = {
     },
     tools: {
       type: "array",
-      minItems: 1,
+      minItems: 0,
       maxItems: 3,
       items: { $ref: "#/definitions/tool" }
     },

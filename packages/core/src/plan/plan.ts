@@ -9,6 +9,27 @@ import {
   validateTriage,
 } from "../schemas.js";
 
+function selectedTeamsHosts(
+  detect: DetectArtifact,
+): DetectArtifact["teamsHosts"] {
+  const selectedComponent = detect.components.find(
+    ({ alias }) => alias === detect.selectedWebpart,
+  );
+  if (!selectedComponent) {
+    throw new Error("Detect artifact has no component matching its selection.");
+  }
+  const selectedManifest = selectedComponent.evidence[0]!.file;
+  return [
+    ...new Map(
+      detect.teamsHosts
+        .filter(({ evidence }) =>
+          evidence.some(({ file }) => file === selectedManifest),
+        )
+        .map((host) => [host.host, host]),
+    ).values(),
+  ];
+}
+
 export function initializePlan(
   triage: unknown,
   analysis: unknown,
@@ -26,26 +47,20 @@ export function initializePlan(
   const reviewedTriage = triage as TriageArtifact;
   const analyzed = analysis as AnalysisArtifact;
   const detected = detect as DetectArtifact;
-  if (reviewedTriage.webpart !== analyzed.webpart) {
-    throw new Error("Triage and analysis artifacts target different webparts.");
-  }
   if (!detected.selectedWebpart) {
     throw new Error("Detect artifact has no selected webpart.");
   }
+  const teamsHosts = selectedTeamsHosts(detected);
+  if (
+    reviewedTriage.webpart !== analyzed.webpart ||
+    analyzed.webpart !== detected.selectedWebpart
+  ) {
+    throw new Error(
+      "Triage and analysis artifacts must target the selected webpart.",
+    );
+  }
 
-  const selectedComponent = detected.components.find(
-    ({ alias }) => alias === detected.selectedWebpart,
-  );
-  const selectedManifest = selectedComponent?.evidence[0]?.file;
-  const teamsHostsToRemove = [
-    ...new Set(
-      detected.teamsHosts
-        .filter(({ evidence }) =>
-          evidence.some(({ file }) => file === selectedManifest),
-        )
-        .map(({ host }) => host),
-    ),
-  ];
+  const teamsHostsToRemove = [...new Set(teamsHosts.map(({ host }) => host))];
 
   const plan: PlanArtifact = {
     schemaVersion: "1.0.0",
@@ -108,7 +123,8 @@ export function assertValidPlan(
   }
   if (
     artifact.verdict !== reviewedTriage.verdict ||
-    reviewedTriage.webpart !== analyzed.webpart
+    reviewedTriage.webpart !== analyzed.webpart ||
+    analyzed.webpart !== detected.selectedWebpart
   ) {
     throw new Error("Plan, triage, and analysis artifacts do not match.");
   }
@@ -153,18 +169,8 @@ export function assertValidPlan(
     }
   }
 
-  const selectedComponent = detected.components.find(
-    ({ alias }) => alias === detected.selectedWebpart,
-  );
-  const selectedManifest = selectedComponent?.evidence[0]?.file;
   const expectedHosts = [
-    ...new Set(
-      detected.teamsHosts
-        .filter(({ evidence }) =>
-          evidence.some(({ file }) => file === selectedManifest),
-        )
-        .map(({ host }) => host),
-    ),
+    ...new Set(selectedTeamsHosts(detected).map(({ host }) => host)),
   ].sort();
   const declaredHosts = [...artifact.teamsHostsToRemove].sort();
   if (
