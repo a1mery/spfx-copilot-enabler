@@ -172,6 +172,21 @@ test("uses package.json SPFx version before .yo-rc.json and checks it before web
     selectedWebpart: "LegacyTasksWebPart",
   });
 
+  const metadataFallback = await cleanCorpusCopy("webpart-only-good");
+  const fallbackPackagePath = join(metadataFallback, "package.json");
+  const fallbackPackage = JSON.parse(
+    await readFile(fallbackPackagePath, "utf8"),
+  ) as { dependencies: Record<string, string> };
+  delete fallbackPackage.dependencies["@microsoft/sp-core-library"];
+  await writeFile(
+    fallbackPackagePath,
+    `${JSON.stringify(fallbackPackage, null, 2)}\n`,
+  );
+  await commitChanges(metadataFallback, "use metadata SPFx version fallback");
+  await expect(
+    detectProject({ repo: metadataFallback }),
+  ).resolves.toMatchObject({ spfxVersion: "1.24.2" });
+
   const multi = await cleanCorpusCopy("multi-webpart");
   const multiPackagePath = join(multi, "package.json");
   const multiPackage = JSON.parse(await readFile(multiPackagePath, "utf8")) as {
