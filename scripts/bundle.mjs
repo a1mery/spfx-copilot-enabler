@@ -62,6 +62,7 @@ export async function bundleSteps({ root, check = false }) {
       outfile: output,
       bundle: true,
       packages: "bundle",
+      minify: step.name === "analyze",
       platform: "node",
       target: "node22",
       format: "esm",
