@@ -12,7 +12,11 @@ export interface AnalysisArtifact {
 export interface PropertyFinding {
   name: string;
   type: string;
-  default?: unknown;
+  control: string;
+  label: string | null;
+  options: unknown[];
+  default: unknown;
+  unresolved: string[];
   /**
    * @minItems 1
    */
