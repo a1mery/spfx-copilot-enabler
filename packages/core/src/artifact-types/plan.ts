@@ -5,10 +5,10 @@ export type PlanArtifact = {
   webpart: string;
   verdict: "Add Copilot UX" | "Add with redesign" | "Don't add";
   /**
-   * @minItems 1
+   * @minItems 0
    * @maxItems 3
    */
-  tools: [Tool] | [Tool, Tool] | [Tool, Tool, Tool];
+  tools: [] | [Tool] | [Tool, Tool] | [Tool, Tool, Tool];
   propertyMapping: PropertyMapping[];
   displayModeMapping: DisplayModeMapping;
   agentInstructions: string[];

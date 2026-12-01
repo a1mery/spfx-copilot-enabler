@@ -1,0 +1,36 @@
+---
+name: spfx-plan
+description: Create, validate, and approve the SPFx Copilot implementation plan.
+---
+
+# Plan and approve
+
+1. Initialize `plan.json` from the reviewed triage and preceding artifacts:
+
+   ```sh
+   node plugin/skills/spfx-plan/scripts/plan.mjs init --repo <repo-path> --out <artifact-dir>
+   ```
+
+2. Review and edit `plan.json`. Complete the tool descriptions and schemas,
+   property mappings, display-mode mapping, agent instructions, and files to
+   move. Keep every selected Teams host in `teamsHostsToRemove`; the final
+   approval confirms those removals. For a `Don't add` verdict, add an explicit
+   `override.reason` before proceeding.
+3. Validate the plan before asking for approval:
+
+   ```sh
+   node plugin/skills/spfx-plan/scripts/plan.mjs validate --repo <repo-path> --out <artifact-dir>
+   ```
+
+   Validation checks the schema, unique tool names, complete property mapping,
+   tool input schemas, selected Teams hosts, and the override requirement. Do
+   not proceed when validation fails.
+
+4. After the user explicitly approves the reviewed plan, record the approver:
+
+   ```sh
+   node plugin/skills/spfx-plan/scripts/plan.mjs approve --repo <repo-path> --out <artifact-dir> --by "<approver identity>"
+   ```
+
+   Approval revalidates the plan and records the approver and timestamp. Later
+   code stages require this approved plan.

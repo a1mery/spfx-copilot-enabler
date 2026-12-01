@@ -1,0 +1,207 @@
+import type { AnalysisArtifact } from "../artifact-types/analysis.js";
+import type { DetectArtifact } from "../artifact-types/detect.js";
+import type { PlanArtifact } from "../artifact-types/plan.js";
+import type { TriageArtifact } from "../artifact-types/triage.js";
+import {
+  validateAnalysis,
+  validateDetect,
+  validatePlan,
+  validateTriage,
+} from "../schemas.js";
+
+export function initializePlan(
+  triage: unknown,
+  analysis: unknown,
+  detect: unknown,
+): PlanArtifact {
+  if (!validateTriage(triage)) {
+    throw new Error("Input triage artifact does not match its schema.");
+  }
+  if (!validateAnalysis(analysis)) {
+    throw new Error("Input analysis artifact does not match its schema.");
+  }
+  if (!validateDetect(detect)) {
+    throw new Error("Input detect artifact does not match its schema.");
+  }
+  const reviewedTriage = triage as TriageArtifact;
+  const analyzed = analysis as AnalysisArtifact;
+  const detected = detect as DetectArtifact;
+  if (reviewedTriage.webpart !== analyzed.webpart) {
+    throw new Error("Triage and analysis artifacts target different webparts.");
+  }
+  if (!detected.selectedWebpart) {
+    throw new Error("Detect artifact has no selected webpart.");
+  }
+
+  const selectedComponent = detected.components.find(
+    ({ alias }) => alias === detected.selectedWebpart,
+  );
+  const selectedManifest = selectedComponent?.evidence[0]?.file;
+  const teamsHostsToRemove = [
+    ...new Set(
+      detected.teamsHosts
+        .filter(({ evidence }) =>
+          evidence.some(({ file }) => file === selectedManifest),
+        )
+        .map(({ host }) => host),
+    ),
+  ];
+
+  const plan: PlanArtifact = {
+    schemaVersion: "1.0.0",
+    webpart: detected.selectedWebpart,
+    verdict: reviewedTriage.verdict,
+    tools: reviewedTriage.tools ?? [],
+    propertyMapping: reviewedTriage.propertyMapping ?? [],
+    displayModeMapping: {
+      Compact: "Inline Copilot and default webpart",
+      Full: "Full screen Copilot and full-width webpart",
+    },
+    agentInstructions: [],
+    teamsHostsToRemove,
+    filesToMoveToShared: analyzed.uxFiles.map(({ path }) => path),
+    approved: false,
+  };
+  if (!validatePlan(plan)) {
+    throw new Error("Generated plan artifact does not match its schema.");
+  }
+  return plan;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toolHasProperty(
+  inputSchema: Record<string, unknown>,
+  property: string,
+): boolean {
+  const properties = inputSchema.properties;
+  return isRecord(properties) && Object.hasOwn(properties, property);
+}
+
+export function assertValidPlan(
+  plan: unknown,
+  triage: unknown,
+  analysis: unknown,
+  detect: unknown,
+): asserts plan is PlanArtifact {
+  if (!validatePlan(plan)) {
+    throw new Error("Plan artifact does not match its schema.");
+  }
+  if (!validateTriage(triage)) {
+    throw new Error("Input triage artifact does not match its schema.");
+  }
+  if (!validateAnalysis(analysis)) {
+    throw new Error("Input analysis artifact does not match its schema.");
+  }
+  if (!validateDetect(detect)) {
+    throw new Error("Input detect artifact does not match its schema.");
+  }
+
+  const artifact = plan as PlanArtifact;
+  const reviewedTriage = triage as TriageArtifact;
+  const analyzed = analysis as AnalysisArtifact;
+  const detected = detect as DetectArtifact;
+  if (artifact.webpart !== detected.selectedWebpart) {
+    throw new Error("Plan does not target the selected webpart.");
+  }
+  if (
+    artifact.verdict !== reviewedTriage.verdict ||
+    reviewedTriage.webpart !== analyzed.webpart
+  ) {
+    throw new Error("Plan, triage, and analysis artifacts do not match.");
+  }
+  if (
+    new Set(artifact.tools.map(({ name }) => name)).size !==
+    artifact.tools.length
+  ) {
+    throw new Error("Tool names must be unique.");
+  }
+
+  const properties = analyzed.properties.map(({ name }) => name);
+  const mappedProperties = artifact.propertyMapping.map(
+    ({ property }) => property,
+  );
+  if (
+    new Set(mappedProperties).size !== mappedProperties.length ||
+    properties.length !== mappedProperties.length ||
+    properties.some((property) => !mappedProperties.includes(property))
+  ) {
+    throw new Error("Every webpart property must be mapped exactly once.");
+  }
+  if (
+    reviewedTriage.propertyMapping &&
+    (reviewedTriage.propertyMapping.length !== mappedProperties.length ||
+      reviewedTriage.propertyMapping.some(
+        ({ property }) => !mappedProperties.includes(property),
+      ))
+  ) {
+    throw new Error("Plan property mappings must match the reviewed triage.");
+  }
+
+  for (const mapping of artifact.propertyMapping) {
+    if (
+      mapping.category === "toolInput" &&
+      !artifact.tools.some(({ inputSchema }) =>
+        toolHasProperty(inputSchema, mapping.property),
+      )
+    ) {
+      throw new Error(
+        `Tool input property "${mapping.property}" is missing from every tool input schema.`,
+      );
+    }
+  }
+
+  const selectedComponent = detected.components.find(
+    ({ alias }) => alias === detected.selectedWebpart,
+  );
+  const selectedManifest = selectedComponent?.evidence[0]?.file;
+  const expectedHosts = [
+    ...new Set(
+      detected.teamsHosts
+        .filter(({ evidence }) =>
+          evidence.some(({ file }) => file === selectedManifest),
+        )
+        .map(({ host }) => host),
+    ),
+  ].sort();
+  const declaredHosts = [...artifact.teamsHostsToRemove].sort();
+  if (
+    expectedHosts.length !== declaredHosts.length ||
+    expectedHosts.some((host, index) => host !== declaredHosts[index])
+  ) {
+    throw new Error(
+      "Plan must confirm removal of every detected Teams host for the selected webpart.",
+    );
+  }
+  if (artifact.verdict === "Don't add" && !artifact.override?.reason.trim()) {
+    throw new Error(
+      'A "Don\'t add" verdict requires an override reason before approval.',
+    );
+  }
+}
+
+export function approvePlan(
+  plan: unknown,
+  triage: unknown,
+  analysis: unknown,
+  detect: unknown,
+  approvedBy: string,
+  approvedAt = new Date(),
+): PlanArtifact {
+  assertValidPlan(plan, triage, analysis, detect);
+  if (!approvedBy.trim()) {
+    throw new Error("Provide a non-empty approver identity.");
+  }
+  const approved: PlanArtifact = {
+    ...plan,
+    approved: true,
+    approvedBy: approvedBy.trim(),
+    approvedAt: approvedAt.toISOString(),
+  };
+  if (!validatePlan(approved)) {
+    throw new Error("Approved plan artifact does not match its schema.");
+  }
+  return approved;
+}
