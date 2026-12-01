@@ -18,6 +18,18 @@
     "Compact": "Inline Copilot and default webpart",
     "Full": "Full screen Copilot and full-width webpart"
   },
+  "agent": {
+    "displayName": "Personal Links",
+    "shortDescription": "Your personal links across SharePoint and Copilot.",
+    "fullDescription": "Help the signed-in user manage their personal links across SharePoint and Copilot.",
+    "conversationStarters": [
+      {
+        "title": "Show my personal links",
+        "text": "Show my personal links."
+      }
+    ],
+    "contactEmail": "pnp@microsoft.com"
+  },
   "agentInstructions": ["Use the personal links tool to answer the user."],
   "teamsHostsToRemove": [],
   "filesToMoveToShared": [],

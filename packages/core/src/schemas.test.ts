@@ -148,6 +148,13 @@ const examples: {
         Compact: "Inline Copilot and default webpart",
         Full: "Full screen Copilot and full-width webpart",
       },
+      agent: {
+        displayName: "Sample",
+        shortDescription: "A sample agent.",
+        fullDescription: "A sample agent for the selected webpart.",
+        conversationStarters: [{ title: "Get started", text: "Help me." }],
+        contactEmail: "maintainer@sample.test",
+      },
       agentInstructions: ["Use the selected tool to answer the user."],
       teamsHostsToRemove: ["TeamsTab"],
       filesToMoveToShared: ["src/webparts/sample/components/App.tsx"],
@@ -263,6 +270,35 @@ test("plan rejects approval without an approval timestamp", () => {
     Object.entries(plan.valid).filter(([key]) => key !== "approvedAt"),
   );
   expect(plan.validate(missingTimestamp)).toBe(false);
+});
+
+test("plan constrains agent descriptions, conversation starters, and email", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const agent = plan.valid.agent as Record<string, unknown>;
+  expect(
+    plan.validate({
+      ...plan.valid,
+      agent: { ...agent, shortDescription: "x".repeat(101) },
+    }),
+  ).toBe(false);
+  expect(
+    plan.validate({
+      ...plan.valid,
+      agent: {
+        ...agent,
+        conversationStarters: Array.from({ length: 7 }, (_, index) => ({
+          title: `Starter ${index}`,
+          text: `Use starter ${index}.`,
+        })),
+      },
+    }),
+  ).toBe(false);
+  expect(
+    plan.validate({
+      ...plan.valid,
+      agent: { ...agent, contactEmail: "not-an-email" },
+    }),
+  ).toBe(false);
 });
 
 test("plan rejects an invalid approval timestamp", () => {

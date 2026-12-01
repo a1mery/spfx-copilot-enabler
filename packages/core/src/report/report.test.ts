@@ -95,6 +95,13 @@ const plan: PlanArtifact = {
     Compact: "Inline",
     Full: "Full screen",
   },
+  agent: {
+    displayName: "Personal Links",
+    shortDescription: "Personal links agent.",
+    fullDescription: "A personal links agent for the selected webpart.",
+    conversationStarters: [{ title: "Get started", text: "Help me." }],
+    contactEmail: "maintainer@sample.test",
+  },
   agentInstructions: ["Use getItems to answer the user."],
   teamsHostsToRemove: [],
   filesToMoveToShared: [],

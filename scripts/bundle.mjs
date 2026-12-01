@@ -10,7 +10,7 @@ export const STEP_SKILLS = {
   "validate-triage": "spfx-triage",
   plan: "spfx-plan",
   "extract-shared-ux": "spfx-extract-shared-ux",
-  "copilot-adapter": "spfx-copilot-adapter",
+  "declarative-agent": "spfx-copilot-adapter",
   report: "spfx-report",
   baseline: "spfx-baseline",
 };

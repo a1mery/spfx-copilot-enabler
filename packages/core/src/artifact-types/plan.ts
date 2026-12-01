@@ -11,6 +11,7 @@ export type PlanArtifact = {
   tools: [] | [Tool] | [Tool, Tool] | [Tool, Tool, Tool];
   propertyMapping: PropertyMapping[];
   displayModeMapping: DisplayModeMapping;
+  agent: Agent;
   agentInstructions: string[];
   teamsHostsToRemove: ("TeamsTab" | "TeamsPersonalApp" | "TeamsMeetingApp")[];
   filesToMoveToShared: string[];
@@ -48,6 +49,113 @@ export interface Evidence {
 export interface DisplayModeMapping {
   Compact: string;
   Full: string;
+}
+export interface Agent {
+  displayName: string;
+  shortDescription: string;
+  fullDescription: string;
+  /**
+   * @minItems 1
+   * @maxItems 6
+   */
+  conversationStarters:
+    | [
+        {
+          title: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+      ]
+    | [
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+        {
+          title: string;
+          text: string;
+        },
+      ];
+  contactEmail: string;
 }
 export interface Override {
   reason: string;

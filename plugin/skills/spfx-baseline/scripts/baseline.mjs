@@ -13322,6 +13322,7 @@ var plan_schema_default = {
     "tools",
     "propertyMapping",
     "displayModeMapping",
+    "agent",
     "agentInstructions",
     "teamsHostsToRemove",
     "filesToMoveToShared",
@@ -13373,6 +13374,7 @@ var plan_schema_default = {
       items: { $ref: "#/definitions/propertyMapping" }
     },
     displayModeMapping: { $ref: "#/definitions/displayModeMapping" },
+    agent: { $ref: "#/definitions/agent" },
     agentInstructions: {
       type: "array",
       items: { type: "string", minLength: 1 }
@@ -13450,6 +13452,41 @@ var plan_schema_default = {
       properties: {
         Compact: { type: "string", minLength: 1 },
         Full: { type: "string", minLength: 1 }
+      }
+    },
+    agent: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "displayName",
+        "shortDescription",
+        "fullDescription",
+        "conversationStarters",
+        "contactEmail"
+      ],
+      properties: {
+        displayName: { type: "string", minLength: 1 },
+        shortDescription: {
+          type: "string",
+          minLength: 1,
+          maxLength: 100
+        },
+        fullDescription: { type: "string", minLength: 1 },
+        conversationStarters: {
+          type: "array",
+          minItems: 1,
+          maxItems: 6,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["title", "text"],
+            properties: {
+              title: { type: "string", minLength: 1 },
+              text: { type: "string", minLength: 1 }
+            }
+          }
+        },
+        contactEmail: { type: "string", format: "email" }
       }
     },
     override: {

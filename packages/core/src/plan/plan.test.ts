@@ -150,15 +150,26 @@ function triage(
 }
 
 function createPlan(verdict?: TriageArtifact["verdict"]): PlanArtifact {
-  return {
+  const plan = {
     ...initializePlan(triage(verdict), analysis, detect),
     agentInstructions: ["Use the tool to answer the user's request."],
   };
+  plan.agent.contactEmail = "maintainer@sample.test";
+  return plan;
 }
 
 test("initializes an unapproved plan from triage and selected artifacts", () => {
   const plan = createPlan();
 
+  expect(plan.agent).toMatchObject({
+    displayName: "Sample",
+    shortDescription: expect.any(String),
+    fullDescription: expect.any(String),
+    conversationStarters: [
+      { title: expect.any(String), text: expect.any(String) },
+    ],
+    contactEmail: "maintainer@sample.test",
+  });
   expect(plan).toMatchObject({
     webpart: "SampleWebPart",
     verdict: "Add Copilot UX",
@@ -168,8 +179,20 @@ test("initializes an unapproved plan from triage and selected artifacts", () => 
     teamsHostsToRemove: ["TeamsTab"],
     filesToMoveToShared: ["src/webparts/sample/components/App.tsx"],
   });
+
   expect(validatePlan(plan)).toBe(true);
   expect(() => assertValidPlan(plan, triage(), analysis, detect)).not.toThrow();
+});
+
+test("requires replacing the generated agent contact placeholder", () => {
+  const plan = initializePlan(triage(), analysis, detect);
+  plan.agentInstructions = ["Use the selected tool to answer the user."];
+
+  expect(plan.agent.contactEmail).toBe("copilot-agent@invalid.invalid");
+  expect(validatePlan(plan)).toBe(true);
+  expect(() => assertValidPlan(plan, triage(), analysis, detect)).toThrow(
+    "Provide a real contact email in agent.contactEmail",
+  );
 });
 
 test("rejects a detected selection without a matching webpart component", () => {
@@ -314,6 +337,7 @@ test("CLI initializes, validates, and approves plan.json", async () => {
       await readFile(join(output, "plan.json"), "utf8"),
     ) as PlanArtifact;
     expect(initialized.approved).toBe(false);
+    initialized.agent.contactEmail = "maintainer@sample.test";
     initialized.agentInstructions = [
       "Use the tool to answer the user's request.",
     ];
