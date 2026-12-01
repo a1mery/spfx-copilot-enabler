@@ -16,7 +16,7 @@ test("writes reports for partial runs with commit and branch summaries", async (
   try {
     await mkdir(repo);
     await mkdir(output);
-    await execFile("git", ["init", "--quiet", repo]);
+    await execFile("git", ["init", "--quiet", "--initial-branch=main", repo]);
     await execFile("git", ["-C", repo, "config", "user.name", "Report test"]);
     await execFile("git", [
       "-C",
@@ -25,25 +25,39 @@ test("writes reports for partial runs with commit and branch summaries", async (
       "user.email",
       "report-test@example.invalid",
     ]);
-    await writeFile(join(repo, "first.txt"), "first\n");
-    await execFile("git", ["-C", repo, "add", "first.txt"]);
+    await writeFile(join(repo, "base.txt"), "base\n");
+    await execFile("git", ["-C", repo, "add", "base.txt"]);
+    await execFile("git", ["-C", repo, "commit", "--quiet", "-m", "baseline"]);
+    await execFile("git", ["-C", repo, "checkout", "-b", "copilot/sample"]);
+    await writeFile(join(repo, "shared.txt"), "shared\n");
+    await execFile("git", ["-C", repo, "add", "shared.txt"]);
     await execFile("git", [
       "-C",
       repo,
       "commit",
       "--quiet",
       "-m",
-      "refactor: extract UX",
+      "refactor: extract shared UX",
     ]);
-    await writeFile(join(repo, "second.txt"), "second\n");
-    await execFile("git", ["-C", repo, "add", "second.txt"]);
+    await writeFile(join(repo, "component.txt"), "component\n");
+    await execFile("git", ["-C", repo, "add", "component.txt"]);
     await execFile("git", [
       "-C",
       repo,
       "commit",
       "--quiet",
       "-m",
-      "feat: add Copilot component",
+      "feat: add Copilot UX component",
+    ]);
+    await writeFile(join(repo, "docs.md"), "docs\n");
+    await execFile("git", ["-C", repo, "add", "docs.md"]);
+    await execFile("git", [
+      "-C",
+      repo,
+      "commit",
+      "--quiet",
+      "-m",
+      "docs: update instructions",
     ]);
     await writeFile(
       join(output, "detect.json"),
@@ -60,6 +74,33 @@ test("writes reports for partial runs with commit and branch summaries", async (
         copilotComponents: [],
       })}\n`,
     );
+    await writeFile(
+      join(output, "baseline.json"),
+      `${JSON.stringify({
+        schemaVersion: "1.0.0",
+        webpart: "sample",
+        branch: "copilot/sample",
+        build: {
+          status: "passed",
+          exitCode: 0,
+          output: "Baseline build passed.",
+        },
+        tests: {
+          status: "passed",
+          exitCode: 0,
+          count: 12,
+          output: "12 tests passed.",
+        },
+      })}\n`,
+    );
+    await writeFile(
+      join(output, "final-build.json"),
+      `${JSON.stringify({
+        status: "passed",
+        exitCode: 0,
+        output: "Final build passed.",
+      })}\n`,
+    );
 
     await generateReport(repo, output);
 
@@ -70,16 +111,32 @@ test("writes reports for partial runs with commit and branch summaries", async (
     expect(validateReport(report)).toBe(true);
     expect(report).toMatchObject({
       status: "Failed at Analyze",
-      branchDiffStat: expect.stringContaining("second.txt | 1 +"),
+      buildStatus: "Passed",
+      branchDiffStat: expect.stringContaining("docs.md"),
       commits: [
-        { message: "feat: add Copilot component", files: ["second.txt"] },
-        { message: "refactor: extract UX", files: ["first.txt"] },
+        {
+          message: "feat: add Copilot UX component",
+          files: ["component.txt"],
+        },
+        { message: "refactor: extract shared UX", files: ["shared.txt"] },
       ],
     });
-    expect(markdown).toContain("second.txt | 1 +");
+    expect(markdown).toContain("docs.md");
     expect(markdown).toContain("App Catalog");
     expect(markdown).toContain("API access");
     expect(markdown).toContain("Install the Copilot agent");
+
+    await writeFile(
+      join(output, "final-build.json"),
+      `${JSON.stringify({
+        status: "passed",
+        exitCode: 1,
+        output: "Contradictory result.",
+      })}\n`,
+    );
+    await expect(generateReport(repo, output)).rejects.toThrow(
+      "Input final-build.json",
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

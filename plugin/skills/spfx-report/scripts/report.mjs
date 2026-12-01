@@ -13169,6 +13169,45 @@ var analysis_schema_default = {
   }
 };
 
+// schemas/baseline.schema.json
+var baseline_schema_default = {
+  $schema: "http://json-schema.org/draft-07/schema#",
+  $id: "https://spfx-copilot-enabler.dev/schemas/baseline.schema.json",
+  title: "Baseline artifact",
+  type: "object",
+  additionalProperties: false,
+  required: ["schemaVersion", "webpart", "branch", "build", "tests"],
+  properties: {
+    schemaVersion: { const: "1.0.0" },
+    webpart: { type: "string", minLength: 1 },
+    branch: { type: "string", minLength: 1 },
+    build: { $ref: "#/definitions/commandResult" },
+    tests: {
+      type: "object",
+      additionalProperties: false,
+      required: ["status", "exitCode", "count", "output"],
+      properties: {
+        status: { enum: ["passed", "failed", "not-run"] },
+        exitCode: { type: ["integer", "null"] },
+        count: { type: "integer", minimum: 0 },
+        output: { type: "string" }
+      }
+    }
+  },
+  definitions: {
+    commandResult: {
+      type: "object",
+      additionalProperties: false,
+      required: ["status", "exitCode", "output"],
+      properties: {
+        status: { enum: ["passed", "failed"] },
+        exitCode: { type: "integer" },
+        output: { type: "string" }
+      }
+    }
+  }
+};
+
 // schemas/detect.schema.json
 var detect_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
@@ -13463,6 +13502,7 @@ var report_schema_default = {
     status: {
       type: "string",
       enum: [
+        "Not added",
         "Ready",
         "Ready with TODOs",
         "Failed at Detect",
@@ -13472,6 +13512,7 @@ var report_schema_default = {
         "Failed at Baseline",
         "Failed at Extract",
         "Failed at Copilot component",
+        "Failed at Generate",
         "Failed at Report"
       ]
     },
@@ -13479,8 +13520,15 @@ var report_schema_default = {
       type: "string",
       enum: ["Add Copilot UX", "Add with redesign", "Don't add"]
     },
-    score: { type: "integer", minimum: 0, maximum: 100 },
-    effort: { type: "string", enum: ["Low", "Medium", "High"] },
+    score: {
+      type: ["integer", "null"],
+      minimum: 0,
+      maximum: 100
+    },
+    effort: {
+      type: ["string", "null"],
+      enum: ["Low", "Medium", "High", null]
+    },
     reasons: {
       type: "array",
       items: { $ref: "#/definitions/reason" }
@@ -13560,7 +13608,7 @@ var report_schema_default = {
           type: "array",
           minItems: 1,
           uniqueItems: true,
-          items: { type: "string", enum: ["Compact", "Full"] }
+          items: { type: "string", enum: ["inline", "fullscreen"] }
         }
       }
     },
@@ -13765,6 +13813,7 @@ var ajv = new import_ajv.Ajv({ allErrors: true });
 import_ajv_formats.default.default(ajv);
 var detectValidator = ajv.compile(detect_schema_default);
 var analysisValidator = ajv.compile(analysis_schema_default);
+var baselineValidator = ajv.compile(baseline_schema_default);
 var triageValidator = ajv.compile(triage_schema_default);
 var planValidator = ajv.compile(plan_schema_default);
 var reportValidator = ajv.compile(report_schema_default);
@@ -13773,6 +13822,9 @@ function validateDetect(value) {
 }
 function validateAnalysis(value) {
   return analysisValidator(value);
+}
+function validateBaseline(value) {
+  return baselineValidator(value);
 }
 function validateTriage(value) {
   return triageValidator(value);
@@ -13796,13 +13848,27 @@ function failedStatus(input) {
   if (!input.analysis) return "Failed at Analyze";
   if (!input.triage) return "Failed at Triage";
   const verdict = input.plan?.verdict ?? input.triage.verdict;
-  if (verdict !== "Don't add" && !input.plan) return "Failed at Plan";
-  if (input.baseline?.status === "Failed") return "Failed at Baseline";
-  if (input.regressionCheck?.status === "Failed") return "Failed at Extract";
-  if (verdict !== "Don't add" && input.baseline?.status !== "Passed") {
+  if (verdict === "Don't add" && !input.plan?.override) return "Not added";
+  if (!input.plan?.approved) return "Failed at Plan";
+  if (!input.baseline || !baselinePassed(input.baseline))
     return "Failed at Baseline";
-  }
+  if (!hasCommit(input.commits, /extract shared ux/i))
+    return "Failed at Extract";
+  if (input.regressionCheck?.status !== "Passed") return "Failed at Extract";
+  if (!hasCommit(input.commits, /add copilot ux component/i))
+    return "Failed at Copilot component";
+  if (!input.finalBuild || !commandPassed(input.finalBuild))
+    return "Failed at Generate";
   return input.todos?.length ? "Ready with TODOs" : "Ready";
+}
+function baselinePassed(baseline) {
+  return baseline.build.status === "passed" && baseline.build.exitCode === 0 && (baseline.tests.status === "not-run" && baseline.tests.exitCode === null && baseline.tests.count === 0 || baseline.tests.status === "passed" && baseline.tests.exitCode === 0);
+}
+function commandPassed(command) {
+  return command.status === "passed" && command.exitCode === 0;
+}
+function hasCommit(commits, messagePattern) {
+  return commits?.some(({ message }) => messagePattern.test(message)) ?? false;
 }
 function reasonFromReview(triage) {
   if (!triage.llmReview) return [];
@@ -13815,16 +13881,7 @@ function reasonFromReview(triage) {
 }
 function reportTools(input) {
   const tools = input.plan?.tools ?? input.triage?.tools ?? [];
-  return tools.map((tool) => {
-    const displayModes = [
-      ...new Set(
-        tool.displayModes.map(
-          (mode) => mode === "inline" ? "Compact" : mode === "fullscreen" ? "Full" : mode
-        )
-      )
-    ];
-    return { ...tool, displayModes };
-  });
+  return tools;
 }
 function reportOverrides(input) {
   if (!input.plan?.override) return [];
@@ -13839,20 +13896,22 @@ function createReport(input) {
     schemaVersion: "1.0.0",
     status: failedStatus(input),
     verdict,
-    score: input.triage?.score ?? 0,
-    effort: input.triage?.effort ?? "Medium",
+    score: input.triage?.score ?? null,
+    effort: input.triage?.effort ?? null,
     reasons: triageReasons,
     tools: reportTools(input),
     propertyMapping: input.plan?.propertyMapping ?? input.triage?.propertyMapping ?? [],
     agentInstructions: input.plan?.agentInstructions ?? [],
-    commits: input.commits ?? [],
+    commits: (input.commits ?? []).filter(
+      ({ message }) => /extract shared ux/i.test(message) || /add copilot ux component/i.test(message)
+    ),
     branchDiffStat: input.branchDiffStat ?? "",
     webpartRegressionCheck: input.regressionCheck ?? {
       status: "Not run",
       behaviorChanges: []
     },
     todos: input.todos ?? [],
-    buildStatus: input.baseline?.status ?? "Not run",
+    buildStatus: input.finalBuild ? commandPassed(input.finalBuild) ? "Passed" : "Failed" : input.baseline ? commandPassed(input.baseline.build) ? "Passed" : "Failed" : "Not run",
     deploymentAndTestSteps,
     overrides: reportOverrides(input)
   };
@@ -13896,8 +13955,8 @@ ${commit.files.length ? commit.files.map((file) => `  - \`${file}\``).join("\n")
     "",
     "## Score and effort",
     "",
-    `- Score: ${report.score}/100`,
-    `- Effort: ${report.effort}`,
+    `- Score: ${report.score === null ? "Not available" : `${report.score}/100`}`,
+    `- Effort: ${report.effort ?? "Not available"}`,
     lines(reasons),
     "",
     "## Tools, property mapping, and agent instructions",
@@ -13997,18 +14056,6 @@ async function git(repo, args) {
   }
 }
 async function getGitContext(repo) {
-  const log = await git(repo, ["log", "-2", "--format=%H%x09%s"]);
-  const commits = [];
-  for (const entry of (log ?? "").split("\n").filter(Boolean)) {
-    const [hash, ...messageParts] = entry.split("	");
-    if (!hash) continue;
-    const files = await git(repo, ["show", "--format=", "--name-only", hash]);
-    commits.push({
-      hash,
-      message: messageParts.join("	") || "(no commit message)",
-      files: (files ?? "").split("\n").filter(Boolean)
-    });
-  }
   const head = await git(repo, ["rev-parse", "HEAD"]);
   const upstream = await git(repo, [
     "rev-parse",
@@ -14016,7 +14063,7 @@ async function getGitContext(repo) {
     "--symbolic-full-name",
     "@{upstream}"
   ]);
-  let base;
+  let branchBase;
   const defaultBranch = await git(repo, [
     "symbolic-ref",
     "--quiet",
@@ -14031,34 +14078,50 @@ async function getGitContext(repo) {
     "main",
     "master"
   ]) {
-    if (!head || !candidate || base) continue;
+    if (!head || !candidate || branchBase) continue;
     const candidateHead = await git(repo, ["rev-parse", candidate]);
     if (candidateHead && candidateHead !== head) {
-      base = await git(repo, ["merge-base", "HEAD", candidate]);
+      branchBase = await git(repo, ["merge-base", "HEAD", candidate]);
     }
   }
-  if (!base) {
-    base = await git(repo, ["rev-parse", "--verify", "HEAD~2"]) ?? await git(repo, ["rev-parse", "--verify", "HEAD^"]) ?? void 0;
+  let diffBase = branchBase;
+  if (!diffBase) {
+    diffBase = await git(repo, ["rev-parse", "--verify", "HEAD~2"]) ?? await git(repo, ["rev-parse", "--verify", "HEAD^"]) ?? void 0;
   }
-  const diffStat = base ? await git(repo, ["diff", "--stat", `${base}...HEAD`]) ?? "" : "";
+  const diffStat = diffBase ? await git(repo, ["diff", "--stat", `${diffBase}...HEAD`]) ?? "" : "";
+  const logArgs = branchBase ? ["log", `${branchBase}..HEAD`, "--format=%H%x09%s"] : ["log", "-2", "--format=%H%x09%s"];
+  const log = await git(repo, logArgs);
+  const commits = [];
+  for (const entry of (log ?? "").split("\n").filter(Boolean)) {
+    const [hash, ...messageParts] = entry.split("	");
+    const message = messageParts.join("	") || "(no commit message)";
+    if (!hash || !/extract shared ux/i.test(message) && !/add copilot ux component/i.test(message)) {
+      continue;
+    }
+    const files = await git(repo, ["show", "--format=", "--name-only", hash]);
+    commits.push({
+      hash,
+      message,
+      files: (files ?? "").split("\n").filter(Boolean)
+    });
+  }
   return { commits, diffStat };
 }
-function baselineResult(value) {
+function finalBuildResult(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Input baseline.json must contain an object.");
+    throw new Error("Input final-build.json must contain an object.");
   }
   const record = value;
-  const status = record.status ?? record.buildStatus;
-  if (status !== "Passed" && status !== "Failed" && status !== "Not run") {
+  if (record.status !== "passed" && record.status !== "failed" || !Number.isInteger(record.exitCode) || typeof record.output !== "string" || record.status === "passed" && record.exitCode !== 0 || record.status === "failed" && record.exitCode === 0) {
     throw new Error(
-      'Input baseline.json must have status "Passed", "Failed", or "Not run".'
+      'Input final-build.json must contain status "passed" or "failed", an integer exitCode, and output.'
     );
   }
-  const details = record.errors ?? record.details ?? [];
-  if (!Array.isArray(details) || !details.every((item) => typeof item === "string")) {
-    throw new Error("Input baseline.json errors/details must be strings.");
-  }
-  return { status, details };
+  return {
+    status: record.status,
+    exitCode: record.exitCode,
+    output: record.output
+  };
 }
 function regressionCheck(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -14078,9 +14141,10 @@ async function generateReport(repoPath, outputPath) {
     analysis,
     triage,
     plan,
-    baselineInput,
+    baseline,
     regressionInput,
-    todos
+    todos,
+    finalBuildInput
   ] = await Promise.all([
     requiredArtifact(
       resolve(output, "detect.json"),
@@ -14095,15 +14159,19 @@ async function generateReport(repoPath, outputPath) {
       validateTriage
     ),
     requiredArtifact(resolve(output, "plan.json"), validatePlan),
-    optionalJson(resolve(output, "baseline.json")),
+    requiredArtifact(
+      resolve(output, "baseline.json"),
+      validateBaseline
+    ),
     optionalJson(resolve(output, "regression.json")),
-    optionalJson(resolve(output, "todos.json"))
+    optionalJson(resolve(output, "todos.json")),
+    optionalJson(resolve(output, "final-build.json"))
   ]);
   if (todos !== void 0 && !Array.isArray(todos)) {
     throw new Error("Input todos.json must contain an array.");
   }
   const gitContext = await getGitContext(repo);
-  const baseline = baselineInput !== void 0 ? baselineResult(baselineInput) : void 0;
+  const finalBuild = finalBuildInput !== void 0 ? finalBuildResult(finalBuildInput) : void 0;
   const regression = regressionInput !== void 0 ? regressionCheck(regressionInput) : void 0;
   const input = {
     ...detect ? { detect } : {},
@@ -14111,13 +14179,15 @@ async function generateReport(repoPath, outputPath) {
     ...triage ? { triage } : {},
     ...plan ? { plan } : {},
     ...baseline ? { baseline } : {},
+    ...finalBuild ? { finalBuild } : {},
     ...regression ? { regressionCheck: regression } : {},
     ...todos ? { todos } : {},
     commits: gitContext.commits,
     branchDiffStat: gitContext.diffStat
   };
   const report = createReport(input);
-  const markdown = renderReport(report, baseline?.details ?? []);
+  const buildDetails = finalBuild ? [finalBuild.output] : baseline ? [baseline.build.output, baseline.tests.output].filter(Boolean) : [];
+  const markdown = renderReport(report, buildDetails);
   await mkdir(output, { recursive: true });
   await Promise.all([
     writeFile(

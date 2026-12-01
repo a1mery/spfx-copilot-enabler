@@ -227,6 +227,28 @@ test("report cannot be ready before a build for an add verdict", () => {
   ).toBe(false);
 });
 
+test("report accepts unavailable scoring and the Not added status", () => {
+  const report = examples.find((example) => example.name === "report")!;
+  expect(
+    report.validate({
+      ...report.valid,
+      status: "Not added",
+      verdict: "Don't add",
+      score: null,
+      effort: null,
+      buildStatus: "Not run",
+      tools: [
+        {
+          name: "getItems",
+          description: "Retrieve items",
+          inputSchema: { type: "object", properties: {} },
+          displayModes: ["inline", "fullscreen"],
+        },
+      ],
+    }),
+  ).toBe(true);
+});
+
 test("plan rejects approval without approver identity", () => {
   const plan = examples.find((example) => example.name === "plan")!;
   const missingApprover = Object.fromEntries(

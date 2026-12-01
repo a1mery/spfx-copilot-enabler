@@ -1,4 +1,5 @@
 import type { AnalysisArtifact } from "../artifact-types/analysis.js";
+import type { BaselineArtifact } from "../artifact-types/baseline.js";
 import type { DetectArtifact } from "../artifact-types/detect.js";
 import type {
   Commit,
@@ -12,17 +13,13 @@ import type { PlanArtifact } from "../artifact-types/plan.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
 import { validateReport } from "../schemas.js";
 
-export interface BaselineResult {
-  status: "Passed" | "Failed" | "Not run";
-  details: string[];
-}
-
 export interface ReportInput {
   detect?: DetectArtifact;
   analysis?: AnalysisArtifact;
   triage?: TriageArtifact;
   plan?: PlanArtifact;
-  baseline?: BaselineResult;
+  baseline?: BaselineArtifact;
+  finalBuild?: BaselineArtifact["build"];
   regressionCheck?: RegressionCheck;
   todos?: Todo[];
   commits?: Commit[];
@@ -42,13 +39,40 @@ function failedStatus(input: ReportInput): ReportArtifact["status"] {
   if (!input.triage) return "Failed at Triage";
 
   const verdict = input.plan?.verdict ?? input.triage.verdict;
-  if (verdict !== "Don't add" && !input.plan) return "Failed at Plan";
-  if (input.baseline?.status === "Failed") return "Failed at Baseline";
-  if (input.regressionCheck?.status === "Failed") return "Failed at Extract";
-  if (verdict !== "Don't add" && input.baseline?.status !== "Passed") {
+  if (verdict === "Don't add" && !input.plan?.override) return "Not added";
+  if (!input.plan?.approved) return "Failed at Plan";
+  if (!input.baseline || !baselinePassed(input.baseline))
     return "Failed at Baseline";
-  }
+  if (!hasCommit(input.commits, /extract shared ux/i))
+    return "Failed at Extract";
+  if (input.regressionCheck?.status !== "Passed") return "Failed at Extract";
+  if (!hasCommit(input.commits, /add copilot ux component/i))
+    return "Failed at Copilot component";
+  if (!input.finalBuild || !commandPassed(input.finalBuild))
+    return "Failed at Generate";
   return input.todos?.length ? "Ready with TODOs" : "Ready";
+}
+
+function baselinePassed(baseline: BaselineArtifact): boolean {
+  return (
+    baseline.build.status === "passed" &&
+    baseline.build.exitCode === 0 &&
+    ((baseline.tests.status === "not-run" &&
+      baseline.tests.exitCode === null &&
+      baseline.tests.count === 0) ||
+      (baseline.tests.status === "passed" && baseline.tests.exitCode === 0))
+  );
+}
+
+function commandPassed(command: BaselineArtifact["build"]): boolean {
+  return command.status === "passed" && command.exitCode === 0;
+}
+
+function hasCommit(
+  commits: Commit[] | undefined,
+  messagePattern: RegExp,
+): boolean {
+  return commits?.some(({ message }) => messagePattern.test(message)) ?? false;
 }
 
 function reasonFromReview(triage: TriageArtifact): Reason[] {
@@ -63,16 +87,7 @@ function reasonFromReview(triage: TriageArtifact): Reason[] {
 
 function reportTools(input: ReportInput): ReportArtifact["tools"] {
   const tools = input.plan?.tools ?? input.triage?.tools ?? [];
-  return tools.map((tool) => {
-    const displayModes = [
-      ...new Set(
-        tool.displayModes.map((mode) =>
-          mode === "inline" ? "Compact" : mode === "fullscreen" ? "Full" : mode,
-        ),
-      ),
-    ] as ReportArtifact["tools"][number]["displayModes"];
-    return { ...tool, displayModes };
-  });
+  return tools;
 }
 
 function reportOverrides(input: ReportInput): Override[] {
@@ -91,21 +106,33 @@ export function createReport(input: ReportInput): ReportArtifact {
     schemaVersion: "1.0.0",
     status: failedStatus(input),
     verdict,
-    score: input.triage?.score ?? 0,
-    effort: input.triage?.effort ?? "Medium",
+    score: input.triage?.score ?? null,
+    effort: input.triage?.effort ?? null,
     reasons: triageReasons,
     tools: reportTools(input),
     propertyMapping:
       input.plan?.propertyMapping ?? input.triage?.propertyMapping ?? [],
     agentInstructions: input.plan?.agentInstructions ?? [],
-    commits: input.commits ?? [],
+    commits: (input.commits ?? []).filter(
+      ({ message }) =>
+        /extract shared ux/i.test(message) ||
+        /add copilot ux component/i.test(message),
+    ),
     branchDiffStat: input.branchDiffStat ?? "",
     webpartRegressionCheck: input.regressionCheck ?? {
       status: "Not run",
       behaviorChanges: [],
     },
     todos: input.todos ?? [],
-    buildStatus: input.baseline?.status ?? "Not run",
+    buildStatus: input.finalBuild
+      ? commandPassed(input.finalBuild)
+        ? "Passed"
+        : "Failed"
+      : input.baseline
+        ? commandPassed(input.baseline.build)
+          ? "Passed"
+          : "Failed"
+        : "Not run",
     deploymentAndTestSteps,
     overrides: reportOverrides(input),
   };
@@ -175,8 +202,8 @@ export function renderReport(
     "",
     "## Score and effort",
     "",
-    `- Score: ${report.score}/100`,
-    `- Effort: ${report.effort}`,
+    `- Score: ${report.score === null ? "Not available" : `${report.score}/100`}`,
+    `- Effort: ${report.effort ?? "Not available"}`,
     lines(reasons),
     "",
     "## Tools, property mapping, and agent instructions",

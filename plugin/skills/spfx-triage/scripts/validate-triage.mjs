@@ -13169,6 +13169,45 @@ var analysis_schema_default = {
   }
 };
 
+// schemas/baseline.schema.json
+var baseline_schema_default = {
+  $schema: "http://json-schema.org/draft-07/schema#",
+  $id: "https://spfx-copilot-enabler.dev/schemas/baseline.schema.json",
+  title: "Baseline artifact",
+  type: "object",
+  additionalProperties: false,
+  required: ["schemaVersion", "webpart", "branch", "build", "tests"],
+  properties: {
+    schemaVersion: { const: "1.0.0" },
+    webpart: { type: "string", minLength: 1 },
+    branch: { type: "string", minLength: 1 },
+    build: { $ref: "#/definitions/commandResult" },
+    tests: {
+      type: "object",
+      additionalProperties: false,
+      required: ["status", "exitCode", "count", "output"],
+      properties: {
+        status: { enum: ["passed", "failed", "not-run"] },
+        exitCode: { type: ["integer", "null"] },
+        count: { type: "integer", minimum: 0 },
+        output: { type: "string" }
+      }
+    }
+  },
+  definitions: {
+    commandResult: {
+      type: "object",
+      additionalProperties: false,
+      required: ["status", "exitCode", "output"],
+      properties: {
+        status: { enum: ["passed", "failed"] },
+        exitCode: { type: "integer" },
+        output: { type: "string" }
+      }
+    }
+  }
+};
+
 // schemas/detect.schema.json
 var detect_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
@@ -13432,6 +13471,7 @@ var report_schema_default = {
     "propertyMapping",
     "agentInstructions",
     "commits",
+    "branchDiffStat",
     "webpartRegressionCheck",
     "todos",
     "buildStatus",
@@ -13443,9 +13483,17 @@ var report_schema_default = {
       {
         properties: {
           status: { enum: ["Ready", "Ready with TODOs"] },
-          buildStatus: { enum: ["Failed", "Not run"] }
+          buildStatus: { const: "Failed" }
         },
         required: ["status", "buildStatus"]
+      },
+      {
+        properties: {
+          status: { enum: ["Ready", "Ready with TODOs"] },
+          verdict: { not: { const: "Don't add" } },
+          buildStatus: { const: "Not run" }
+        },
+        required: ["status", "verdict", "buildStatus"]
       }
     ]
   },
@@ -13454,6 +13502,7 @@ var report_schema_default = {
     status: {
       type: "string",
       enum: [
+        "Not added",
         "Ready",
         "Ready with TODOs",
         "Failed at Detect",
@@ -13463,6 +13512,7 @@ var report_schema_default = {
         "Failed at Baseline",
         "Failed at Extract",
         "Failed at Copilot component",
+        "Failed at Generate",
         "Failed at Report"
       ]
     },
@@ -13470,8 +13520,15 @@ var report_schema_default = {
       type: "string",
       enum: ["Add Copilot UX", "Add with redesign", "Don't add"]
     },
-    score: { type: "integer", minimum: 0, maximum: 100 },
-    effort: { type: "string", enum: ["Low", "Medium", "High"] },
+    score: {
+      type: ["integer", "null"],
+      minimum: 0,
+      maximum: 100
+    },
+    effort: {
+      type: ["string", "null"],
+      enum: ["Low", "Medium", "High", null]
+    },
     reasons: {
       type: "array",
       items: { $ref: "#/definitions/reason" }
@@ -13492,6 +13549,7 @@ var report_schema_default = {
       type: "array",
       items: { $ref: "#/definitions/commit" }
     },
+    branchDiffStat: { type: "string" },
     webpartRegressionCheck: { $ref: "#/definitions/regressionCheck" },
     todos: {
       type: "array",
@@ -13550,7 +13608,7 @@ var report_schema_default = {
           type: "array",
           minItems: 1,
           uniqueItems: true,
-          items: { type: "string", enum: ["Compact", "Full"] }
+          items: { type: "string", enum: ["inline", "fullscreen"] }
         }
       }
     },
@@ -13755,6 +13813,7 @@ var ajv = new import_ajv.Ajv({ allErrors: true });
 import_ajv_formats.default.default(ajv);
 var detectValidator = ajv.compile(detect_schema_default);
 var analysisValidator = ajv.compile(analysis_schema_default);
+var baselineValidator = ajv.compile(baseline_schema_default);
 var triageValidator = ajv.compile(triage_schema_default);
 var planValidator = ajv.compile(plan_schema_default);
 var reportValidator = ajv.compile(report_schema_default);

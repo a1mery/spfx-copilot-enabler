@@ -8,8 +8,10 @@ import type {
   RegressionCheck,
   Todo,
 } from "../artifact-types/report.js";
+import type { BaselineArtifact } from "../artifact-types/baseline.js";
 import {
   validateAnalysis,
+  validateBaseline,
   validateDetect,
   validatePlan,
   validateTriage,
@@ -18,12 +20,7 @@ import type { AnalysisArtifact } from "../artifact-types/analysis.js";
 import type { DetectArtifact } from "../artifact-types/detect.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
-import {
-  createReport,
-  renderReport,
-  type BaselineResult,
-  type ReportInput,
-} from "./report.js";
+import { createReport, renderReport, type ReportInput } from "./report.js";
 
 const execFile = promisify(execFileCallback);
 
@@ -88,19 +85,6 @@ async function git(repo: string, args: string[]): Promise<string | undefined> {
 }
 
 async function getGitContext(repo: string): Promise<GitContext> {
-  const log = await git(repo, ["log", "-2", "--format=%H%x09%s"]);
-  const commits: Commit[] = [];
-  for (const entry of (log ?? "").split("\n").filter(Boolean)) {
-    const [hash, ...messageParts] = entry.split("\t");
-    if (!hash) continue;
-    const files = await git(repo, ["show", "--format=", "--name-only", hash]);
-    commits.push({
-      hash,
-      message: messageParts.join("\t") || "(no commit message)",
-      files: (files ?? "").split("\n").filter(Boolean),
-    });
-  }
-
   const head = await git(repo, ["rev-parse", "HEAD"]);
   const upstream = await git(repo, [
     "rev-parse",
@@ -108,7 +92,7 @@ async function getGitContext(repo: string): Promise<GitContext> {
     "--symbolic-full-name",
     "@{upstream}",
   ]);
-  let base: string | undefined;
+  let branchBase: string | undefined;
   const defaultBranch = await git(repo, [
     "symbolic-ref",
     "--quiet",
@@ -123,43 +107,68 @@ async function getGitContext(repo: string): Promise<GitContext> {
     "main",
     "master",
   ]) {
-    if (!head || !candidate || base) continue;
+    if (!head || !candidate || branchBase) continue;
     const candidateHead = await git(repo, ["rev-parse", candidate]);
     if (candidateHead && candidateHead !== head) {
-      base = await git(repo, ["merge-base", "HEAD", candidate]);
+      branchBase = await git(repo, ["merge-base", "HEAD", candidate]);
     }
   }
-  if (!base) {
-    base =
+  let diffBase = branchBase;
+  if (!diffBase) {
+    diffBase =
       (await git(repo, ["rev-parse", "--verify", "HEAD~2"])) ??
       (await git(repo, ["rev-parse", "--verify", "HEAD^"])) ??
       undefined;
   }
-  const diffStat = base
-    ? ((await git(repo, ["diff", "--stat", `${base}...HEAD`])) ?? "")
+  const diffStat = diffBase
+    ? ((await git(repo, ["diff", "--stat", `${diffBase}...HEAD`])) ?? "")
     : "";
+  const logArgs = branchBase
+    ? ["log", `${branchBase}..HEAD`, "--format=%H%x09%s"]
+    : ["log", "-2", "--format=%H%x09%s"];
+  const log = await git(repo, logArgs);
+  const commits: Commit[] = [];
+  for (const entry of (log ?? "").split("\n").filter(Boolean)) {
+    const [hash, ...messageParts] = entry.split("\t");
+    const message = messageParts.join("\t") || "(no commit message)";
+    if (
+      !hash ||
+      (!/extract shared ux/i.test(message) &&
+        !/add copilot ux component/i.test(message))
+    ) {
+      continue;
+    }
+    const files = await git(repo, ["show", "--format=", "--name-only", hash]);
+    commits.push({
+      hash,
+      message,
+      files: (files ?? "").split("\n").filter(Boolean),
+    });
+  }
   return { commits, diffStat };
 }
 
-function baselineResult(value: unknown): BaselineResult {
+function finalBuildResult(value: unknown): BaselineArtifact["build"] {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Input baseline.json must contain an object.");
+    throw new Error("Input final-build.json must contain an object.");
   }
   const record = value as Record<string, unknown>;
-  const status = record.status ?? record.buildStatus;
-  if (status !== "Passed" && status !== "Failed" && status !== "Not run") {
+  if (
+    (record.status !== "passed" && record.status !== "failed") ||
+    !Number.isInteger(record.exitCode) ||
+    typeof record.output !== "string" ||
+    (record.status === "passed" && record.exitCode !== 0) ||
+    (record.status === "failed" && record.exitCode === 0)
+  ) {
     throw new Error(
-      'Input baseline.json must have status "Passed", "Failed", or "Not run".',
+      'Input final-build.json must contain status "passed" or "failed", an integer exitCode, and output.',
     );
   }
-  const details = record.errors ?? record.details ?? [];
-  if (
-    !Array.isArray(details) ||
-    !details.every((item) => typeof item === "string")
-  ) {
-    throw new Error("Input baseline.json errors/details must be strings.");
-  }
-  return { status, details };
+  return {
+    status: record.status,
+    exitCode: record.exitCode as number,
+    output: record.output,
+  };
 }
 
 function regressionCheck(value: unknown): RegressionCheck {
@@ -187,9 +196,10 @@ export async function generateReport(
     analysis,
     triage,
     plan,
-    baselineInput,
+    baseline,
     regressionInput,
     todos,
+    finalBuildInput,
   ] = await Promise.all([
     requiredArtifact<DetectArtifact>(
       resolve(output, "detect.json"),
@@ -204,16 +214,22 @@ export async function generateReport(
       validateTriage,
     ),
     requiredArtifact<PlanArtifact>(resolve(output, "plan.json"), validatePlan),
-    optionalJson<unknown>(resolve(output, "baseline.json")),
+    requiredArtifact<BaselineArtifact>(
+      resolve(output, "baseline.json"),
+      validateBaseline,
+    ),
     optionalJson<unknown>(resolve(output, "regression.json")),
     optionalJson<Todo[]>(resolve(output, "todos.json")),
+    optionalJson<unknown>(resolve(output, "final-build.json")),
   ]);
   if (todos !== undefined && !Array.isArray(todos)) {
     throw new Error("Input todos.json must contain an array.");
   }
   const gitContext = await getGitContext(repo);
-  const baseline =
-    baselineInput !== undefined ? baselineResult(baselineInput) : undefined;
+  const finalBuild =
+    finalBuildInput !== undefined
+      ? finalBuildResult(finalBuildInput)
+      : undefined;
   const regression =
     regressionInput !== undefined
       ? regressionCheck(regressionInput)
@@ -224,13 +240,19 @@ export async function generateReport(
     ...(triage ? { triage } : {}),
     ...(plan ? { plan } : {}),
     ...(baseline ? { baseline } : {}),
+    ...(finalBuild ? { finalBuild } : {}),
     ...(regression ? { regressionCheck: regression } : {}),
     ...(todos ? { todos } : {}),
     commits: gitContext.commits,
     branchDiffStat: gitContext.diffStat,
   };
   const report = createReport(input);
-  const markdown = renderReport(report, baseline?.details ?? []);
+  const buildDetails = finalBuild
+    ? [finalBuild.output]
+    : baseline
+      ? [baseline.build.output, baseline.tests.output].filter(Boolean)
+      : [];
+  const markdown = renderReport(report, buildDetails);
   await mkdir(output, { recursive: true });
   await Promise.all([
     writeFile(

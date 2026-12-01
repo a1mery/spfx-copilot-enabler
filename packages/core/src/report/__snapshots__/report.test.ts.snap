@@ -6,15 +6,7 @@ exports[`Don't add report snapshot 1`] = `
     "agentInstructions": [],
     "branchDiffStat": "1 file changed, 5 insertions(+)",
     "buildStatus": "Not run",
-    "commits": [
-      {
-        "files": [
-          "src/webparts/sample/Sample.tsx",
-        ],
-        "hash": "abcdef1234567890",
-        "message": "feat: assess sample",
-      },
-    ],
+    "commits": [],
     "deploymentAndTestSteps": [
       "Upload the .sppkg package to the tenant App Catalog and deploy it.",
       "Have a tenant administrator approve the requested API access.",
@@ -38,14 +30,14 @@ exports[`Don't add report snapshot 1`] = `
     ],
     "schemaVersion": "1.0.0",
     "score": 5,
-    "status": "Ready",
+    "status": "Not added",
     "todos": [],
     "tools": [
       {
         "description": "Retrieve items.",
         "displayModes": [
-          "Compact",
-          "Full",
+          "inline",
+          "fullscreen",
         ],
         "inputSchema": {
           "properties": {},
@@ -64,7 +56,7 @@ exports[`Don't add report snapshot 1`] = `
 
 ## Verdict
 
-**Don't add** — Ready
+**Don't add** — Not added
 
 ## Score and effort
 
@@ -76,7 +68,7 @@ exports[`Don't add report snapshot 1`] = `
 
 ### Tools
 
-- **getItems** — Retrieve items.; modes: Compact, Full
+- **getItems** — Retrieve items.; modes: inline, fullscreen
 
 ### Property mapping
 
@@ -88,8 +80,7 @@ exports[`Don't add report snapshot 1`] = `
 
 ## Commits
 
-- \`abcdef1\` feat: assess sample
-  - \`src/webparts/sample/Sample.tsx\`
+- None recorded.
 
 ### Branch diff stat
 
@@ -131,7 +122,22 @@ exports[`Ready with TODOs report snapshot 1`] = `
     ],
     "branchDiffStat": "",
     "buildStatus": "Passed",
-    "commits": [],
+    "commits": [
+      {
+        "files": [
+          "src/shared/App.tsx",
+        ],
+        "hash": "abcdef1234567890",
+        "message": "refactor: extract shared UX",
+      },
+      {
+        "files": [
+          "src/copilotComponents/Sample.tsx",
+        ],
+        "hash": "fedcba0987654321",
+        "message": "feat: add Copilot UX component",
+      },
+    ],
     "deploymentAndTestSteps": [
       "Upload the .sppkg package to the tenant App Catalog and deploy it.",
       "Have a tenant administrator approve the requested API access.",
@@ -173,8 +179,8 @@ exports[`Ready with TODOs report snapshot 1`] = `
       {
         "description": "Retrieve items.",
         "displayModes": [
-          "Compact",
-          "Full",
+          "inline",
+          "fullscreen",
         ],
         "inputSchema": {
           "properties": {},
@@ -205,7 +211,7 @@ exports[`Ready with TODOs report snapshot 1`] = `
 
 ### Tools
 
-- **getItems** — Retrieve items.; modes: Compact, Full
+- **getItems** — Retrieve items.; modes: inline, fullscreen
 
 ### Property mapping
 
@@ -217,7 +223,10 @@ exports[`Ready with TODOs report snapshot 1`] = `
 
 ## Commits
 
-- None recorded.
+- \`abcdef1\` refactor: extract shared UX
+  - \`src/shared/App.tsx\`
+- \`fedcba0\` feat: add Copilot UX component
+  - \`src/copilotComponents/Sample.tsx\`
 
 ### Branch diff stat
 
@@ -259,7 +268,22 @@ exports[`baseline failure report snapshot 1`] = `
     ],
     "branchDiffStat": "",
     "buildStatus": "Failed",
-    "commits": [],
+    "commits": [
+      {
+        "files": [
+          "src/shared/App.tsx",
+        ],
+        "hash": "abcdef1234567890",
+        "message": "refactor: extract shared UX",
+      },
+      {
+        "files": [
+          "src/copilotComponents/Sample.tsx",
+        ],
+        "hash": "fedcba0987654321",
+        "message": "feat: add Copilot UX component",
+      },
+    ],
     "deploymentAndTestSteps": [
       "Upload the .sppkg package to the tenant App Catalog and deploy it.",
       "Have a tenant administrator approve the requested API access.",
@@ -289,8 +313,8 @@ exports[`baseline failure report snapshot 1`] = `
       {
         "description": "Retrieve items.",
         "displayModes": [
-          "Compact",
-          "Full",
+          "inline",
+          "fullscreen",
         ],
         "inputSchema": {
           "properties": {},
@@ -321,7 +345,7 @@ exports[`baseline failure report snapshot 1`] = `
 
 ### Tools
 
-- **getItems** — Retrieve items.; modes: Compact, Full
+- **getItems** — Retrieve items.; modes: inline, fullscreen
 
 ### Property mapping
 
@@ -333,7 +357,10 @@ exports[`baseline failure report snapshot 1`] = `
 
 ## Commits
 
-- None recorded.
+- \`abcdef1\` refactor: extract shared UX
+  - \`src/shared/App.tsx\`
+- \`fedcba0\` feat: add Copilot UX component
+  - \`src/copilotComponents/Sample.tsx\`
 
 ### Branch diff stat
 
@@ -342,6 +369,140 @@ No branch diff stat available.
 ## Webpart regression check
 
 Status: **Not run**
+- None recorded.
+
+## TODOs
+
+- None recorded.
+
+## Build status
+
+**Failed**
+- Build output follows.
+
+## Deployment and test steps
+
+- Upload the .sppkg package to the tenant App Catalog and deploy it.
+- Have a tenant administrator approve the requested API access.
+- Install the Copilot agent in the tenant.
+- Test each Copilot tool and confirm the webpart still behaves as before.
+
+## Overrides
+
+- None recorded.
+",
+}
+`;
+
+exports[`final build failure is Failed at Generate report snapshot 1`] = `
+{
+  "json": {
+    "agentInstructions": [
+      "Use getItems to answer the user.",
+    ],
+    "branchDiffStat": "",
+    "buildStatus": "Failed",
+    "commits": [
+      {
+        "files": [
+          "src/shared/App.tsx",
+        ],
+        "hash": "abcdef1234567890",
+        "message": "refactor: extract shared UX",
+      },
+      {
+        "files": [
+          "src/copilotComponents/Sample.tsx",
+        ],
+        "hash": "fedcba0987654321",
+        "message": "feat: add Copilot UX component",
+      },
+    ],
+    "deploymentAndTestSteps": [
+      "Upload the .sppkg package to the tenant App Catalog and deploy it.",
+      "Have a tenant administrator approve the requested API access.",
+      "Install the Copilot agent in the tenant.",
+      "Test each Copilot tool and confirm the webpart still behaves as before.",
+    ],
+    "effort": "Medium",
+    "overrides": [],
+    "propertyMapping": [],
+    "reasons": [
+      {
+        "description": "Reads business data.",
+        "evidence": [
+          {
+            "endLine": 5,
+            "file": "src/webparts/sample/Sample.tsx",
+            "startLine": 3,
+          },
+        ],
+      },
+    ],
+    "schemaVersion": "1.0.0",
+    "score": 80,
+    "status": "Failed at Generate",
+    "todos": [],
+    "tools": [
+      {
+        "description": "Retrieve items.",
+        "displayModes": [
+          "inline",
+          "fullscreen",
+        ],
+        "inputSchema": {
+          "properties": {},
+          "type": "object",
+        },
+        "name": "getItems",
+      },
+    ],
+    "verdict": "Add Copilot UX",
+    "webpartRegressionCheck": {
+      "behaviorChanges": [],
+      "status": "Passed",
+    },
+  },
+  "markdown": "# SPFx Copilot Enabler report
+
+## Verdict
+
+**Add Copilot UX** — Failed at Generate
+
+## Score and effort
+
+- Score: 80/100
+- Effort: Medium
+- Reads business data. (src/webparts/sample/Sample.tsx:3-5)
+
+## Tools, property mapping, and agent instructions
+
+### Tools
+
+- **getItems** — Retrieve items.; modes: inline, fullscreen
+
+### Property mapping
+
+- None recorded.
+
+### Agent instructions
+
+- Use getItems to answer the user.
+
+## Commits
+
+- \`abcdef1\` refactor: extract shared UX
+  - \`src/shared/App.tsx\`
+- \`fedcba0\` feat: add Copilot UX component
+  - \`src/copilotComponents/Sample.tsx\`
+
+### Branch diff stat
+
+No branch diff stat available.
+
+## Webpart regression check
+
+Status: **Passed**
 - None recorded.
 
 ## TODOs
