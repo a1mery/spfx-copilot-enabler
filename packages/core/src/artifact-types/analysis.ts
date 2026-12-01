@@ -8,6 +8,13 @@ export interface AnalysisArtifact {
   hostCoupling: HostCouplingFinding[];
   uxFiles: FileFinding[];
   hostFiles: FileFinding[];
+  layeredComponents: LayeredComponentFinding[];
+  metrics: {
+    files: number;
+    lines: number;
+    components: number;
+    thirdPartyDependencies: string[];
+  };
 }
 export interface PropertyFinding {
   name: string;
@@ -69,6 +76,13 @@ export interface HostCouplingFinding {
 export interface FileFinding {
   path: string;
   role: string;
+  /**
+   * @minItems 1
+   */
+  evidence: [Evidence, ...Evidence[]];
+}
+export interface LayeredComponentFinding {
+  name: string;
   /**
    * @minItems 1
    */

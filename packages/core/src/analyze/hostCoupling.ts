@@ -1,0 +1,926 @@
+import { readFile, readdir } from "node:fs/promises";
+import { dirname, relative, resolve, sep } from "node:path";
+import { Project, type SourceFile } from "ts-morph";
+import * as ts from "typescript";
+import type {
+  AnalysisArtifact,
+  Evidence,
+  HostCouplingFinding,
+  LayeredComponentFinding,
+} from "../artifact-types/analysis.js";
+
+type HostSignal =
+  | "context"
+  | "domElement"
+  | "displayMode"
+  | "dynamicData"
+  | "pageContext"
+  | "window"
+  | "document"
+  | "jQuery";
+
+type HostAnalysis = Pick<
+  AnalysisArtifact,
+  "hostCoupling" | "uxFiles" | "hostFiles" | "layeredComponents" | "metrics"
+>;
+
+interface Source {
+  path: string;
+  file: string;
+  node: ts.SourceFile;
+}
+
+interface Flow {
+  fromComponent: string;
+  fromProp: string;
+  toComponent: string;
+  toProp: string;
+  evidence: Evidence;
+}
+
+interface SpreadFlow {
+  fromComponent: string;
+  props: string[];
+  toComponent: string;
+  evidence: Evidence;
+}
+
+interface Component {
+  props: Map<string, string>;
+  objectProps: Set<string>;
+}
+
+const hostSignals: HostSignal[] = [
+  "context",
+  "domElement",
+  "displayMode",
+  "dynamicData",
+  "pageContext",
+  "window",
+  "document",
+  "jQuery",
+];
+const ignoredDirectories = new Set([
+  ".git",
+  ".spfx-copilot",
+  "dist",
+  "lib",
+  "lib-commonjs",
+  "node_modules",
+  "release",
+  "sharepoint",
+  "temp",
+]);
+const layeredNames = new Set([
+  "Callout",
+  "Coachmark",
+  "ContextualMenu",
+  "Dialog",
+  "Layer",
+  "LayerHost",
+  "Modal",
+  "Panel",
+  "TeachingBubble",
+  "TooltipHost",
+]);
+const styleExtensions = [".css", ".scss", ".sass", ".less"];
+
+async function findStyles(directory: string): Promise<Set<string>> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries
+      .filter(
+        (entry) => !entry.isDirectory() || !ignoredDirectories.has(entry.name),
+      )
+      .map(async (entry) => {
+        const path = resolve(directory, entry.name);
+        if (entry.isDirectory()) return findStyles(path);
+        return entry.isFile() &&
+          styleExtensions.some((ext) => path.endsWith(ext))
+          ? new Set([path])
+          : new Set<string>();
+      }),
+  );
+  return new Set(nested.flatMap((set) => [...set]));
+}
+
+function repoPath(repo: string, file: string): string {
+  return relative(repo, file).split(sep).join("/");
+}
+
+function evidenceFor(repo: string, source: Source, node: ts.Node): Evidence {
+  const start = source.node.getLineAndCharacterOfPosition(
+    node.getStart(source.node),
+  );
+  const end = source.node.getLineAndCharacterOfPosition(node.getEnd());
+  return {
+    file: repoPath(repo, source.path),
+    startLine: start.line + 1,
+    endLine: end.line + 1,
+  };
+}
+
+function lineEvidence(
+  repo: string,
+  file: string,
+  text: string,
+  marker?: string,
+): Evidence {
+  const lines = text.split(/\r?\n/);
+  const index = marker
+    ? lines.findIndex((line) => line.includes(marker))
+    : lines.findIndex((line) => line.trim().length > 0);
+  const line = Math.max(index + 1, 1);
+  return {
+    file: repoPath(repo, file),
+    startLine: line,
+    endLine: line,
+  };
+}
+
+function componentName(node: ts.Node): string | undefined {
+  if (ts.isFunctionDeclaration(node)) return node.name?.text;
+  if (
+    ts.isVariableDeclaration(node) &&
+    ts.isIdentifier(node.name) &&
+    node.initializer &&
+    (ts.isArrowFunction(node.initializer) ||
+      ts.isFunctionExpression(node.initializer))
+  ) {
+    return node.name.text;
+  }
+  if (ts.isClassDeclaration(node)) return node.name?.text;
+  return undefined;
+}
+
+function hasJsx(node: ts.Node): boolean {
+  let result = false;
+  const visit = (child: ts.Node): void => {
+    if (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child))
+      result = true;
+    if (!result) ts.forEachChild(child, visit);
+  };
+  visit(node);
+  return result;
+}
+
+function isReactClass(node: ts.ClassDeclaration): boolean {
+  return Boolean(
+    node.heritageClauses?.some((clause) =>
+      clause.types.some((type) =>
+        /(?:React\.)?(?:Pure)?Component\b/.test(
+          type.expression.getText(node.getSourceFile()),
+        ),
+      ),
+    ),
+  );
+}
+
+function componentProps(node: ts.Node): Component {
+  const props = new Map<string, string>();
+  const objectProps = new Set<string>();
+  if (ts.isClassDeclaration(node)) {
+    objectProps.add("this.props");
+    const visit = (child: ts.Node): void => {
+      if (ts.isJsxAttribute(child) && ts.isIdentifier(child.name)) {
+        const expression = child.initializer;
+        if (
+          expression &&
+          ts.isJsxExpression(expression) &&
+          expression.expression &&
+          ts.isPropertyAccessExpression(expression.expression) &&
+          ts.isPropertyAccessExpression(expression.expression.expression) &&
+          expression.expression.expression.expression.kind ===
+            ts.SyntaxKind.ThisKeyword &&
+          expression.expression.expression.name.text === "props"
+        ) {
+          props.set(
+            `this.props.${expression.expression.name.text}`,
+            child.name.text,
+          );
+        }
+      }
+      ts.forEachChild(child, visit);
+    };
+    visit(node);
+    return { props, objectProps };
+  }
+  const parameter = ts.isFunctionLike(node)
+    ? node.parameters[0]?.name
+    : undefined;
+  if (parameter && ts.isObjectBindingPattern(parameter)) {
+    for (const element of parameter.elements) {
+      if (!ts.isIdentifier(element.name)) continue;
+      const property = element.propertyName?.getText() ?? element.name.text;
+      props.set(element.name.text, property);
+    }
+  } else if (parameter && ts.isIdentifier(parameter)) {
+    objectProps.add(parameter.text);
+    const visit = (child: ts.Node): void => {
+      if (
+        ts.isPropertyAccessExpression(child) &&
+        ts.isIdentifier(child.expression) &&
+        child.expression.text === parameter.text
+      ) {
+        props.set(`${parameter.text}.${child.name.text}`, child.name.text);
+      }
+      ts.forEachChild(child, visit);
+    };
+    if (ts.isFunctionLike(node) && "body" in node && node.body) {
+      visit(node.body as ts.Node);
+    }
+  }
+  return { props, objectProps };
+}
+
+function propReference(expression: ts.Expression): string | undefined {
+  if (ts.isIdentifier(expression)) return expression.text;
+  if (
+    ts.isPropertyAccessExpression(expression) &&
+    ts.isPropertyAccessExpression(expression.expression) &&
+    expression.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    expression.expression.name.text === "props"
+  ) {
+    return `this.props.${expression.expression.name.text}`;
+  }
+  if (
+    ts.isPropertyAccessExpression(expression) &&
+    ts.isIdentifier(expression.expression)
+  ) {
+    return `${expression.expression.text}.${expression.name.text}`;
+  }
+  return undefined;
+}
+
+function jsxName(node: ts.JsxTagNameExpression): string | undefined {
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+    return `${node.expression.text}.${node.name.text}`;
+  }
+  return undefined;
+}
+
+function expressionInAttribute(
+  attribute: ts.JsxAttribute,
+): ts.Expression | undefined {
+  if (!attribute.initializer) return undefined;
+  if (ts.isJsxExpression(attribute.initializer))
+    return attribute.initializer.expression;
+  return ts.isStringLiteral(attribute.initializer)
+    ? attribute.initializer
+    : undefined;
+}
+
+function signalInExpression(expression: ts.Expression): HostSignal[] {
+  const text = expression.getText();
+  const found: HostSignal[] = [];
+  if (/\bthis\s*\.\s*context\b/.test(text)) found.push("context");
+  if (/\bthis\s*\.\s*domElement\b/.test(text)) found.push("domElement");
+  if (/\b(?:this\s*\.\s*)?displayMode\b/.test(text)) found.push("displayMode");
+  if (/dynamicData/i.test(text)) found.push("dynamicData");
+  if (/\bpageContext\b/.test(text)) found.push("pageContext");
+  if (/\bwindow\b/.test(text)) found.push("window");
+  if (/\b(?:document|ownerDocument)\b/.test(text)) found.push("document");
+  if (/\b(?:jQuery|\$)\s*\(/.test(text)) found.push("jQuery");
+  return found;
+}
+
+function hostFindings(
+  repo: string,
+  reachable: Source[],
+  webpart: Source,
+): HostCouplingFinding[] {
+  const components = new Map<string, Component>();
+  const flows: Flow[] = [];
+  const spreads: SpreadFlow[] = [];
+  const hosts = new Map<HostSignal, Evidence[]>();
+  const hostRoots = new Map<HostSignal, Set<string>>();
+  const depths = new Map<HostSignal, number>();
+  const addHost = (signal: HostSignal, evidence: Evidence): void => {
+    const findings = hosts.get(signal) ?? [];
+    findings.push(evidence);
+    hosts.set(signal, findings);
+  };
+  for (const source of reachable) {
+    const collect = (node: ts.Node): void => {
+      const name = componentName(node);
+      const functionLike =
+        ts.isFunctionLike(node) &&
+        (ts.isFunctionDeclaration(node) ||
+          ts.isArrowFunction(node) ||
+          ts.isFunctionExpression(node));
+      const reactClass = ts.isClassDeclaration(node) && isReactClass(node);
+      if (
+        name &&
+        /^[A-Z]/.test(name) &&
+        hasJsx(node) &&
+        (functionLike || reactClass)
+      ) {
+        components.set(name, componentProps(node));
+      }
+      ts.forEachChild(node, collect);
+    };
+    collect(source.node);
+
+    const visitSignals = (node: ts.Node): void => {
+      if (ts.isPropertyAccessExpression(node)) {
+        const member = node.name.text;
+        if (
+          member === "context" &&
+          node.expression.kind === ts.SyntaxKind.ThisKeyword
+        )
+          addHost("context", evidenceFor(repo, source, node));
+        if (
+          member === "domElement" &&
+          node.expression.kind === ts.SyntaxKind.ThisKeyword
+        )
+          addHost("domElement", evidenceFor(repo, source, node));
+        if (
+          member === "displayMode" &&
+          node.expression.kind === ts.SyntaxKind.ThisKeyword
+        )
+          addHost("displayMode", evidenceFor(repo, source, node));
+        if (member === "pageContext")
+          addHost("pageContext", evidenceFor(repo, source, node));
+        if (member === "ownerDocument")
+          addHost("document", evidenceFor(repo, source, node));
+        if (/dynamicData/i.test(node.getText(source.node)))
+          addHost("dynamicData", evidenceFor(repo, source, node));
+      }
+      if (ts.isIdentifier(node)) {
+        if (node.text === "window")
+          addHost("window", evidenceFor(repo, source, node));
+        if (node.text === "document")
+          addHost("document", evidenceFor(repo, source, node));
+        if (/dynamicData/i.test(node.text))
+          addHost("dynamicData", evidenceFor(repo, source, node));
+        if (
+          (node.text === "$" || node.text === "jQuery") &&
+          ts.isCallExpression(node.parent) &&
+          node.parent.expression === node
+        ) {
+          addHost("jQuery", evidenceFor(repo, source, node.parent));
+        }
+      }
+      if (
+        ts.isImportDeclaration(node) &&
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        node.moduleSpecifier.text === "jquery"
+      ) {
+        addHost("jQuery", evidenceFor(repo, source, node));
+      }
+      ts.forEachChild(node, visitSignals);
+    };
+    visitSignals(source.node);
+
+    const visitJsx = (
+      node: ts.Node,
+      owner?: string,
+      inWebpart = false,
+    ): void => {
+      let current = owner;
+      let isWebpart = inWebpart;
+      if (ts.isClassDeclaration(node)) {
+        current = node.name?.text;
+        isWebpart = source.path === webpart.path;
+      } else {
+        const name = componentName(node);
+        if (name && components.has(name)) {
+          current = name;
+          isWebpart = false;
+        }
+      }
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const target = jsxName(node.tagName);
+        if (target) {
+          const parent = current ? components.get(current) : undefined;
+          for (const property of node.attributes.properties) {
+            if (ts.isJsxAttribute(property) && ts.isIdentifier(property.name)) {
+              const expression = expressionInAttribute(property);
+              const key = expression ? propReference(expression) : undefined;
+              if (expression) {
+                for (const signal of signalInExpression(expression)) {
+                  const evidence = evidenceFor(repo, source, property);
+                  addHost(signal, evidence);
+                  if (isWebpart) {
+                    depths.set(signal, Math.max(depths.get(signal) ?? 0, 1));
+                    const roots = hostRoots.get(signal) ?? new Set<string>();
+                    roots.add(`${target}:${property.name.text}`);
+                    hostRoots.set(signal, roots);
+                  }
+                }
+              }
+              if (parent && key && parent.props.has(key)) {
+                flows.push({
+                  fromComponent: current!,
+                  fromProp: parent.props.get(key)!,
+                  toComponent: target,
+                  toProp: property.name.text,
+                  evidence: evidenceFor(repo, source, property),
+                });
+              }
+            } else if (ts.isJsxSpreadAttribute(property)) {
+              const spread = property.expression;
+              if (ts.isObjectLiteralExpression(spread)) {
+                for (const member of spread.properties) {
+                  if (ts.isPropertyAssignment(member)) {
+                    const name =
+                      ts.isIdentifier(member.name) ||
+                      ts.isStringLiteral(member.name)
+                        ? member.name.text
+                        : undefined;
+                    if (!name) continue;
+                    for (const signal of signalInExpression(
+                      member.initializer,
+                    )) {
+                      addHost(signal, evidenceFor(repo, source, member));
+                      if (isWebpart) {
+                        depths.set(
+                          signal,
+                          Math.max(depths.get(signal) ?? 0, 1),
+                        );
+                        const roots =
+                          hostRoots.get(signal) ?? new Set<string>();
+                        roots.add(`${target}:${name}`);
+                        hostRoots.set(signal, roots);
+                      }
+                    }
+                    const key = propReference(member.initializer);
+                    if (parent && key && parent.props.has(key)) {
+                      flows.push({
+                        fromComponent: current!,
+                        fromProp: parent.props.get(key)!,
+                        toComponent: target,
+                        toProp: name,
+                        evidence: evidenceFor(repo, source, member),
+                      });
+                    }
+                  }
+                }
+              } else if (parent) {
+                const objectName = spread.getText(source.node);
+                if (parent.objectProps.has(objectName)) {
+                  spreads.push({
+                    fromComponent: current!,
+                    props: [...parent.props.values()],
+                    toComponent: target,
+                    evidence: evidenceFor(repo, source, property),
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, (child) => visitJsx(child, current, isWebpart));
+    };
+    visitJsx(source.node);
+  }
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const spread of spreads) {
+      for (const prop of spread.props) {
+        if (
+          flows.some(
+            (item) =>
+              item.fromComponent === spread.fromComponent &&
+              item.fromProp === prop &&
+              item.toComponent === spread.toComponent &&
+              item.toProp === prop,
+          )
+        ) {
+          continue;
+        }
+        flows.push({
+          fromComponent: spread.fromComponent,
+          fromProp: prop,
+          toComponent: spread.toComponent,
+          toProp: prop,
+          evidence: spread.evidence,
+        });
+        changed = true;
+      }
+    }
+  }
+
+  for (const signal of hosts.keys()) {
+    const follow = (state: string, depth: number, chain: Set<string>): void => {
+      if (chain.has(state)) return;
+      depths.set(signal, Math.max(depths.get(signal) ?? 0, depth));
+      const [component, prop] = state.split(":");
+      const next = new Set(chain).add(state);
+      for (const flow of flows) {
+        if (flow.fromComponent !== component || flow.fromProp !== prop)
+          continue;
+        follow(`${flow.toComponent}:${flow.toProp}`, depth + 1, next);
+      }
+    };
+    for (const root of hostRoots.get(signal) ?? []) {
+      follow(root, 1, new Set());
+    }
+    if (!depths.has(signal)) depths.set(signal, 0);
+  }
+
+  return hostSignals.flatMap((kind) => {
+    const evidence = hosts.get(kind);
+    if (!evidence?.length) return [];
+    const unique = [
+      ...new Map(
+        evidence.map((item) => [
+          `${item.file}:${item.startLine}:${item.endLine}`,
+          item,
+        ]),
+      ).values(),
+    ];
+    return [
+      {
+        kind,
+        depth: depths.get(kind) ?? 0,
+        evidence: unique as [Evidence, ...Evidence[]],
+      },
+    ];
+  });
+}
+
+function graphFiles(
+  project: Project,
+  repo: string,
+  entry: SourceFile,
+): Set<string> {
+  const sourceFiles = project.getSourceFiles();
+  const known = new Set(
+    sourceFiles.map((source) => resolve(source.getFilePath())),
+  );
+  const configPath = resolve(repo, "tsconfig.json");
+  const config = ts.readConfigFile(configPath, ts.sys.readFile);
+  const configOptions = config.error
+    ? {}
+    : ts.parseJsonConfigFileContent(config.config, ts.sys, repo, {}, configPath)
+        .options;
+  const options = configOptions;
+  const visited = new Set<string>();
+  const queue = [resolve(entry.getFilePath())];
+  while (queue.length) {
+    const current = queue.shift()!;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const file = sourceFiles.find(
+      (source) => resolve(source.getFilePath()) === current,
+    );
+    if (!file) continue;
+    for (const declaration of file.getImportDeclarations()) {
+      const specifier = declaration.getModuleSpecifierValue();
+      const resolved = ts.resolveModuleName(specifier, current, options, ts.sys)
+        .resolvedModule?.resolvedFileName;
+      if (
+        resolved &&
+        known.has(resolve(resolved)) &&
+        !visited.has(resolve(resolved))
+      )
+        queue.push(resolve(resolved));
+    }
+  }
+  return visited;
+}
+
+function layeredComponents(
+  repo: string,
+  sources: Source[],
+): LayeredComponentFinding[] {
+  const matches = new Map<string, Evidence[]>();
+  const add = (name: string, source: Source, node: ts.Node): void => {
+    if (!layeredNames.has(name)) return;
+    const items = matches.get(name) ?? [];
+    items.push(evidenceFor(repo, source, node));
+    matches.set(name, items);
+  };
+  for (const source of sources) {
+    const bindings = new Map<string, string>();
+    const namespaces = new Set<string>();
+    for (const statement of source.node.statements) {
+      if (
+        !ts.isImportDeclaration(statement) ||
+        !ts.isStringLiteral(statement.moduleSpecifier) ||
+        !(
+          statement.moduleSpecifier.text === "@fluentui/react" ||
+          statement.moduleSpecifier.text.startsWith("@fluentui/react/")
+        ) ||
+        !statement.importClause?.namedBindings
+      ) {
+        continue;
+      }
+      const named = statement.importClause.namedBindings;
+      if (ts.isNamedImports(named)) {
+        for (const element of named.elements) {
+          const original = element.propertyName?.text ?? element.name.text;
+          if (layeredNames.has(original))
+            bindings.set(element.name.text, original);
+        }
+      } else if (ts.isNamespaceImport(named)) {
+        namespaces.add(named.name.text);
+      }
+    }
+    const visit = (node: ts.Node): void => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const name = jsxName(node.tagName);
+        if (name) {
+          const [prefix, member] = name.split(".");
+          if (member && namespaces.has(prefix!)) add(member, source, node);
+          else if (bindings.has(name)) add(bindings.get(name)!, source, node);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source.node);
+  }
+  return [...matches.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, evidence]) => ({
+      name,
+      evidence: [
+        ...new Map(
+          evidence.map((item) => [
+            `${item.file}:${item.startLine}:${item.endLine}`,
+            item,
+          ]),
+        ).values(),
+      ] as [Evidence, ...Evidence[]],
+    }));
+}
+
+function roleFor(file: string, source?: Source): string {
+  const path = file.toLowerCase();
+  if (/\.(?:css|scss|sass|less)$/.test(path)) return "style";
+  if (path.includes("/hooks/") || /(?:^|\/)use[A-Z]/.test(file)) return "hook";
+  if (path.includes("/models/") || path.includes("/types/")) return "model";
+  if (path.includes("/services/")) return "service";
+  if (path.includes("/components/") || (source && hasJsx(source.node)))
+    return "component";
+  return "ux";
+}
+
+async function manifestFiles(repo: string, alias: string): Promise<string[]> {
+  const result: string[] = [];
+  const visit = async (directory: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (!ignoredDirectories.has(entry.name))
+          await visit(resolve(directory, entry.name));
+      } else if (entry.isFile() && entry.name.endsWith(".manifest.json")) {
+        const path = resolve(directory, entry.name);
+        const parsed = ts.parseConfigFileTextToJson(
+          path,
+          await readFile(path, "utf8"),
+        );
+        if (parsed.config?.alias === alias) result.push(path);
+      }
+    }
+  };
+  await visit(repo);
+  return result;
+}
+
+export async function analyzeHostCoupling(
+  project: Project,
+  repo: string,
+  selectedAlias?: string,
+): Promise<HostAnalysis> {
+  const root = resolve(repo);
+  const allSources: Source[] = project.getSourceFiles().map((source) => {
+    const path = resolve(source.getFilePath());
+    return {
+      path,
+      file: repoPath(root, path),
+      node: source.compilerNode as unknown as ts.SourceFile,
+    };
+  });
+  const candidates = allSources.filter((source) =>
+    source.node.statements.some(
+      (statement) =>
+        ts.isClassDeclaration(statement) &&
+        Boolean(statement.name) &&
+        statement.heritageClauses?.some((clause) =>
+          clause.types.some((type) =>
+            type.expression
+              .getText(source.node)
+              .includes("BaseClientSideWebPart"),
+          ),
+        ),
+    ),
+  );
+  let webpart =
+    candidates.find((source) =>
+      source.node.statements.some(
+        (statement) =>
+          ts.isClassDeclaration(statement) &&
+          statement.name?.text === selectedAlias,
+      ),
+    ) ?? (candidates.length === 1 ? candidates[0] : undefined);
+  if (!webpart && selectedAlias) {
+    const manifests = await manifestFiles(root, selectedAlias);
+    const directory = manifests[0] ? dirname(manifests[0]) : undefined;
+    webpart = allSources
+      .filter(
+        (source) =>
+          directory &&
+          source.path.startsWith(`${directory}${sep}`) &&
+          hasJsx(source.node),
+      )
+      .sort((left, right) => left.path.length - right.path.length)[0];
+  }
+  if (!webpart)
+    throw new Error("Could not locate webpart source for host analysis.");
+  const webpartClass = webpart.node.statements.find(
+    (statement): statement is ts.ClassDeclaration =>
+      ts.isClassDeclaration(statement) &&
+      Boolean(
+        statement.heritageClauses?.some((clause) =>
+          clause.types.some((type) =>
+            type.expression
+              .getText(webpart.node)
+              .includes("BaseClientSideWebPart"),
+          ),
+        ),
+      ),
+  );
+  const alias = webpartClass?.name?.text ?? selectedAlias;
+  if (!alias) throw new Error("Webpart class has no name.");
+  const reachablePaths = graphFiles(
+    project,
+    root,
+    project.getSourceFileOrThrow(webpart.path),
+  );
+  const reachable = allSources.filter((source) =>
+    reachablePaths.has(source.path),
+  );
+  const stylePaths = await findStyles(root);
+  const reachableStyles = new Map<string, Evidence>();
+  const configPath = resolve(root, "tsconfig.json");
+  const config = ts.readConfigFile(configPath, ts.sys.readFile);
+  const compilerOptions = config.error
+    ? {}
+    : ts.parseJsonConfigFileContent(config.config, ts.sys, root, {}, configPath)
+        .options;
+  for (const source of reachable) {
+    for (const statement of source.node.statements) {
+      if (
+        !ts.isImportDeclaration(statement) ||
+        !ts.isStringLiteral(statement.moduleSpecifier)
+      ) {
+        continue;
+      }
+      const specifier = statement.moduleSpecifier.text;
+      const modulePath = ts.resolveModuleName(
+        specifier,
+        source.path,
+        compilerOptions,
+        ts.sys,
+      ).resolvedModule?.resolvedFileName;
+      const candidates = [
+        ...(modulePath ? [resolve(modulePath)] : []),
+        resolve(dirname(source.path), specifier),
+        ...styleExtensions.map((ext) =>
+          resolve(dirname(source.path), `${specifier}${ext}`),
+        ),
+      ];
+      const style = candidates.find((candidate) => stylePaths.has(candidate));
+      if (style) {
+        reachableStyles.set(style, evidenceFor(root, source, statement));
+      }
+    }
+  }
+  const manifests = await manifestFiles(root, alias);
+  const localizations = allSources
+    .filter((source) => {
+      const normalized = source.path.split(sep).join("/");
+      return (
+        (dirname(source.path) === dirname(webpart.path) ||
+          source.path.startsWith(`${dirname(webpart.path)}${sep}loc${sep}`)) &&
+        (normalized.includes("/loc/") || /\.loc\./i.test(source.path))
+      );
+    })
+    .map((source) => source.path);
+  const uxFiles = reachable
+    .filter((source) => !webpartClass || source.path !== webpart.path)
+    .map((source) => ({
+      path: repoPath(root, source.path),
+      role: roleFor(source.path, source),
+      evidence: [lineEvidence(root, source.path, source.node.text)] as [
+        Evidence,
+        ...Evidence[],
+      ],
+    }));
+  for (const [path, evidence] of reachableStyles) {
+    uxFiles.push({
+      path: repoPath(root, path),
+      role: "style",
+      evidence: [evidence] as [Evidence, ...Evidence[]],
+    });
+  }
+  const hostFiles: AnalysisArtifact["hostFiles"] = webpartClass
+    ? [
+        {
+          path: repoPath(root, webpart.path),
+          role: "webpart",
+          evidence: [evidenceFor(root, webpart, webpartClass)] as [
+            Evidence,
+            ...Evidence[],
+          ],
+        },
+      ]
+    : [];
+  const manifestHostFiles = await Promise.all(
+    manifests.map(async (path) => ({
+      path: repoPath(root, path),
+      role: "manifest",
+      evidence: [
+        lineEvidence(root, path, await readFile(path, "utf8"), '"alias"'),
+      ] as [Evidence, ...Evidence[]],
+    })),
+  );
+  hostFiles.push(...manifestHostFiles);
+  hostFiles.push(
+    ...localizations.map((path) => {
+      const source = allSources.find((item) => item.path === path)!;
+      return {
+        path: repoPath(root, path),
+        role: "localization",
+        evidence: [lineEvidence(root, path, source.node.text)] as [
+          Evidence,
+          ...Evidence[],
+        ],
+      };
+    }),
+  );
+  const packagePath = resolve(root, "package.json");
+  let packageJson: {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+  } = {};
+  try {
+    packageJson = JSON.parse(
+      await readFile(packagePath, "utf8"),
+    ) as typeof packageJson;
+  } catch {
+    // Analysis of an isolated fixture may not include package metadata.
+  }
+  const dependencies = [
+    ...new Set([
+      ...Object.keys(packageJson.dependencies ?? {}),
+      ...Object.keys(packageJson.devDependencies ?? {}),
+      ...Object.keys(packageJson.peerDependencies ?? {}),
+    ]),
+  ]
+    .filter(
+      (name) =>
+        !name.startsWith("@microsoft/sp-") && !name.startsWith("@types/"),
+    )
+    .sort();
+  const measuredFiles = new Map<string, string>();
+  for (const source of reachable)
+    measuredFiles.set(source.path, source.node.text);
+  for (const path of reachableStyles.keys()) {
+    measuredFiles.set(path, await readFile(path, "utf8"));
+  }
+  for (const path of [...manifests, ...localizations]) {
+    measuredFiles.set(path, await readFile(path, "utf8"));
+  }
+  const components = new Set<string>();
+  for (const source of reachable) {
+    const visit = (node: ts.Node): void => {
+      const name = componentName(node);
+      if (
+        name &&
+        /^[A-Z]/.test(name) &&
+        hasJsx(node) &&
+        (ts.isFunctionDeclaration(node) ||
+          ts.isVariableDeclaration(node) ||
+          (ts.isClassDeclaration(node) && isReactClass(node)))
+      ) {
+        components.add(`${source.path}:${name}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source.node);
+  }
+  return {
+    hostCoupling: hostFindings(root, reachable, webpart),
+    uxFiles: uxFiles.sort((a, b) => a.path.localeCompare(b.path)),
+    hostFiles: hostFiles.sort((a, b) => a.path.localeCompare(b.path)),
+    layeredComponents: layeredComponents(root, reachable),
+    metrics: {
+      files: measuredFiles.size,
+      lines: [...measuredFiles.values()].reduce(
+        (total, text) =>
+          total + text.split(/\r?\n/).length - Number(text.endsWith("\n")),
+        0,
+      ),
+      components: components.size,
+      thirdPartyDependencies: dependencies,
+    },
+  };
+}

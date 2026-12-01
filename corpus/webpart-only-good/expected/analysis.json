@@ -274,7 +274,336 @@
       ]
     }
   ],
-  "hostCoupling": [],
-  "uxFiles": [],
-  "hostFiles": []
+  "hostCoupling": [
+    {
+      "kind": "context",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 46,
+          "endLine": 46
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 64,
+          "endLine": 64
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 80,
+          "endLine": 80
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 103,
+          "endLine": 103
+        }
+      ]
+    },
+    {
+      "kind": "domElement",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 52,
+          "endLine": 52
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 73,
+          "endLine": 73
+        }
+      ]
+    },
+    {
+      "kind": "pageContext",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 64,
+          "endLine": 64
+        }
+      ]
+    },
+    {
+      "kind": "window",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 66,
+          "endLine": 66
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 111,
+          "endLine": 111
+        }
+      ]
+    },
+    {
+      "kind": "document",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 470,
+          "endLine": 470
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 489,
+          "endLine": 489
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 491,
+          "endLine": 491
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 492,
+          "endLine": 492
+        },
+        {
+          "file": "src/shared/models/personalLinks.ts",
+          "startLine": 51,
+          "endLine": 51
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 93,
+          "endLine": 93
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 100,
+          "endLine": 100
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 115,
+          "endLine": 115
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 130,
+          "endLine": 130
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 132,
+          "endLine": 132
+        },
+        {
+          "file": "src/shared/services/IPersonalLinksService.ts",
+          "startLine": 24,
+          "endLine": 24
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 73,
+          "endLine": 73
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 84,
+          "endLine": 84
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 90,
+          "endLine": 90
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 98,
+          "endLine": 98
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 99,
+          "endLine": 99
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 100,
+          "endLine": 100
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 103,
+          "endLine": 103
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 110,
+          "endLine": 110
+        },
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 111,
+          "endLine": 111
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 52,
+          "endLine": 52
+        }
+      ]
+    }
+  ],
+  "uxFiles": [
+    {
+      "path": "src/shared/components/PersonalLinksApp.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/shared/components/PersonalLinksErrorBoundary.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksErrorBoundary.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/shared/components/PersonalLinksThemeProvider.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksThemeProvider.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/shared/models/personalLinks.ts",
+      "role": "model",
+      "evidence": [
+        {
+          "file": "src/shared/models/personalLinks.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/shared/services/GraphPersonalLinksService.ts",
+      "role": "service",
+      "evidence": [
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/shared/services/IPersonalLinksService.ts",
+      "role": "service",
+      "evidence": [
+        {
+          "file": "src/shared/services/IPersonalLinksService.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/shared/services/MemoryPersonalLinksService.ts",
+      "role": "service",
+      "evidence": [
+        {
+          "file": "src/shared/services/MemoryPersonalLinksService.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/personalLinks/loc/en-us.js",
+      "role": "localization",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/loc/en-us.js",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/personalLinks/loc/mystrings.d.ts",
+      "role": "localization",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/loc/mystrings.d.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 34,
+          "endLine": 156
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 11,
+    "lines": 2050,
+    "components": 7,
+    "thirdPartyDependencies": [
+      "@fluentui/react-components",
+      "@fluentui/react-icons",
+      "@griffel/react",
+      "@microsoft/eslint-config-spfx",
+      "@microsoft/eslint-plugin-spfx",
+      "@microsoft/spfx-heft-plugins",
+      "@microsoft/spfx-web-build-rig",
+      "@rushstack/heft",
+      "css-loader",
+      "eslint",
+      "eslint-plugin-react-hooks",
+      "react",
+      "react-dom",
+      "tslib",
+      "typescript",
+      "zod",
+      "zod-to-json-schema"
+    ]
+  }
 }

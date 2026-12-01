@@ -2,8 +2,10 @@
 
 Each case is a small, static SPFx solution. `expected/detect.json` contains the
 snapshot for cases where detection completes; cases that stop during detection
-intentionally have no artifact. `analysis.json` and `triage.json` will be
-populated when those steps are implemented.
+intentionally have no artifact. `expected/analysis.json` snapshots are provided
+for `approvals-list`, `cta-button`, `deep-context`, `fluent-v8`, and
+`webpart-only-good`; `triage.json` will be populated when that step is
+implemented.
 
 | Case                | What it covers                                                                     | Expected behavior                                   |
 | ------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |

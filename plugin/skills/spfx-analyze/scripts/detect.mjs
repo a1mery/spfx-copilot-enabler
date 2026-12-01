@@ -12979,7 +12979,9 @@ var analysis_schema_default = {
     "interactivity",
     "hostCoupling",
     "uxFiles",
-    "hostFiles"
+    "hostFiles",
+    "layeredComponents",
+    "metrics"
   ],
   properties: {
     schemaVersion: { const: "1.0.0" },
@@ -13011,6 +13013,24 @@ var analysis_schema_default = {
     hostFiles: {
       type: "array",
       items: { $ref: "#/definitions/fileFinding" }
+    },
+    layeredComponents: {
+      type: "array",
+      items: { $ref: "#/definitions/layeredComponentFinding" }
+    },
+    metrics: {
+      type: "object",
+      additionalProperties: false,
+      required: ["files", "lines", "components", "thirdPartyDependencies"],
+      properties: {
+        files: { type: "integer", minimum: 0 },
+        lines: { type: "integer", minimum: 0 },
+        components: { type: "integer", minimum: 0 },
+        thirdPartyDependencies: {
+          type: "array",
+          items: { type: "string", minLength: 1 }
+        }
+      }
     }
   },
   definitions: {
@@ -13132,6 +13152,19 @@ var analysis_schema_default = {
       properties: {
         path: { type: "string", minLength: 1 },
         role: { type: "string", minLength: 1 },
+        evidence: {
+          type: "array",
+          minItems: 1,
+          items: { $ref: "#/definitions/evidence" }
+        }
+      }
+    },
+    layeredComponentFinding: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name", "evidence"],
+      properties: {
+        name: { type: "string", minLength: 1 },
         evidence: {
           type: "array",
           minItems: 1,

@@ -91,6 +91,50 @@
     }
   ],
   "hostCoupling": [],
-  "uxFiles": [],
-  "hostFiles": []
+  "uxFiles": [
+    {
+      "path": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/pendingApprovals/services/approvals.ts",
+      "role": "service",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/services/approvals.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/pendingApprovals/PendingApprovalsWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/PendingApprovalsWebPart.manifest.json",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 3,
+    "lines": 60,
+    "components": 1,
+    "thirdPartyDependencies": [
+      "react"
+    ]
+  }
 }

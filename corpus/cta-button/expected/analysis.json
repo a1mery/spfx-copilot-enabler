@@ -5,7 +5,57 @@
   "dataAccess": [],
   "apiPermissions": [],
   "interactivity": [],
-  "hostCoupling": [],
-  "uxFiles": [],
-  "hostFiles": []
+  "hostCoupling": [
+    {
+      "kind": "window",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 7,
+          "endLine": 7
+        },
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 6,
+          "endLine": 8
+        }
+      ]
+    }
+  ],
+  "uxFiles": [
+    {
+      "path": "src/webparts/launchButton/components/LaunchButton.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/launchButton/LaunchButtonWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/LaunchButtonWebPart.manifest.json",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 2,
+    "lines": 27,
+    "components": 1,
+    "thirdPartyDependencies": [
+      "react"
+    ]
+  }
 }

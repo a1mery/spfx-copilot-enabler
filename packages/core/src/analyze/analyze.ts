@@ -21,6 +21,7 @@ import type {
 } from "../artifact-types/analysis.js";
 import { validateAnalysis } from "../schemas.js";
 import { analyzeDataAccess } from "./dataAccess.js";
+import { analyzeHostCoupling } from "./hostCoupling.js";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -754,14 +755,13 @@ export async function analyzeProject(
   }
 
   const dataAccess = await analyzeDataAccess(project, repo);
+  const hostAnalysis = await analyzeHostCoupling(project, repo, alias);
   const artifact: AnalysisArtifact = {
     schemaVersion: "1.0.0",
     webpart: alias,
     properties,
     ...dataAccess,
-    hostCoupling: [],
-    uxFiles: [],
-    hostFiles: [],
+    ...hostAnalysis,
   };
   if (!validateAnalysis(artifact)) {
     throw new Error("Generated analysis artifact does not match its schema.");
