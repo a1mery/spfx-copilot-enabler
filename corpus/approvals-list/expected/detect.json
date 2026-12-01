@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "approvals-list",
+  "spfxVersion": "1.24.2",
+  "reactVersion": "18.3.1",
+  "fluentUiVersion": null,
+  "pnpjsVersion": null,
+  "selectedWebpart": "PendingApprovalsWebPart",
+  "components": [
+    {
+      "alias": "PendingApprovalsWebPart",
+      "name": "My pending approvals",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/pendingApprovals/PendingApprovalsWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    }
+  ],
+  "teamsHosts": [],
+  "copilotComponents": []
+}

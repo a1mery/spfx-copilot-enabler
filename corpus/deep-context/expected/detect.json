@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "deep-context",
+  "spfxVersion": "1.24.2",
+  "reactVersion": "18.3.1",
+  "fluentUiVersion": null,
+  "pnpjsVersion": null,
+  "selectedWebpart": "DeepContextWebPart",
+  "components": [
+    {
+      "alias": "DeepContextWebPart",
+      "name": "Deep context",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    }
+  ],
+  "teamsHosts": [],
+  "copilotComponents": []
+}

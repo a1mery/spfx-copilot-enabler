@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "personal-links",
+  "spfxVersion": "1.24.2",
+  "reactVersion": "18.3.1",
+  "fluentUiVersion": "9.74.6",
+  "pnpjsVersion": null,
+  "selectedWebpart": "PersonalLinksWebPart",
+  "components": [
+    {
+      "alias": "PersonalLinksWebPart",
+      "name": "Personal Links",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+          "startLine": 5,
+          "endLine": 5
+        }
+      ]
+    }
+  ],
+  "teamsHosts": [],
+  "copilotComponents": []
+}

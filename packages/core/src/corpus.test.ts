@@ -47,7 +47,7 @@ const cases = [
   "dom-jquery",
 ];
 
-test("each corpus case has SPFx metadata, source, and an expected-output placeholder", async () => {
+test("each corpus case has SPFx metadata, source, and expected detect output", async () => {
   const directories = (await readdir(corpusRoot, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
@@ -91,7 +91,9 @@ test("each corpus case has SPFx metadata, source, and an expected-output placeho
         /"componentType"\s*:\s*"(?:WebPart|CopilotComponent)"/,
       );
     }
-    expect(files).toContain(`${root}/expected/.gitkeep`);
+    if (!["already-dual", "too-old"].includes(name)) {
+      expect(files).toContain(`${root}/expected/detect.json`);
+    }
   }
 });
 
