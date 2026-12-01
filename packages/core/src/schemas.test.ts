@@ -55,6 +55,13 @@ const examples: {
       hostCoupling: [{ kind: "displayMode", depth: 1, evidence }],
       uxFiles: [{ path: "src/shared/App.tsx", role: "component", evidence }],
       hostFiles: [{ path: "src/webpart.ts", role: "adapter", evidence }],
+      layeredComponents: [{ name: "Panel", evidence }],
+      metrics: {
+        files: 2,
+        lines: 20,
+        components: 1,
+        thirdPartyDependencies: ["@fluentui/react"],
+      },
     },
   },
   {

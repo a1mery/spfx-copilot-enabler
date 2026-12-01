@@ -55,12 +55,7 @@
     "metrics": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "files",
-        "lines",
-        "components",
-        "thirdPartyDependencies"
-      ],
+      "required": ["files", "lines", "components", "thirdPartyDependencies"],
       "properties": {
         "files": { "type": "integer", "minimum": 0 },
         "lines": { "type": "integer", "minimum": 0 },

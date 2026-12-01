@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "DeepContextWebPart",
+  "properties": [],
+  "dataAccess": [],
+  "apiPermissions": [],
+  "interactivity": [],
+  "hostCoupling": [
+    {
+      "kind": "context",
+      "depth": 4,
+      "evidence": [
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 34,
+          "endLine": 34
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 36,
+          "endLine": 36
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 25,
+          "endLine": 25
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 21,
+          "endLine": 21
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 17,
+          "endLine": 17
+        }
+      ]
+    },
+    {
+      "kind": "domElement",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 38,
+          "endLine": 38
+        }
+      ]
+    },
+    {
+      "kind": "displayMode",
+      "depth": 4,
+      "evidence": [
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 33,
+          "endLine": 33
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 34,
+          "endLine": 34
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 36,
+          "endLine": 36
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 17,
+          "endLine": 17
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 21,
+          "endLine": 21
+        },
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 25,
+          "endLine": 25
+        }
+      ]
+    }
+  ],
+  "uxFiles": [],
+  "hostFiles": [
+    {
+      "path": "src/webparts/deepContext/DeepContextWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.manifest.json",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/deepContext/DeepContextWebPart.tsx",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
+          "startLine": 28,
+          "endLine": 40
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 2,
+    "lines": 54,
+    "components": 4,
+    "thirdPartyDependencies": [
+      "react"
+    ]
+  }
+}

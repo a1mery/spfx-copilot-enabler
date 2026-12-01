@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "FluentV8WebPart",
+  "properties": [],
+  "dataAccess": [],
+  "apiPermissions": [],
+  "interactivity": [],
+  "hostCoupling": [],
+  "uxFiles": [
+    {
+      "path": "src/webparts/listPanel/ListPanel.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/listPanel/ListPanel.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/listPanel/FluentV8WebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/listPanel/FluentV8WebPart.manifest.json",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [
+    {
+      "name": "Panel",
+      "evidence": [
+        {
+          "file": "src/webparts/listPanel/ListPanel.tsx",
+          "startLine": 6,
+          "endLine": 6
+        }
+      ]
+    }
+  ],
+  "metrics": {
+    "files": 2,
+    "lines": 24,
+    "components": 1,
+    "thirdPartyDependencies": [
+      "@fluentui/react",
+      "react"
+    ]
+  }
+}
