@@ -1,0 +1,177 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://spfx-copilot-enabler.dev/schemas/copilot-artifacts.schema.json",
+  "title": "Generated Copilot artifacts",
+  "oneOf": [
+    { "$ref": "#/definitions/declarativeAgent" },
+    { "$ref": "#/definitions/plugin" },
+    { "$ref": "#/definitions/teamsManifest" },
+    { "$ref": "#/definitions/copilotConfig" }
+  ],
+  "definitions": {
+    "declarativeAgent": {
+      "type": "object",
+      "required": [
+        "$schema",
+        "version",
+        "name",
+        "description",
+        "instructions",
+        "conversation_starters",
+        "actions"
+      ],
+      "properties": {
+        "$schema": {
+          "const": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.8/schema.json"
+        },
+        "version": { "const": "v1.8" },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "instructions": { "const": "$[file('instruction.txt')]" },
+        "conversation_starters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["title", "text"],
+            "properties": {
+              "title": { "type": "string", "minLength": 1 },
+              "text": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "file"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "file": { "const": "ai-plugin.json" }
+            }
+          }
+        }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "required": [
+        "$schema",
+        "schema_version",
+        "namespace",
+        "name_for_human",
+        "description_for_human",
+        "description_for_model",
+        "contact_email"
+      ],
+      "properties": {
+        "$schema": {
+          "const": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json"
+        },
+        "schema_version": { "const": "v2.4" },
+        "namespace": { "type": "string", "minLength": 1 },
+        "name_for_human": { "type": "string", "minLength": 1 },
+        "description_for_human": { "type": "string", "minLength": 1 },
+        "description_for_model": { "type": "string", "minLength": 1 },
+        "contact_email": { "type": "string", "format": "email" }
+      }
+    },
+    "teamsManifest": {
+      "type": "object",
+      "required": [
+        "$schema",
+        "manifestVersion",
+        "version",
+        "id",
+        "developer",
+        "icons",
+        "name",
+        "description",
+        "accentColor",
+        "copilotAgents",
+        "permissions",
+        "validDomains"
+      ],
+      "properties": {
+        "$schema": {
+          "const": "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json"
+        },
+        "manifestVersion": { "const": "1.29" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "developer": {
+          "type": "object",
+          "required": ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"]
+        },
+        "icons": {
+          "type": "object",
+          "required": ["color", "outline"]
+        },
+        "name": { "type": "object", "required": ["short", "full"] },
+        "description": { "type": "object", "required": ["short", "full"] },
+        "accentColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "copilotAgents": {
+          "type": "object",
+          "required": ["declarativeAgents"],
+          "properties": {
+            "declarativeAgents": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["id", "file"],
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "file": { "const": "declarativeAgent.json" }
+                }
+              }
+            }
+          }
+        },
+        "permissions": { "type": "array", "items": { "type": "string" } },
+        "validDomains": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "copilotConfig": {
+      "type": "object",
+      "required": ["$schema", "agents"],
+      "properties": {
+        "$schema": {
+          "const": "../node_modules/@microsoft/spfx-heft-plugins/lib-commonjs/plugins/copilotAgentPlugin/copilot-agent.schema.json"
+        },
+        "agents": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "description", "components"],
+            "properties": {
+              "name": {
+                "type": "object",
+                "required": ["default"],
+                "properties": {
+                  "default": { "type": "string", "minLength": 1 }
+                }
+              },
+              "description": {
+                "type": "object",
+                "required": ["default"],
+                "properties": {
+                  "default": { "type": "string", "minLength": 1 }
+                }
+              },
+              "components": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
