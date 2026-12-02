@@ -1,0 +1,98 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`generates the approved personal-links component from the CLI 1`] = `
+[
+  "{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-component-manifest.schema.json",
+  "id": "<new-guid>",
+  "alias": "PersonalLinksCopilotComponent",
+  "componentType": "CopilotComponent",
+  "copilotType": "Ux",
+  "version": "*",
+  "manifestVersion": 2,
+  "capabilities": {
+    "availableDisplayModes": [
+      "inline"
+    ]
+  },
+  "tools": [
+    {
+      "name": "getPersonalLinks",
+      "description": {
+        "default": "Retrieve the user's personal links."
+      },
+      "propertiesSchema": {
+        "id": "$../../../lib/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.js:default;"
+      }
+    }
+  ]
+}",
+  "import { z } from "zod/v3";
+import zodToJsonSchema from "zod-to-json-schema";
+
+const propertiesSchema0 = z.object({});
+
+export type IPersonalLinksCopilotComponentProperties = z.infer<typeof propertiesSchema0>;
+export const toolSchema0 = zodToJsonSchema(propertiesSchema0);
+export default toolSchema0;
+",
+  "import * as React from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { BaseCopilotComponent } from "@microsoft/sp-copilot-component";
+import type { IPersonalLinksCopilotComponentProperties } from "./PersonalLinksCopilotComponentProperties";
+import { PersonalLinksApp } from "../../shared/components/PersonalLinksApp";
+import { PersonalLinksThemeProvider } from "../../shared/components/PersonalLinksThemeProvider";
+
+type AppProps = React.ComponentProps<typeof PersonalLinksApp>;
+type ServiceProps = Omit<AppProps, "mode" | "onOpenLink" | "onRequestFullScreen" | "canRequestFullScreen">;
+
+export default class PersonalLinksCopilotComponent extends BaseCopilotComponent<IPersonalLinksCopilotComponentProperties> {
+  private _root: Root | undefined;
+  private _services: ServiceProps | undefined;
+
+  // TODO: Construct the shared app's services and callbacks from the Copilot context.
+  private async createServices(): Promise<ServiceProps> {
+    throw new Error("Complete createServices() before using this component.");
+  }
+
+  protected async onInit(): Promise<void> {
+    this._services = await this.createServices();
+  }
+
+  protected render(): void {
+    if (!this._services) return;
+    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
+    const theme = this.hostContext.theme === "dark" ? "dark" : "light";
+    const canRequestFullScreen = mode === "compact" && (this.hostContext.availableDisplayModes || []).indexOf("fullscreen") >= 0;
+    const props = {
+      ...this._services,
+      mode: mode as "full" | "compact",
+      
+      canRequestFullScreen,
+      onRequestFullScreen: canRequestFullScreen ? async (): Promise<void> => { await this.requestDisplayModeAsync("fullscreen"); } : undefined,
+      onOpenLink: async (url: string): Promise<void> => {
+        const result = await this.context.copilotBridge.openLinkAsync(url);
+        if (result.isError) throw new Error("Copilot could not open this link.");
+      }
+    };
+    const app = React.createElement(PersonalLinksApp, props);
+    const element = React.createElement(PersonalLinksThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, app);
+    if (!this._root) this._root = createRoot(this.context.domElement);
+    this._root.render(element);
+  }
+
+  protected async onTeardown(reason?: string): Promise<void> {
+    this._root?.unmount();
+    this._root = undefined;
+    this._services = undefined;
+    await super.onTeardown(reason);
+  }
+}
+",
+  "define([], function() { return { "ExpandToFullscreenTitle": "Expand to fullscreen" }; });
+",
+  "declare interface IPersonalLinksCopilotComponentStrings { ExpandToFullscreenTitle: string; }
+declare module "PersonalLinksCopilotComponentStrings" { const strings: IPersonalLinksCopilotComponentStrings; export = strings; }
+",
+]
+`;

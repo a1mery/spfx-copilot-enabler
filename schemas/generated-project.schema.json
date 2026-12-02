@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://spfx-copilot-enabler.dev/schemas/generated-project.schema.json",
+  "definitions": {
+    "config": {
+      "type": "object",
+      "required": ["version", "bundles", "localizedResources"],
+      "properties": {
+        "version": { "const": "2.0" },
+        "bundles": { "type": "object" },
+        "localizedResources": { "type": "object" }
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": ["dependencies"],
+      "properties": {
+        "dependencies": {
+          "type": "object",
+          "required": [
+            "@microsoft/sp-core-library",
+            "@microsoft/sp-copilot-component",
+            "zod",
+            "zod-to-json-schema"
+          ],
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  }
+}
