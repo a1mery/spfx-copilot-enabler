@@ -1,12 +1,30 @@
 ---
 name: spfx-copilot-adapter
-description: Generate the declarative agent and update selected webpart hosts from an approved plan.
+description: Generate the Copilot component and declarative agent from an approved plan.
 ---
 
-# Generate the Copilot agent
+# Generate the Copilot component and agent
 
-After the Copilot component manifest has been added, run the adapter against
-the approved plan:
+After shared UX extraction, generate the component scaffold:
+
+```sh
+node plugin/skills/spfx-copilot-adapter/scripts/generate.mjs \
+  --repo <project-path> --out <artifact-dir>
+```
+
+The generator requires an approved plan and a shared `<Name>App`. It refuses
+to overwrite an existing component and rejects unsupported tool schemas and
+host-derived mappings rather than guessing. The scaffold's `createServices()`
+intentionally throws until completed. Read the selected webpart adapter in
+`src/webparts/<name>/<Name>WebPart.ts` and reproduce its shared app service and
+callback construction using the Copilot component's context. Follow
+`corpus/already-dual/src/copilotComponents/personalLinks/` as a reference.
+Check the generated prop mappings against the shared app, supply any
+project-specific size and model-context callbacks, and ensure the host theme
+is applied using the app's theme provider. Register the component and its loc
+resource in the project's build configuration, then build and test.
+
+After completing the component, generate the declarative agent:
 
 ```sh
 node plugin/skills/spfx-copilot-adapter/scripts/declarative-agent.mjs \
