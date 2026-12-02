@@ -1,0 +1,303 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "Ready",
+  "verdict": "Add Copilot UX",
+  "score": 70,
+  "effort": "Low",
+  "reasons": [
+    {
+      "description": "The analysis found calls that read or write M365 or business data.",
+      "evidence": [
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 69,
+          "endLine": 72
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 86,
+          "endLine": 89
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 90,
+          "endLine": 90
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 130,
+          "endLine": 130
+        }
+      ]
+    },
+    {
+      "description": "The webpart exposes configurable properties that can become tool inputs.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 25,
+          "endLine": 25
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 127,
+          "endLine": 134
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+          "startLine": 25,
+          "endLine": 25
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 26,
+          "endLine": 26
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 144,
+          "endLine": 148
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+          "startLine": 27,
+          "endLine": 27
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 27,
+          "endLine": 27
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 135,
+          "endLine": 143
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.manifest.json",
+          "startLine": 26,
+          "endLine": 26
+        }
+      ]
+    },
+    {
+      "description": "The analysis found interactive actions or non-read data calls.",
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 958,
+          "endLine": 958
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 965,
+          "endLine": 967
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 992,
+          "endLine": 992
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 1067,
+          "endLine": 1067
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 1127,
+          "endLine": 1127
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 1158,
+          "endLine": 1158
+        },
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 1235,
+          "endLine": 1235
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 130,
+          "endLine": 130
+        }
+      ]
+    },
+    {
+      "description": "The analysis found data access scoped to the signed-in user.",
+      "evidence": [
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 69,
+          "endLine": 72
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 86,
+          "endLine": 89
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 90,
+          "endLine": 90
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 130,
+          "endLine": 130
+        }
+      ]
+    },
+    {
+      "description": "The analysis found dependencies on page display mode, dynamic data, page context, or sections.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 64,
+          "endLine": 64
+        }
+      ]
+    },
+    {
+      "description": "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 52,
+          "endLine": 52
+        }
+      ]
+    },
+    {
+      "description": "LLM review (0): No score adjustment: the component provides a focused personal-links workflow, and its explicit write actions support the existing positive data and action signals. The rubric already accounts for page and DOM integration concerns.",
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 958,
+          "endLine": 967
+        },
+        {
+          "file": "src/shared/services/GraphPersonalLinksService.ts",
+          "startLine": 130,
+          "endLine": 130
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "showPersonalLinks",
+      "description": "Use when the signed-in user asks to see, open, or maintain their own reusable personal links or shortcuts, including requests to add, edit, delete, find, or reorder a saved link. Renders the interactive Personal Links experience; the user makes changes in the interface. Do not use for general web search, a one-time URL open, browser favorites, organization-managed bookmarks, SharePoint navigation, or another person's links.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "displayModes": [
+        "inline",
+        "fullscreen"
+      ]
+    }
+  ],
+  "propertyMapping": [
+    {
+      "property": "experienceMode",
+      "category": "hostDerived",
+      "mapping": "Derive presentation from the Copilot host display mode; do not expose the SharePoint experience-mode setting as a tool input.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 45,
+          "endLine": 45
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 58,
+          "endLine": 62
+        }
+      ]
+    },
+    {
+      "property": "demoMode",
+      "category": "webpartOnly",
+      "mapping": "Do not pass the SharePoint demo-mode setting; Copilot should use the authenticated Graph-backed service, not the webpart's in-memory demo service.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 47,
+          "endLine": 48
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 61,
+          "endLine": 61
+        }
+      ]
+    },
+    {
+      "property": "linksPerPage",
+      "category": "sharedDefault",
+      "mapping": "Do not pass the SharePoint page-size override; the shared app defaults to 6 links per compact page.",
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 81,
+          "endLine": 85
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 62,
+          "endLine": 62
+        }
+      ]
+    }
+  ],
+  "agentInstructions": [
+    "Use showPersonalLinks whenever the user wants to see, open, find, add, edit, reorder, or delete their own saved links.",
+    "Changes happen in the component's interface: show it and let the user act there. Never claim a link was added, changed, or deleted unless the component shows it.",
+    "Do not use this agent for web search, browser favorites, organization bookmarks, or another person's links."
+  ],
+  "commits": [
+    {
+      "hash": "8e229e4d4210043b047c71572a34bd1343eba274",
+      "message": "feat: add Copilot UX component",
+      "files": [
+        "config/config.json",
+        "config/copilot-agent.json",
+        "config/package-solution.json",
+        "copilot/ai-plugin.json",
+        "copilot/color.png",
+        "copilot/declarativeAgent.json",
+        "copilot/instruction.txt",
+        "copilot/manifest.json",
+        "copilot/outline.png",
+        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json",
+        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx",
+        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts",
+        "src/copilotComponents/personalLinks/loc/en-us.js",
+        "src/copilotComponents/personalLinks/loc/mystrings.d.ts"
+      ]
+    },
+    {
+      "hash": "267fa9858b8e3ce8c5d857de48c4c3d699d2e5d5",
+      "message": "refactor: extract shared UX",
+      "files": []
+    }
+  ],
+  "branchDiffStat": " config/config.json                                 |  11 +++-\n config/copilot-agent.json                          |  16 ++++++\n config/package-solution.json                       |   2 +-\n copilot/ai-plugin.json                             |   9 ++++\n copilot/color.png                                  | Bin 0 -> 592 bytes\n copilot/declarativeAgent.json                      |  27 ++++++++++\n copilot/instruction.txt                            |   7 +++\n copilot/manifest.json                              |  37 +++++++++++++\n copilot/outline.png                                | Bin 0 -> 105 bytes\n .../PersonalLinksCopilotComponent.manifest.json    |  26 +++++++++\n .../PersonalLinksCopilotComponent.tsx              |  59 +++++++++++++++++++++\n .../PersonalLinksCopilotComponentProperties.ts     |   8 +++\n src/copilotComponents/personalLinks/loc/en-us.js   |   1 +\n .../personalLinks/loc/mystrings.d.ts               |   2 +\n 14 files changed, 203 insertions(+), 2 deletions(-)",
+  "webpartRegressionCheck": {
+    "status": "Passed",
+    "behaviorChanges": []
+  },
+  "todos": [],
+  "buildStatus": "Passed",
+  "deploymentAndTestSteps": [
+    "Upload the .sppkg package to the tenant App Catalog and deploy it.",
+    "Have a tenant administrator approve the requested API access.",
+    "Install the Copilot agent in the tenant.",
+    "Test each Copilot tool and confirm the webpart still behaves as before."
+  ],
+  "overrides": []
+}

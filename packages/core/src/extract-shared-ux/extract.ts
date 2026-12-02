@@ -50,11 +50,6 @@ interface FileMove {
   alreadyMoved: boolean;
 }
 
-interface StyleImport {
-  declaration: ImportDeclaration;
-  target: string;
-}
-
 function normalized(path: string): string {
   return path.split(sep).join("/");
 }
@@ -204,6 +199,21 @@ function findStyleTarget(
 function relativeSpecifier(fromFile: string, toFile: string): string {
   let specifier = normalized(relative(dirname(fromFile), toFile));
   if (!specifier.startsWith(".")) specifier = `./${specifier}`;
+  return specifier;
+}
+
+function movedSpecifier(
+  fromFile: string,
+  toFile: string,
+  originalSpecifier: string,
+): string {
+  const specifier = relativeSpecifier(fromFile, toFile);
+  if (
+    /\.(?:[cm]?tsx?)$/i.test(toFile) &&
+    !/\.(?:[cm]?tsx?)$/i.test(originalSpecifier)
+  ) {
+    return specifier.replace(/\.(?:[cm]?tsx?)$/i, "");
+  }
   return specifier;
 }
 
@@ -359,13 +369,14 @@ function importedComponent(
 
 function appSource(
   name: string,
-  root: SourceFile,
+  rootPath: string,
   rootExport: { name: string; isDefault: boolean },
   appPath: string,
 ): string {
-  let rootSpecifier = normalized(
-    relative(dirname(appPath), root.getFilePath()),
-  ).replace(/\.(?:[cm]?tsx?)$/i, "");
+  let rootSpecifier = normalized(relative(dirname(appPath), rootPath)).replace(
+    /\.(?:[cm]?tsx?)$/i,
+    "",
+  );
   if (!rootSpecifier.startsWith(".")) rootSpecifier = `./${rootSpecifier}`;
   const componentImport = rootExport.isDefault
     ? `import SharedRoot from "${rootSpecifier}";`
@@ -563,73 +574,65 @@ export async function extractSharedUx({
     }
   }
 
-  const styleImports: StyleImport[] = [];
+  const importUpdates: Array<{
+    declaration: ImportDeclaration;
+    fromFile: string;
+    toFile: string;
+    originalSpecifier: string;
+  }> = [];
   for (const sourceFile of project.getSourceFiles()) {
     for (const declaration of sourceFile.getImportDeclarations()) {
-      const target = findStyleTarget(
+      const originalSpecifier = declaration.getModuleSpecifierValue();
+      const styleTarget = findStyleTarget(
         sourceFile.getFilePath(),
-        declaration.getModuleSpecifierValue(),
+        originalSpecifier,
         moves,
       );
-      if (target) {
-        styleImports.push({
-          declaration,
-          target: normalized(target),
-        });
-      }
+      const sourceTarget = declaration.getModuleSpecifierSourceFile();
+      const targetMove = styleTarget
+        ? moves.get(normalized(styleTarget))
+        : sourceTarget
+          ? moves.get(normalized(sourceTarget.getFilePath()))
+          : undefined;
+      if (!targetMove || targetMove.alreadyMoved) continue;
+
+      const sourceMove = moves.get(normalized(sourceFile.getFilePath()));
+      importUpdates.push({
+        declaration,
+        fromFile:
+          sourceMove && !sourceMove.alreadyMoved
+            ? sourceMove.destination
+            : sourceFile.getFilePath(),
+        toFile: targetMove.destination,
+        originalSpecifier,
+      });
     }
+  }
+
+  for (const update of importUpdates) {
+    update.declaration.setModuleSpecifier(
+      movedSpecifier(update.fromFile, update.toFile, update.originalSpecifier),
+    );
   }
 
   for (const move of moves.values()) {
     await mkdir(dirname(move.destination), { recursive: true });
-    const extension = extname(move.source).toLowerCase();
-    if (styleExtensions.has(extension) || move.alreadyMoved) continue;
-    const sourceFile = project.getSourceFile(move.source);
-    if (!sourceFile) {
-      throw new Error(
-        `UX source is not a TypeScript source file: ${move.finding.path}`,
-      );
-    }
-    sourceFile.move(move.destination);
   }
-  for (const move of moves.values()) {
-    if (
-      !styleExtensions.has(extname(move.source).toLowerCase()) ||
-      move.alreadyMoved
-    ) {
-      continue;
-    }
-    await rename(move.source, move.destination);
-  }
-  for (const styleImport of styleImports) {
-    const move = moves.get(styleImport.target);
-    if (move) {
-      styleImport.declaration.setModuleSpecifier(
-        relativeSpecifier(
-          styleImport.declaration.getSourceFile().getFilePath(),
-          move.destination,
-        ),
-      );
-    }
-  }
-
   let appSourceFile = project.getSourceFile(appPath);
   if (normalized(rootPath) !== normalized(appPath)) {
     if (!appSourceFile) {
-      await mkdir(dirname(appPath), { recursive: true });
       appSourceFile = project.createSourceFile(
         appPath,
-        appSource(
-          app,
-          project.getSourceFile(rootPath) ?? selected.sourceFile,
-          rootExport,
-          appPath,
-        ),
+        appSource(app, rootPath, rootExport, appPath),
       );
     }
   }
 
   await project.save();
+  for (const move of moves.values()) {
+    if (move.alreadyMoved) continue;
+    await rename(move.source, move.destination);
+  }
   return {
     movedFiles: [...moves.values()].map(({ destination }) =>
       normalized(relative(repo, destination)),

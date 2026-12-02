@@ -1,0 +1,5 @@
+{
+  "status": "passed",
+  "exitCode": 0,
+  "output": "npm run build passed: production package generated; Jest passed 11 tests with 0 failures. E2E stopped at local build."
+}

@@ -244,7 +244,7 @@ test("generates independent tool schemas and applies the four mapping categories
     {
       property: "experienceMode",
       category: "hostDerived",
-      mapping: "hostContext.displayMode",
+      mapping: "Derive presentation from the Copilot host display mode.",
       evidence,
     },
     {
@@ -279,7 +279,8 @@ test("generates independent tool schemas and applies the four mapping categories
     ),
   );
   expect(adapter).toContain('"title": this.properties["title"]');
-  expect(adapter).toContain('"experienceMode": mode');
+  expect(adapter).not.toContain('"experienceMode":');
+  expect(adapter).toContain('mode: mode as "full" | "compact"');
   expect(adapter).not.toContain('"linksPerPage":');
   expect(adapter).not.toContain('"demoMode":');
   expect(properties).toContain('z.string().describe("Title")');

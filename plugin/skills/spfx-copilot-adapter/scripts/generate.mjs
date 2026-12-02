@@ -14021,6 +14021,8 @@ function adapterSource(name, mappings, themeProvider) {
     if (category !== "hostDerived") return [];
     if (property === "mode" && /\bhostContext\.displayMode\b/i.test(mapping))
       return [];
+    if (property === "experienceMode" && /\bCopilot host display mode\b/i.test(mapping))
+      return [];
     if (/\bhostContext\.displayMode\b/i.test(mapping))
       return [`${JSON.stringify(property)}: mode,`];
     if (/\bhostContext\.theme\b/i.test(mapping))
