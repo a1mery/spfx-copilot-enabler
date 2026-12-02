@@ -94,7 +94,8 @@ function artifacts(): { analysis: AnalysisArtifact; plan: PlanArtifact } {
     agent: {
       displayName: "Sample",
       shortDescription: "A sample agent.",
-      converstationStarters: [
+      fullDescription: "A sample agent for the shared UX.",
+      conversationStarters: [
         { title: "Show sample", text: "Show the sample information." },
       ],
       contactEmail: "owner@contoso.com",
