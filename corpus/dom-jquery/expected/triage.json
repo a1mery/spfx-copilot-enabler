@@ -24,11 +24,6 @@
       "description": "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
       "evidence": [
         {
-          "file": "src/webparts/legacyDom/LegacyDomWebPart.ts",
-          "startLine": 6,
-          "endLine": 6
-        },
-        {
           "file": "src/webparts/legacyDom/LegacyDom.ts",
           "startLine": 1,
           "endLine": 1
@@ -37,6 +32,11 @@
           "file": "src/webparts/legacyDom/LegacyDom.ts",
           "startLine": 4,
           "endLine": 4
+        },
+        {
+          "file": "src/webparts/legacyDom/LegacyDomWebPart.ts",
+          "startLine": 6,
+          "endLine": 6
         }
       ]
     }

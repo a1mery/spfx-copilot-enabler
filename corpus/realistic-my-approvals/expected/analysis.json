@@ -1,0 +1,333 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "MyApprovalsWebPart",
+  "properties": [
+    {
+      "name": "title",
+      "type": "string",
+      "control": "unresolved",
+      "label": null,
+      "options": [],
+      "default": null,
+      "unresolved": [
+        "control",
+        "label",
+        "options",
+        "default"
+      ],
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 14,
+          "endLine": 14
+        }
+      ]
+    },
+    {
+      "name": "environments",
+      "type": "string[] | null",
+      "control": "PropertyFieldMultiSelect",
+      "label": null,
+      "options": [],
+      "default": null,
+      "unresolved": [
+        "label",
+        "options"
+      ],
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 15,
+          "endLine": 15
+        },
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 74,
+          "endLine": 85
+        },
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.manifest.json",
+          "startLine": 31,
+          "endLine": 31
+        }
+      ]
+    }
+  ],
+  "dataAccess": [
+    {
+      "client": "AadHttpClient",
+      "endpoint": "https://api.flow.microsoft.com/providers/Microsoft.ProcessSimple/environments?api-version=2016-11-01",
+      "method": "GET",
+      "userScoped": false,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 42,
+          "endLine": 45
+        }
+      ]
+    },
+    {
+      "client": "AadHttpClient",
+      "endpoint": "https://api.flow.microsoft.com/providers/Microsoft.ProcessSimple/environments/{…}/approvalViews?$filter=properties/userRole eq 'Approver' and properties/isActive eq 'true' and properties/isDescending eq 'true'&api-version=2016-11-01",
+      "method": "GET",
+      "userScoped": false,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 56,
+          "endLine": 60
+        }
+      ]
+    },
+    {
+      "client": "SPHttpClient",
+      "endpoint": "{…}/_api/web/RegionalSettings/TimeZone/utcToLocalTime(@date)?@date='{…}'",
+      "method": "GET",
+      "userScoped": false,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 76,
+          "endLine": 79
+        }
+      ]
+    }
+  ],
+  "apiPermissions": [
+    {
+      "permission": "Microsoft Flow Service / Approvals.Read.All",
+      "evidence": [
+        {
+          "file": "config/package-solution.json",
+          "startLine": 18,
+          "endLine": 21
+        }
+      ]
+    },
+    {
+      "permission": "Microsoft Flow Service / Flows.Read.All",
+      "evidence": [
+        {
+          "file": "config/package-solution.json",
+          "startLine": 22,
+          "endLine": 25
+        }
+      ]
+    }
+  ],
+  "interactivity": [],
+  "hostCoupling": [
+    {
+      "kind": "context",
+      "depth": 1,
+      "uxDepth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 47,
+          "endLine": 47
+        }
+      ]
+    },
+    {
+      "kind": "domElement",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 37,
+          "endLine": 37
+        }
+      ]
+    },
+    {
+      "kind": "displayMode",
+      "depth": 2,
+      "uxDepth": 1,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 28,
+          "endLine": 28
+        },
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 75,
+          "endLine": 75
+        }
+      ]
+    },
+    {
+      "kind": "pageContext",
+      "depth": 1,
+      "uxDepth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 28,
+          "endLine": 28
+        }
+      ]
+    },
+    {
+      "kind": "window",
+      "depth": 0,
+      "uxDepth": 1,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 41,
+          "endLine": 41
+        }
+      ]
+    },
+    {
+      "kind": "contextService",
+      "depth": 1,
+      "uxDepth": 1,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 24,
+          "endLine": 24
+        }
+      ]
+    }
+  ],
+  "uxFiles": [
+    {
+      "path": "src/webparts/myApprovals/components/IMyApprovalsProps.ts",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/components/IMyApprovalsProps.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/myApprovals/components/IMyApprovalsState.ts",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/components/IMyApprovalsState.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/myApprovals/components/MyApprovals.module.scss",
+      "role": "style",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/myApprovals/components/MyApprovals.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/myApprovals/services/HttpClientService.ts",
+      "role": "service",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/myApprovals/loc/en-us.js",
+      "role": "localization",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/loc/en-us.js",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/myApprovals/loc/ja-jp.js",
+      "role": "localization",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/loc/ja-jp.js",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/myApprovals/loc/mystrings.d.ts",
+      "role": "localization",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/loc/mystrings.d.ts",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/myApprovals/MyApprovalsWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 18,
+          "endLine": 93
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 10,
+    "lines": 470,
+    "components": 1,
+    "thirdPartyDependencies": [
+      "@fluentui/react",
+      "@pnp/common",
+      "@pnp/logging",
+      "@pnp/odata",
+      "@pnp/sp",
+      "@pnp/sp-clientsvc",
+      "@pnp/sp-taxonomy",
+      "@pnp/spfx-controls-react",
+      "@pnp/spfx-property-controls",
+      "react",
+      "react-dom",
+      "react-intl",
+      "tslib"
+    ]
+  }
+}

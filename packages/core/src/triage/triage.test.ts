@@ -153,7 +153,7 @@ test("applies detected signals with evidence and clamps its score", () => {
   ).toBe(0);
   const directMutation = triageAnalysis(
     analysis({
-      hostCoupling: [{ kind: "domElement", depth: 0, evidence }],
+      hostCoupling: [{ kind: "domManipulation", depth: 0, evidence }],
     }),
   );
   expect(
@@ -317,11 +317,81 @@ test("webpart-only-good has an Add verdict and Low effort", async () => {
   expect(triage.effort).toBe("Low");
 });
 
+test("effort excludes adapter-only depth but counts context-dependent UX services", () => {
+  const adapter = {
+    kind: "context",
+    depth: 4,
+    uxDepth: 0,
+    evidence,
+  };
+  expect(triageAnalysis(analysis({ hostCoupling: [adapter] })).effort).toBe(
+    "Low",
+  );
+  expect(
+    triageAnalysis(
+      analysis({
+        hostCoupling: [
+          {
+            kind: "context",
+            depth: 4,
+            evidence: [
+              {
+                file: "src/webparts/sample/SampleWebPart.ts",
+                startLine: 1,
+                endLine: 1,
+              },
+            ],
+          },
+        ],
+      }),
+    ).effort,
+  ).toBe("Low");
+  expect(
+    triageAnalysis(
+      analysis({
+        hostCoupling: [
+          adapter,
+          { kind: "contextService", depth: 0, uxDepth: 1, evidence },
+        ],
+      }),
+    ).effort,
+  ).toBe("Medium");
+});
+
+test("My Approvals scores 75 with Medium effort", async () => {
+  const input = JSON.parse(
+    await readFile(
+      `${corpusRoot}/realistic-my-approvals/expected/analysis.json`,
+      "utf8",
+    ),
+  ) as AnalysisArtifact;
+  expect(triageAnalysis(input)).toMatchObject({
+    score: 75,
+    effort: "Medium",
+    verdict: "Add Copilot UX",
+  });
+  expect(input.hostCoupling).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ kind: "contextService", uxDepth: 1 }),
+      expect.objectContaining({ kind: "displayMode", uxDepth: 1 }),
+    ]),
+  );
+  expect(
+    triageAnalysis({
+      ...input,
+      hostCoupling: input.hostCoupling.filter(
+        ({ kind }) => kind !== "displayMode",
+      ),
+    }).effort,
+  ).toBe("Medium");
+});
+
 test.each([
   "approvals-list",
   "cta-button",
   "deep-context",
   "fluent-v8",
+  "realistic-my-approvals",
   "webpart-only-good",
 ])("matches the %s triage corpus artifact", async (name) => {
   const analysisArtifact = JSON.parse(
@@ -334,7 +404,7 @@ test.each([
   expect(actual).toEqual(expected);
 });
 
-test("detect → analyze → triage matches verdicts across all ten corpus cases", async () => {
+test("detect → analyze → triage matches verdicts across all eleven corpus cases", async () => {
   const expectedVerdicts: Record<string, string> = {
     "already-dual": "stopped at detect",
     "webpart-only-good": "Add Copilot UX",
@@ -346,6 +416,7 @@ test("detect → analyze → triage matches verdicts across all ten corpus cases
     "deep-context": "Don't add",
     "fluent-v8": "Don't add",
     "dom-jquery": "Don't add",
+    "realistic-my-approvals": "Add Copilot UX",
   };
   const actualVerdicts: Record<string, string> = {};
   for (const [name, expectedVerdict] of Object.entries(expectedVerdicts)) {
@@ -358,8 +429,16 @@ test("detect → analyze → triage matches verdicts across all ten corpus cases
     const options =
       name === "multi-webpart"
         ? { repo, webpart: "AnnouncementsWebPart" }
-        : { repo };
+        : name === "realistic-my-approvals"
+          ? { repo, webpart: "MyApprovalsWebPart" }
+          : { repo };
     const detected = await detectProject(options);
+    if (name === "realistic-my-approvals") {
+      const expectedDetect = JSON.parse(
+        await readFile(`${corpusRoot}/${name}/expected/detect.json`, "utf8"),
+      ) as unknown;
+      expect(detected).toEqual(expectedDetect);
+    }
     const analysisArtifact = await analyzeProject(options);
     expect(detected.selectedWebpart).toBe(analysisArtifact.webpart);
     const triageArtifact = triageAnalysis(analysisArtifact);

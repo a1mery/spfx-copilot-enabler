@@ -68,6 +68,7 @@ export interface InteractivityFinding {
 export interface HostCouplingFinding {
   kind: string;
   depth: number;
+  uxDepth?: number;
   /**
    * @minItems 1
    */

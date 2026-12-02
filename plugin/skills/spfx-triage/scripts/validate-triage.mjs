@@ -13132,6 +13132,7 @@ var analysis_schema_default = {
       properties: {
         kind: { type: "string", minLength: 1 },
         depth: { type: "integer", minimum: 0 },
+        uxDepth: { type: "integer", minimum: 0 },
         evidence: {
           type: "array",
           minItems: 1,
@@ -13942,9 +13943,7 @@ function firstEvidence(analysis) {
 function domEvidence(analysis) {
   return uniqueEvidence(
     ...analysis.hostCoupling.filter(
-      ({ kind }) => ["domelement", "document", "window", "jquery", "iframe"].includes(
-        kind.toLowerCase()
-      )
+      ({ kind }) => ["dommanipulation", "jquery", "iframe"].includes(kind.toLowerCase())
     ).map((finding) => finding.evidence),
     ...analysis.layeredComponents.filter(({ name }) => name.toLowerCase() === "iframe").map(({ evidence }) => evidence)
   );
@@ -14000,18 +13999,26 @@ function createReason(signalId, evidence, description, heuristic = false) {
   };
 }
 function effortFor(analysis) {
+  const uxPaths = new Set(
+    analysis.uxFiles.filter(({ role }) => ["component", "hook", "service"].includes(role)).map(({ path }) => path)
+  );
   const deepestCoupling = Math.max(
     0,
-    ...analysis.hostCoupling.map(({ depth }) => depth)
+    ...analysis.hostCoupling.map(
+      ({ depth, uxDepth, evidence }) => uxDepth ?? (evidence.some(({ file }) => uxPaths.has(file)) ? depth : 0)
+    )
+  );
+  const webpartPaths = new Set(
+    analysis.hostFiles.filter(({ role }) => role === "webpart").map(({ path }) => path)
   );
   const highEffortDomCoupling = analysis.hostCoupling.some(
-    ({ kind }) => ["jquery", "iframe"].includes(kind.toLowerCase())
+    ({ kind, evidence, uxDepth }) => ["jquery", "iframe"].includes(kind.toLowerCase()) && ((uxDepth ?? 0) > 0 || evidence.some(({ file }) => !webpartPaths.has(file)))
   );
   const hasSeparatedUx = analysis.metrics.components > 0 && analysis.uxFiles.some(({ role }) => role === "component");
   const hostOwnsComponents = analysis.metrics.components > 0 && analysis.hostFiles.some(({ role }) => role === "webpart");
   if (deepestCoupling >= 4 || highEffortDomCoupling) return "High";
   if (!hasSeparatedUx && hostOwnsComponents) return "High";
-  if (deepestCoupling >= 2 || !hasSeparatedUx || analysis.layeredComponents.length > 0)
+  if (deepestCoupling >= 2 || analysis.hostCoupling.some(({ kind }) => kind === "contextService") || !hasSeparatedUx || analysis.layeredComponents.length > 0)
     return "Medium";
   return "Low";
 }

@@ -52,9 +52,7 @@ function domEvidence(analysis: AnalysisArtifact): Evidence[] {
   return uniqueEvidence(
     ...analysis.hostCoupling
       .filter(({ kind }) =>
-        ["domelement", "document", "window", "jquery", "iframe"].includes(
-          kind.toLowerCase(),
-        ),
+        ["dommanipulation", "jquery", "iframe"].includes(kind.toLowerCase()),
       )
       .map((finding) => finding.evidence),
     ...analysis.layeredComponents
@@ -143,12 +141,28 @@ function createReason(
 }
 
 function effortFor(analysis: AnalysisArtifact): TriageArtifact["effort"] {
+  const uxPaths = new Set(
+    analysis.uxFiles
+      .filter(({ role }) => ["component", "hook", "service"].includes(role))
+      .map(({ path }) => path),
+  );
   const deepestCoupling = Math.max(
     0,
-    ...analysis.hostCoupling.map(({ depth }) => depth),
+    ...analysis.hostCoupling.map(
+      ({ depth, uxDepth, evidence }) =>
+        uxDepth ?? (evidence.some(({ file }) => uxPaths.has(file)) ? depth : 0),
+    ),
   );
-  const highEffortDomCoupling = analysis.hostCoupling.some(({ kind }) =>
-    ["jquery", "iframe"].includes(kind.toLowerCase()),
+  const webpartPaths = new Set(
+    analysis.hostFiles
+      .filter(({ role }) => role === "webpart")
+      .map(({ path }) => path),
+  );
+  const highEffortDomCoupling = analysis.hostCoupling.some(
+    ({ kind, evidence, uxDepth }) =>
+      ["jquery", "iframe"].includes(kind.toLowerCase()) &&
+      ((uxDepth ?? 0) > 0 ||
+        evidence.some(({ file }) => !webpartPaths.has(file))),
   );
   const hasSeparatedUx =
     analysis.metrics.components > 0 &&
@@ -163,6 +177,7 @@ function effortFor(analysis: AnalysisArtifact): TriageArtifact["effort"] {
   if (!hasSeparatedUx && hostOwnsComponents) return "High";
   if (
     deepestCoupling >= 2 ||
+    analysis.hostCoupling.some(({ kind }) => kind === "contextService") ||
     !hasSeparatedUx ||
     analysis.layeredComponents.length > 0
   )

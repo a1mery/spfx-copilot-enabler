@@ -277,7 +277,8 @@
   "hostCoupling": [
     {
       "kind": "context",
-      "depth": 0,
+      "depth": 3,
+      "uxDepth": 0,
       "evidence": [
         {
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
@@ -303,7 +304,8 @@
     },
     {
       "kind": "domElement",
-      "depth": 0,
+      "depth": 2,
+      "uxDepth": 0,
       "evidence": [
         {
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
@@ -319,7 +321,8 @@
     },
     {
       "kind": "pageContext",
-      "depth": 0,
+      "depth": 2,
+      "uxDepth": 0,
       "evidence": [
         {
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
@@ -346,7 +349,8 @@
     },
     {
       "kind": "document",
-      "depth": 0,
+      "depth": 2,
+      "uxDepth": 1,
       "evidence": [
         {
           "file": "src/shared/components/PersonalLinksApp.tsx",
@@ -448,6 +452,17 @@
           "startLine": 111,
           "endLine": 111
         },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 52,
+          "endLine": 52
+        }
+      ]
+    },
+    {
+      "kind": "domManipulation",
+      "depth": 0,
+      "evidence": [
         {
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
           "startLine": 52,
@@ -590,18 +605,9 @@
       "@fluentui/react-components",
       "@fluentui/react-icons",
       "@griffel/react",
-      "@microsoft/eslint-config-spfx",
-      "@microsoft/eslint-plugin-spfx",
-      "@microsoft/spfx-heft-plugins",
-      "@microsoft/spfx-web-build-rig",
-      "@rushstack/heft",
-      "css-loader",
-      "eslint",
-      "eslint-plugin-react-hooks",
       "react",
       "react-dom",
       "tslib",
-      "typescript",
       "zod",
       "zod-to-json-schema"
     ]

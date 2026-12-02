@@ -143,6 +143,17 @@ function propertyName(node: ts.Expression): string | undefined {
 
 function rootIdentifier(node: ts.Expression): string | undefined {
   if (ts.isIdentifier(node)) return node.text;
+  if (
+    ts.isPropertyAccessExpression(node) &&
+    node.expression.kind === ts.SyntaxKind.ThisKeyword
+  )
+    return node.name.text;
+  if (
+    ts.isElementAccessExpression(node) &&
+    node.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    ts.isStringLiteralLike(node.argumentExpression)
+  )
+    return node.argumentExpression.text;
   if (ts.isPropertyAccessExpression(node))
     return rootIdentifier(node.expression);
   if (ts.isElementAccessExpression(node))
@@ -151,7 +162,7 @@ function rootIdentifier(node: ts.Expression): string | undefined {
   return undefined;
 }
 
-function literalPrefix(
+function literalValue(
   node: ts.Expression | undefined,
   source: Source,
   visited = new Set<string>(),
@@ -168,34 +179,36 @@ function literalPrefix(
     const initializer = source.constants.get(node.text);
     if (!initializer) return undefined;
     const next = new Set(visited).add(node.text);
-    return literalPrefix(initializer, source, next);
+    return literalValue(initializer, source, next);
   }
+  if (ts.isParenthesizedExpression(node))
+    return literalValue(node.expression, source, visited);
   if (ts.isTemplateExpression(node)) {
-    let prefix = node.head.text;
-    for (const span of node.templateSpans) {
-      const value = literalPrefix(span.expression, source, visited);
-      if (value === undefined) return prefix;
-      prefix += value + span.literal.text;
-    }
-    return prefix;
+    const values = node.templateSpans.map((span) =>
+      literalValue(span.expression, source, visited),
+    );
+    const dynamic = values.some(
+      (value) => value === undefined || value.includes("{…}"),
+    );
+    return node.templateSpans.reduce(
+      (value, span, index) =>
+        value + (dynamic ? "{…}" : values[index]!) + span.literal.text,
+      node.head.text,
+    );
   }
   if (
     ts.isBinaryExpression(node) &&
     node.operatorToken.kind === ts.SyntaxKind.PlusToken
   ) {
-    const left = literalPrefix(node.left, source, visited);
-    const right = literalPrefix(node.right, source, visited);
-    return left === undefined
-      ? undefined
-      : right === undefined
-        ? left
-        : left + right;
+    const left = literalValue(node.left, source, visited);
+    const right = literalValue(node.right, source, visited);
+    return (left ?? "{…}") + (right ?? "{…}");
   }
   return undefined;
 }
 
 function endpoint(node: ts.Expression | undefined, source: Source): string {
-  return literalPrefix(node, source) ?? (node ? node.getText() : "<dynamic>");
+  return literalValue(node, source) ?? (node ? node.getText() : "<dynamic>");
 }
 
 function objectProperty(
@@ -219,23 +232,86 @@ function typedClients(source: Source): {
   aad: Set<string>;
   sharepoint: Set<string>;
   pnp: Set<string>;
+  declarations: {
+    name: string;
+    scope: ts.Node;
+    field: boolean;
+    annotated: boolean;
+    client: Client | undefined;
+  }[];
 } {
   const clients = {
     graph: new Set<string>(),
     aad: new Set<string>(),
     sharepoint: new Set<string>(),
     pnp: new Set<string>(),
+    declarations: [] as {
+      name: string;
+      scope: ts.Node;
+      field: boolean;
+      annotated: boolean;
+      client: Client | undefined;
+    }[],
   };
   const visit = (node: ts.Node): void => {
     if (
-      (ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
-      ts.isIdentifier(node.name) &&
-      node.type
+      (ts.isVariableDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isPropertyDeclaration(node) ||
+        ts.isPropertySignature(node)) &&
+      ts.isIdentifier(node.name)
     ) {
-      const type = node.type.getText(source.node);
-      if (/MSGraphClientV3/.test(type)) clients.graph.add(node.name.text);
-      if (/AadHttpClient/.test(type)) clients.aad.add(node.name.text);
-      if (/SPHttpClient/.test(type)) clients.sharepoint.add(node.name.text);
+      const type = node.type?.getText(source.node) ?? "";
+      const client: Client | undefined = /\bMSGraphClientV3\b/.test(type)
+        ? "MSGraphClientV3"
+        : /\bAadHttpClient\b/.test(type)
+          ? "AadHttpClient"
+          : /\bSPHttpClient\b/.test(type)
+            ? "SPHttpClient"
+            : /\bHttpClient\b/.test(type)
+              ? "fetch"
+              : undefined;
+      const field =
+        ts.isPropertyDeclaration(node) || ts.isPropertySignature(node);
+      let scope: ts.Node = node.parent;
+      while (
+        scope.parent &&
+        !(field
+          ? ts.isClassLike(scope) || ts.isInterfaceDeclaration(scope)
+          : ts.isBlock(scope) ||
+            ts.isSourceFile(scope) ||
+            ts.isFunctionLike(scope))
+      ) {
+        scope = scope.parent;
+      }
+      clients.declarations.push({
+        name: node.name.text,
+        scope,
+        field,
+        annotated: !!node.type,
+        client,
+      });
+      if (
+        ts.isParameter(node) &&
+        node.modifiers?.some((modifier) =>
+          [
+            ts.SyntaxKind.PublicKeyword,
+            ts.SyntaxKind.PrivateKeyword,
+            ts.SyntaxKind.ProtectedKeyword,
+            ts.SyntaxKind.ReadonlyKeyword,
+          ].includes(modifier.kind),
+        ) &&
+        ts.isConstructorDeclaration(node.parent) &&
+        ts.isClassLike(node.parent.parent)
+      ) {
+        clients.declarations.push({
+          name: node.name.text,
+          scope: node.parent.parent,
+          field: true,
+          annotated: !!node.type,
+          client,
+        });
+      }
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const initializer = node.initializer?.getText(source.node) ?? "";
@@ -256,6 +332,47 @@ function typedClients(source: Source): {
   };
   visit(source.node);
   return clients;
+}
+
+function declaredClient(
+  receiver: ts.Expression,
+  declarations: ReturnType<typeof typedClients>["declarations"],
+): { found: boolean; client: Client | undefined } {
+  let root = receiver;
+  while (
+    ts.isPropertyAccessExpression(root) ||
+    ts.isElementAccessExpression(root) ||
+    ts.isCallExpression(root)
+  ) {
+    if (
+      (ts.isPropertyAccessExpression(root) ||
+        ts.isElementAccessExpression(root)) &&
+      root.expression.kind === ts.SyntaxKind.ThisKeyword
+    ) {
+      const name = propertyName(root);
+      let scope: ts.Node | undefined = root.parent;
+      while (scope && !ts.isClassLike(scope)) scope = scope.parent;
+      const declaration = declarations.find(
+        (item) => item.field && item.scope === scope && item.name === name,
+      );
+      return {
+        found: declaration?.annotated ?? false,
+        client: declaration?.client,
+      };
+    }
+    root = root.expression;
+  }
+  if (!ts.isIdentifier(root)) return { found: false, client: undefined };
+  let scope: ts.Node | undefined = root.parent;
+  while (scope) {
+    const declaration = declarations.find(
+      (item) => !item.field && item.scope === scope && item.name === root.text,
+    );
+    if (declaration)
+      return { found: declaration.annotated, client: declaration.client };
+    scope = scope.parent;
+  }
+  return { found: false, client: undefined };
 }
 
 function apiCallIn(node: ts.Expression): CompilerCall | undefined {
@@ -310,8 +427,15 @@ function clientFor(
       ? call.expression.expression
       : undefined;
   if (!receiver) return undefined;
+  const declared = declaredClient(receiver, clients.declarations);
+  if (declared.client) return declared.client;
   const root = rootIdentifier(receiver) ?? "";
   const receiverText = receiver.getText();
+  const directReceiver =
+    ts.isIdentifier(receiver) ||
+    ((ts.isPropertyAccessExpression(receiver) ||
+      ts.isElementAccessExpression(receiver)) &&
+      receiver.expression.kind === ts.SyntaxKind.ThisKeyword);
   if (
     clients.pnp.has(root) ||
     root === "spfi" ||
@@ -320,7 +444,9 @@ function clientFor(
   ) {
     return "PnPjs";
   }
+  if (declared.found && directReceiver) return undefined;
   if (
+    !declared.found &&
     apiCallIn(receiver) &&
     (clients.graph.has(root) ||
       /graph/i.test(root) ||
@@ -329,20 +455,20 @@ function clientFor(
     return "MSGraphClientV3";
   }
   if (
-    clients.sharepoint.has(root) ||
+    (!declared.found && clients.sharepoint.has(root)) ||
     /spHttpClient/i.test(receiverText) ||
     /SPHttpClient/.test(receiverText)
   ) {
     return "SPHttpClient";
   }
   if (
-    clients.aad.has(root) ||
+    (!declared.found && clients.aad.has(root)) ||
     /aadHttpClient/i.test(receiverText) ||
     /AadHttpClient/.test(receiverText)
   ) {
     return "AadHttpClient";
   }
-  if (clients.graph.has(root)) return "MSGraphClientV3";
+  if (!declared.found && clients.graph.has(root)) return "MSGraphClientV3";
   return undefined;
 }
 
@@ -355,11 +481,21 @@ function methodFor(call: CompilerCall, client: Client): string {
     return "GET";
   }
   const method = propertyName(call.expression)?.toLowerCase() ?? "";
-  if (client === "SPHttpClient" && method === "fetch") {
+  if (
+    method === "fetch" &&
+    (client === "SPHttpClient" ||
+      client === "AadHttpClient" ||
+      client === "fetch")
+  ) {
+    const optionMethod = objectProperty(call.arguments[2], "method");
+    if (optionMethod && ts.isStringLiteralLike(optionMethod)) {
+      return optionMethod.text.toUpperCase();
+    }
     const configured = call.arguments[1];
     if (configured && ts.isStringLiteralLike(configured)) {
       return configured.text.toUpperCase();
     }
+    return "GET";
   }
   return httpMethods[method] ?? method.toUpperCase();
 }

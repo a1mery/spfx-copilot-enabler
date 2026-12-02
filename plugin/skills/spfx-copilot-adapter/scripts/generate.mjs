@@ -13240,6 +13240,7 @@ var analysis_schema_default = {
       properties: {
         kind: { type: "string", minLength: 1 },
         depth: { type: "integer", minimum: 0 },
+        uxDepth: { type: "integer", minimum: 0 },
         evidence: {
           type: "array",
           minItems: 1,

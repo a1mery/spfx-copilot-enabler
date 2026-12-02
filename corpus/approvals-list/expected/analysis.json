@@ -40,7 +40,7 @@
     },
     {
       "client": "fetch",
-      "endpoint": "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "endpoint": "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/{…}/approve",
       "method": "POST",
       "userScoped": true,
       "evidence": [
@@ -53,7 +53,7 @@
     },
     {
       "client": "fetch",
-      "endpoint": "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "endpoint": "https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/{…}/reject",
       "method": "POST",
       "userScoped": true,
       "evidence": [
@@ -69,7 +69,7 @@
   "interactivity": [
     {
       "kind": "button-write",
-      "description": "Button handler reaches POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "description": "Button handler reaches POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/{…}/approve",
       "evidence": [
         {
           "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "button-write",
-      "description": "Button handler reaches POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "description": "Button handler reaches POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/{…}/reject",
       "evidence": [
         {
           "file": "src/webparts/pendingApprovals/components/PendingApprovals.tsx",
@@ -91,7 +91,7 @@
     },
     {
       "kind": "write-call",
-      "description": "POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "description": "POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/{…}/approve",
       "evidence": [
         {
           "file": "src/webparts/pendingApprovals/services/approvals.ts",
@@ -102,7 +102,7 @@
     },
     {
       "kind": "write-call",
-      "description": "POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/",
+      "description": "POST https://graph.microsoft.com/v1.0/me/approval/pendingApprovals/{…}/reject",
       "evidence": [
         {
           "file": "src/webparts/pendingApprovals/services/approvals.ts",

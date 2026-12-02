@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "react-my-approvals",
+  "spfxVersion": "1.24.2",
+  "reactVersion": "18.3.1",
+  "fluentUiVersion": "8.106.4",
+  "pnpjsVersion": "1.3.11",
+  "selectedWebpart": "MyApprovalsWebPart",
+  "components": [
+    {
+      "alias": "MyApprovalsWebPart",
+      "name": "MyApprovals",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.manifest.json",
+          "startLine": 5,
+          "endLine": 5
+        }
+      ]
+    }
+  ],
+  "teamsHosts": [],
+  "copilotComponents": []
+}

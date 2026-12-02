@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "MyApprovalsWebPart",
+  "rubricVersion": "v1",
+  "score": 75,
+  "effort": "Medium",
+  "verdict": "Add Copilot UX",
+  "reasons": [
+    {
+      "signal": "Reads M365 or business data",
+      "points": 15,
+      "description": "The analysis found calls that read or write M365 or business data.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 42,
+          "endLine": 45
+        },
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 56,
+          "endLine": 60
+        },
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 76,
+          "endLine": 79
+        }
+      ]
+    },
+    {
+      "signal": "Has configurable inputs that map to tool parameters",
+      "points": 10,
+      "description": "The webpart exposes configurable properties that can become tool inputs.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 14,
+          "endLine": 14
+        },
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 15,
+          "endLine": 15
+        },
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 74,
+          "endLine": 85
+        },
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.manifest.json",
+          "startLine": 31,
+          "endLine": 31
+        }
+      ]
+    },
+    {
+      "signal": "Output answers a question",
+      "points": 10,
+      "description": "The final PascalCase or kebab-case name token indicates a data view that may answer a user question.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 18,
+          "endLine": 93
+        },
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ],
+      "heuristic": true
+    },
+    {
+      "signal": "Coupled to the page",
+      "points": -10,
+      "description": "The analysis found dependencies on page display mode, dynamic data, page context, or sections.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 28,
+          "endLine": 28
+        },
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 75,
+          "endLine": 75
+        },
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 28,
+          "endLine": 28
+        }
+      ]
+    }
+  ],
+  "llmReview": null
+}
