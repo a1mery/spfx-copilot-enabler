@@ -15,7 +15,17 @@ export async function runGenerateCommand(args: string[]): Promise<void> {
     options.set(key, value);
   }
   if (!options.has("--repo") || !options.has("--out")) throw new Error(usage);
-  await generateCopilotComponent(options.get("--repo")!, options.get("--out")!);
+  const result = await generateCopilotComponent(
+    options.get("--repo")!,
+    options.get("--out")!,
+  );
+  for (const [name, version] of Object.entries(result.addedDependencies)) {
+    console.log(`Added dependency: ${name}@${version}`);
+  }
+  if (Object.keys(result.addedDependencies).length)
+    console.log(
+      "Install the added dependencies and update the lockfile before building.",
+    );
 }
 
 if (

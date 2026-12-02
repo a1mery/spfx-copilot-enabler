@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { generateCopilotComponent } from "./generate.js";
 import { runGenerateCommand } from "./cli.js";
 import { propertiesSource } from "./templates/properties.js";
@@ -72,6 +72,21 @@ test("generates the approved personal-links component from the CLI", async () =>
     example.tools[0].propertiesSchema.id,
   );
   const firstId = manifest.id;
+  const configPath = join(root, "config/config.json");
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  expect(config.bundles["personal-links-copilot-component"]).toEqual({
+    components: [
+      {
+        entrypoint:
+          "./lib/copilotComponents/personalLinks/PersonalLinksCopilotComponent.js",
+        manifest:
+          "./src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json",
+      },
+    ],
+  });
+  expect(config.localizedResources.PersonalLinksCopilotComponentStrings).toBe(
+    "lib/copilotComponents/personalLinks/loc/{locale}.js",
+  );
   manifest.id = "<new-guid>";
   const files = await Promise.all([
     Promise.resolve(JSON.stringify(manifest, null, 2)),
@@ -88,6 +103,9 @@ test("generates the approved personal-links component from the CLI", async () =>
     generateCopilotComponent(root, join(root, "expected")),
   ).rejects.toThrow("overwrite");
   await rm(directory, { recursive: true });
+  delete config.bundles["personal-links-copilot-component"];
+  delete config.localizedResources.PersonalLinksCopilotComponentStrings;
+  await writeFile(configPath, JSON.stringify(config));
   await generateCopilotComponent(root, join(root, "expected"));
   const second = JSON.parse(
     await readFile(
@@ -96,6 +114,77 @@ test("generates the approved personal-links component from the CLI", async () =>
     ),
   );
   expect(second.id).not.toBe(firstId);
+});
+
+test.each(["bundle", "resource"])(
+  "rejects an existing %s without writing files",
+  async (key) => {
+    const root = await setup();
+    const path = join(root, "config/config.json");
+    const config = JSON.parse(await readFile(path, "utf8"));
+    if (key === "bundle")
+      config.bundles["personal-links-copilot-component"] = {};
+    else
+      config.localizedResources.PersonalLinksCopilotComponentStrings =
+        "existing";
+    await writeFile(path, JSON.stringify(config));
+    const pkg = await readFile(join(root, "package.json"), "utf8");
+    await expect(
+      generateCopilotComponent(root, join(root, "expected")),
+    ).rejects.toThrow("already exists");
+    expect(await readFile(path, "utf8")).toBe(JSON.stringify(config));
+    expect(await readFile(join(root, "package.json"), "utf8")).toBe(pkg);
+    await expect(
+      readFile(
+        join(
+          root,
+          "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx",
+        ),
+      ),
+    ).rejects.toThrow();
+  },
+);
+
+test("adds and reports only missing dependencies without changing the lockfile", async () => {
+  const root = await setup();
+  const path = join(root, "package.json");
+  const pkg = JSON.parse(await readFile(path, "utf8"));
+  delete pkg.dependencies["@microsoft/sp-copilot-component"];
+  delete pkg.dependencies.zod;
+  pkg.dependencies["zod-to-json-schema"] = "3.25.2";
+  await writeFile(path, JSON.stringify(pkg));
+  const lock = await readFile(join(root, "package-lock.json"), "utf8");
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    await runGenerateCommand(["--repo", root, "--out", join(root, "expected")]);
+    expect(log).toHaveBeenCalledWith(
+      "Added dependency: @microsoft/sp-copilot-component@1.24.2",
+    );
+    expect(log).toHaveBeenCalledWith("Added dependency: zod@4.6.6");
+    expect(log).not.toHaveBeenCalledWith(
+      "Added dependency: zod-to-json-schema@3.25.2",
+    );
+  } finally {
+    log.mockRestore();
+  }
+  const updated = JSON.parse(await readFile(path, "utf8"));
+  expect(updated.dependencies["@microsoft/sp-copilot-component"]).toBe(
+    pkg.dependencies["@microsoft/sp-core-library"],
+  );
+  expect(updated.dependencies.zod).toBe("4.6.6");
+  expect(updated.dependencies["zod-to-json-schema"]).toBe("3.25.2");
+  expect(await readFile(join(root, "package-lock.json"), "utf8")).toBe(lock);
+});
+
+test("rejects conflicting SPFx versions before writing", async () => {
+  const root = await setup();
+  const path = join(root, "package.json");
+  const pkg = JSON.parse(await readFile(path, "utf8"));
+  pkg.dependencies["@microsoft/sp-copilot-component"] = "1.25.0";
+  await writeFile(path, JSON.stringify(pkg));
+  await expect(
+    generateCopilotComponent(root, join(root, "expected")),
+  ).rejects.toThrow("must match");
 });
 
 test("generates independent tool schemas and applies the four mapping categories", async () => {

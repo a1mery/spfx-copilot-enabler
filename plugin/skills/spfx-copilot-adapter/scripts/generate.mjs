@@ -13028,6 +13028,39 @@ var copilot_component_schema_default = {
   }
 };
 
+// schemas/generated-project.schema.json
+var generated_project_schema_default = {
+  $schema: "http://json-schema.org/draft-07/schema#",
+  $id: "https://spfx-copilot-enabler.dev/schemas/generated-project.schema.json",
+  definitions: {
+    config: {
+      type: "object",
+      required: ["version", "bundles", "localizedResources"],
+      properties: {
+        version: { const: "2.0" },
+        bundles: { type: "object" },
+        localizedResources: { type: "object" }
+      }
+    },
+    package: {
+      type: "object",
+      required: ["dependencies"],
+      properties: {
+        dependencies: {
+          type: "object",
+          required: [
+            "@microsoft/sp-core-library",
+            "@microsoft/sp-copilot-component",
+            "zod",
+            "zod-to-json-schema"
+          ],
+          additionalProperties: { type: "string" }
+        }
+      }
+    }
+  }
+};
+
 // packages/core/src/schemas.ts
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist(), 1);
@@ -14139,6 +14172,16 @@ export default toolSchema0;
 var ajv2 = new import_ajv2.Ajv({ allErrors: true });
 import_ajv_formats2.default.default(ajv2);
 var validateManifest = ajv2.compile(copilot_component_schema_default);
+ajv2.addSchema(generated_project_schema_default);
+var validateConfig = ajv2.getSchema(
+  `${generated_project_schema_default.$id}#/definitions/config`
+);
+var validatePackage = ajv2.getSchema(
+  `${generated_project_schema_default.$id}#/definitions/package`
+);
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 async function exists(path) {
   try {
     await lstat(path);
@@ -14177,12 +14220,65 @@ async function generateCopilotComponent(repoPath, outPath) {
     throw new Error("Invalid webpart name.");
   const folder = name[0].toLowerCase() + name.slice(1);
   const directory = resolve(repo, "src/copilotComponents", folder);
-  const app = resolve(repo, "src/shared/components", `${name}App.tsx`);
-  await noSymlinks(repo, app);
-  if (!await exists(app)) throw new Error(`Shared app not found: ${app}`);
   await noSymlinks(repo, directory);
   if (await exists(directory))
     throw new Error(`Refusing to overwrite ${directory}`);
+  const configPath = resolve(repo, "config/config.json");
+  const packagePath = resolve(repo, "package.json");
+  await noSymlinks(repo, configPath);
+  await noSymlinks(repo, packagePath);
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  const pkg = JSON.parse(await readFile(packagePath, "utf8"));
+  if (!isRecord(config) || !isRecord(config.bundles) || !isRecord(config.localizedResources))
+    throw new Error(
+      "Invalid config/config.json: expected bundles and localizedResources objects."
+    );
+  if (!isRecord(pkg) || !isRecord(pkg.dependencies))
+    throw new Error("Invalid package.json: expected dependencies object.");
+  const bundleName = `${name.replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2").replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()}-copilot-component`;
+  const stringsName = `${name}CopilotComponentStrings`;
+  if (Object.hasOwn(config.bundles, bundleName) || Object.hasOwn(config.localizedResources, stringsName))
+    throw new Error("Copilot bundle or localized resource already exists.");
+  const coreVersion = pkg.dependencies["@microsoft/sp-core-library"];
+  if (typeof coreVersion !== "string" || !coreVersion.trim())
+    throw new Error(
+      "package.json must declare @microsoft/sp-core-library in dependencies."
+    );
+  const versions = {
+    "@microsoft/sp-copilot-component": coreVersion,
+    zod: "4.6.6",
+    "zod-to-json-schema": "3.25.2"
+  };
+  const addedDependencies = {};
+  for (const [dependency, version] of Object.entries(versions)) {
+    const existing = pkg.dependencies[dependency];
+    if (existing === void 0) {
+      pkg.dependencies[dependency] = version;
+      addedDependencies[dependency] = version;
+    } else if (typeof existing !== "string" || !existing.trim()) {
+      throw new Error(`Invalid dependency version for ${dependency}.`);
+    } else if (dependency === "@microsoft/sp-copilot-component" && existing !== coreVersion) {
+      throw new Error(
+        "@microsoft/sp-copilot-component must match @microsoft/sp-core-library."
+      );
+    }
+  }
+  config.bundles[bundleName] = {
+    components: [
+      {
+        entrypoint: `./lib/copilotComponents/${folder}/${name}CopilotComponent.js`,
+        manifest: `./src/copilotComponents/${folder}/${name}CopilotComponent.manifest.json`
+      }
+    ]
+  };
+  config.localizedResources[stringsName] = `lib/copilotComponents/${folder}/loc/{locale}.js`;
+  if (!validateConfig(config) || !validatePackage(pkg))
+    throw new Error(
+      "Generated project configuration does not match its schema."
+    );
+  const app = resolve(repo, "src/shared/components", `${name}App.tsx`);
+  await noSymlinks(repo, app);
+  if (!await exists(app)) throw new Error(`Shared app not found: ${app}`);
   const provider = resolve(
     repo,
     "src/shared/components",
@@ -14259,9 +14355,17 @@ declare module "${name}CopilotComponentStrings" { const strings: I${name}Copilot
       ([path, content]) => writeFile(resolve(directory, path), content, { flag: "wx" })
     )
   );
-  return Object.keys(files).map(
-    (path) => relative(repo, resolve(directory, path)).split(sep).join("/")
-  );
+  await writeFile(configPath, `${JSON.stringify(config, null, 2)}
+`);
+  if (Object.keys(addedDependencies).length)
+    await writeFile(packagePath, `${JSON.stringify(pkg, null, 2)}
+`);
+  return {
+    files: Object.keys(files).map(
+      (path) => relative(repo, resolve(directory, path)).split(sep).join("/")
+    ),
+    addedDependencies
+  };
 }
 
 // packages/core/src/generate/cli.ts
@@ -14277,7 +14381,17 @@ async function runGenerateCommand(args) {
     options.set(key, value);
   }
   if (!options.has("--repo") || !options.has("--out")) throw new Error(usage);
-  await generateCopilotComponent(options.get("--repo"), options.get("--out"));
+  const result = await generateCopilotComponent(
+    options.get("--repo"),
+    options.get("--out")
+  );
+  for (const [name, version] of Object.entries(result.addedDependencies)) {
+    console.log(`Added dependency: ${name}@${version}`);
+  }
+  if (Object.keys(result.addedDependencies).length)
+    console.log(
+      "Install the added dependencies and update the lockfile before building."
+    );
 }
 if (process.argv[1] && pathToFileURL(resolve2(process.argv[1])).href === import.meta.url) {
   try {

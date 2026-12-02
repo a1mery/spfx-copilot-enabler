@@ -23,11 +23,9 @@ callback construction using the Copilot component's context. Follow
 Check the generated prop mappings against the shared app, supply any
 project-specific size and model-context callbacks, and ensure the host theme
 is applied using the app's theme provider. Bind any new tool inputs not covered
-by the webpart property mappings to the appropriate shared app props. Ensure
-the target project has compatible `@microsoft/sp-copilot-component`, `zod`
-(with `zod/v3`), and `zod-to-json-schema` dependencies, using its package
-manager if needed. Register the component and its loc resource in the project's
-build configuration, then build and test.
+by the webpart property mappings to the appropriate shared app props. If the
+generator reports added dependencies, install them and update the lockfile.
+Build and test the project, then commit `feat: add Copilot UX component`.
 
 After completing the component, generate the declarative agent:
 
