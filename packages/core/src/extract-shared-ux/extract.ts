@@ -21,6 +21,7 @@ import type {
 } from "../artifact-types/analysis.js";
 import type { BaselineArtifact } from "../artifact-types/baseline.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
+import { assertPlanApprovalHash } from "../plan/plan.js";
 import {
   validateAnalysis,
   validateBaseline,
@@ -428,6 +429,7 @@ export async function extractSharedUx({
   if (!plan.approved) {
     throw new Error("Approve the plan before extracting shared UX.");
   }
+  assertPlanApprovalHash(plan);
   if (plan.webpart !== analysis.webpart) {
     throw new Error("Plan and analysis artifacts target different webparts.");
   }

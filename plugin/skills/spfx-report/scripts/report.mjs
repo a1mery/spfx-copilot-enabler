@@ -13345,7 +13345,9 @@ var plan_schema_default = {
         properties: { approved: { const: true } },
         required: ["approved"]
       },
-      then: { required: ["approvedBy", "approvedAt"] }
+      then: {
+        required: ["approvedBy", "approvedAt", "approvalHash"]
+      }
     },
     {
       if: {
@@ -13396,6 +13398,7 @@ var plan_schema_default = {
     approved: { type: "boolean" },
     approvedBy: { type: "string", minLength: 1 },
     approvedAt: { type: "string", format: "date-time" },
+    approvalHash: { type: "string", pattern: "^[a-f0-9]{64}$" },
     override: { $ref: "#/definitions/override" }
   },
   definitions: {
@@ -13883,6 +13886,29 @@ function validateReport(value) {
   return reportValidator(value);
 }
 
+// packages/core/src/plan/plan.ts
+import { createHash } from "node:crypto";
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+function planApprovalHash(plan) {
+  const content = { ...plan };
+  delete content.approved;
+  delete content.approvedBy;
+  delete content.approvedAt;
+  delete content.approvalHash;
+  return createHash("sha256").update(canonicalJson(content)).digest("hex");
+}
+function isPlanApprovalHashValid(plan) {
+  return Boolean(plan.approvalHash) && planApprovalHash(plan) === plan.approvalHash;
+}
+
 // packages/core/src/report/report.ts
 var deploymentAndTestSteps = [
   "Upload the .sppkg package to the tenant App Catalog and deploy it.",
@@ -13896,7 +13922,8 @@ function failedStatus(input) {
   if (!input.triage) return "Failed at Triage";
   const verdict = input.plan?.verdict ?? input.triage.verdict;
   if (verdict === "Don't add" && !input.plan?.override) return "Not added";
-  if (!input.plan?.approved) return "Failed at Plan";
+  if (!input.plan?.approved || !isPlanApprovalHashValid(input.plan))
+    return "Failed at Plan";
   if (!input.baseline || !baselinePassed(input.baseline))
     return "Failed at Baseline";
   if (!hasCommit(input.commits, /extract shared ux/i))

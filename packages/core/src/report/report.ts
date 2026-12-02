@@ -11,6 +11,7 @@ import type {
 } from "../artifact-types/report.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
+import { isPlanApprovalHashValid } from "../plan/plan.js";
 import { validateReport } from "../schemas.js";
 
 export interface ReportInput {
@@ -40,7 +41,8 @@ function failedStatus(input: ReportInput): ReportArtifact["status"] {
 
   const verdict = input.plan?.verdict ?? input.triage.verdict;
   if (verdict === "Don't add" && !input.plan?.override) return "Not added";
-  if (!input.plan?.approved) return "Failed at Plan";
+  if (!input.plan?.approved || !isPlanApprovalHashValid(input.plan))
+    return "Failed at Plan";
   if (!input.baseline || !baselinePassed(input.baseline))
     return "Failed at Baseline";
   if (!hasCommit(input.commits, /extract shared ux/i))

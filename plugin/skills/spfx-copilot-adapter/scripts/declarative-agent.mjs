@@ -12953,7 +12953,7 @@ import { pathToFileURL } from "node:url";
 // packages/core/src/declarative-agent/declarative-agent.ts
 var import_ajv2 = __toESM(require_ajv(), 1);
 var import_ajv_formats2 = __toESM(require_dist(), 1);
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 import {
   access,
   lstat,
@@ -13172,6 +13172,9 @@ var copilot_artifacts_schema_default = {
     }
   }
 };
+
+// packages/core/src/plan/plan.ts
+import { createHash } from "node:crypto";
 
 // packages/core/src/schemas.ts
 var import_ajv = __toESM(require_ajv(), 1);
@@ -13565,7 +13568,9 @@ var plan_schema_default = {
         properties: { approved: { const: true } },
         required: ["approved"]
       },
-      then: { required: ["approvedBy", "approvedAt"] }
+      then: {
+        required: ["approvedBy", "approvedAt", "approvalHash"]
+      }
     },
     {
       if: {
@@ -13616,6 +13621,7 @@ var plan_schema_default = {
     approved: { type: "boolean" },
     approvedBy: { type: "string", minLength: 1 },
     approvedAt: { type: "string", format: "date-time" },
+    approvalHash: { type: "string", pattern: "^[a-f0-9]{64}$" },
     override: { $ref: "#/definitions/override" }
   },
   definitions: {
@@ -14088,6 +14094,35 @@ function validatePlan(value) {
   return planValidator(value);
 }
 
+// packages/core/src/plan/plan.ts
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+function planApprovalHash(plan) {
+  const content = { ...plan };
+  delete content.approved;
+  delete content.approvedBy;
+  delete content.approvedAt;
+  delete content.approvalHash;
+  return createHash("sha256").update(canonicalJson(content)).digest("hex");
+}
+function isPlanApprovalHashValid(plan) {
+  return Boolean(plan.approvalHash) && planApprovalHash(plan) === plan.approvalHash;
+}
+function assertPlanApprovalHash(plan) {
+  if (!isPlanApprovalHashValid(plan)) {
+    throw new Error(
+      "Plan changed since approval. Review and approve the plan again."
+    );
+  }
+}
+
 // packages/core/src/declarative-agent/declarative-agent.ts
 var ignoredDirectories = /* @__PURE__ */ new Set([
   ".git",
@@ -14198,7 +14233,7 @@ function manifestTools(value) {
 }
 function stableUuid(namespace, value) {
   const namespaceBytes = Buffer.from(namespace.replaceAll("-", ""), "hex");
-  const bytes = createHash("sha1").update(namespaceBytes).update(value).digest().subarray(0, 16);
+  const bytes = createHash2("sha1").update(namespaceBytes).update(value).digest().subarray(0, 16);
   bytes[6] = bytes[6] & 15 | 80;
   bytes[8] = bytes[8] & 63 | 128;
   const hex = bytes.toString("hex");
@@ -14400,6 +14435,7 @@ async function generateDeclarativeAgent(repoPath, outputPath) {
   if (!plan.approved) {
     throw new Error("Approve plan.json before generating the Copilot agent.");
   }
+  assertPlanApprovalHash(plan);
   if (plan.verdict === "Don't add" && !plan.override?.reason.trim()) {
     throw new Error(`A "Don't add" plan requires an approved override.`);
   }

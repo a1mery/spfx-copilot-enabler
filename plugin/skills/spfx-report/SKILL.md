@@ -1,0 +1,23 @@
+---
+name: spfx-report
+description: Generate the final human-readable and machine-readable workflow report.
+---
+
+# Generate the report
+
+After all attempted stages, ensure the artifact directory contains the
+available workflow artifacts. Record the regression review in
+`regression.json`, unresolved build items as `todos.json`, and the final build
+after generation retries in `final-build.json` with `status`, `exitCode`, and
+`output`. The TODO list must be an array, even when empty.
+
+```sh
+node plugin/skills/spfx-report/scripts/report.mjs \
+  --repo <project-path> --out <artifact-dir>
+```
+
+The report uses the final build result, not just the baseline result. A failed
+final build must produce a failed status rather than `Ready`. Never report a
+passed regression review unless the read-only reviewer completed its
+comparison. This workflow stops at the local build; tenant rendering is out
+of scope.

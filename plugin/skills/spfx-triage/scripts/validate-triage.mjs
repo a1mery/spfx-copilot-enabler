@@ -13345,7 +13345,9 @@ var plan_schema_default = {
         properties: { approved: { const: true } },
         required: ["approved"]
       },
-      then: { required: ["approvedBy", "approvedAt"] }
+      then: {
+        required: ["approvedBy", "approvedAt", "approvalHash"]
+      }
     },
     {
       if: {
@@ -13396,6 +13398,7 @@ var plan_schema_default = {
     approved: { type: "boolean" },
     approvedBy: { type: "string", minLength: 1 },
     approvedAt: { type: "string", format: "date-time" },
+    approvalHash: { type: "string", pattern: "^[a-f0-9]{64}$" },
     override: { $ref: "#/definitions/override" }
   },
   definitions: {

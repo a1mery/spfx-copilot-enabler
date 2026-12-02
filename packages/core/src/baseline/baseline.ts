@@ -3,6 +3,7 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { BaselineArtifact } from "../artifact-types/baseline.js";
+import { assertPlanApprovalHash } from "../plan/plan.js";
 import { validateBaseline, validatePlan } from "../schemas.js";
 
 const execFile = promisify(execFileCallback);
@@ -171,6 +172,7 @@ export async function runBaseline({
       "Baseline requires an approved plan for the requested webpart.",
     );
   }
+  assertPlanApprovalHash(plan);
 
   try {
     await access(join(project, "node_modules"));

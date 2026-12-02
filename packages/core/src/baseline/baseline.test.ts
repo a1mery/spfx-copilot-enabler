@@ -11,6 +11,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, expect, test } from "vitest";
+import type { PlanArtifact } from "../artifact-types/plan.js";
+import { planApprovalHash } from "../plan/plan.js";
 import { runBaseline } from "./baseline.js";
 
 const execFile = promisify(execFileCallback);
@@ -67,41 +69,40 @@ async function baselineOptions(
 ): Promise<{ repo: string; out: string; webpart: string }> {
   const out = await mkdtemp(join(tmpdir(), "spfx-baseline-output-"));
   temporaryRoots.push(out);
-  await writeFile(
-    join(out, "plan.json"),
-    JSON.stringify({
-      schemaVersion: "1.0.0",
-      webpart,
-      verdict: "Add Copilot UX",
-      tools: [
-        {
-          name: "sampleTool",
-          description: "Test tool",
-          inputSchema: { type: "object", properties: {} },
-          displayModes: ["inline"],
-        },
-      ],
-      propertyMapping: [],
-      displayModeMapping: { Compact: "Inline", Full: "Full screen" },
-      agent: {
-        displayName: "Sample",
-        shortDescription: "A sample agent.",
-        fullDescription: "A sample agent for the selected webpart.",
-        conversationStarters: [{ title: "Get started", text: "Help me." }],
-        contactEmail: "maintainer@sample.test",
+  const plan: PlanArtifact = {
+    schemaVersion: "1.0.0",
+    webpart,
+    verdict: "Add Copilot UX",
+    tools: [
+      {
+        name: "sampleTool",
+        description: "Test tool",
+        inputSchema: { type: "object", properties: {} },
+        displayModes: ["inline"],
       },
-      agentInstructions: [],
-      teamsHostsToRemove: [],
-      filesToMoveToShared: [],
-      approved,
-      ...(approved
-        ? {
-            approvedBy: "baseline-tests@example.invalid",
-            approvedAt: "2026-12-01T00:00:00.000Z",
-          }
-        : {}),
-    }),
-  );
+    ],
+    propertyMapping: [],
+    displayModeMapping: { Compact: "Inline", Full: "Full screen" },
+    agent: {
+      displayName: "Sample",
+      shortDescription: "A sample agent.",
+      fullDescription: "A sample agent for the selected webpart.",
+      conversationStarters: [{ title: "Get started", text: "Help me." }],
+      contactEmail: "maintainer@sample.test",
+    },
+    agentInstructions: [],
+    teamsHostsToRemove: [],
+    filesToMoveToShared: [],
+    approved,
+    ...(approved
+      ? {
+          approvedBy: "baseline-tests@example.invalid",
+          approvedAt: "2026-12-01T00:00:00.000Z",
+        }
+      : {}),
+  };
+  if (approved) plan.approvalHash = planApprovalHash(plan);
+  await writeFile(join(out, "plan.json"), JSON.stringify(plan));
   return { repo, out, webpart };
 }
 
@@ -126,6 +127,7 @@ test("creates the alias branch and runs build and tests with bounded output", as
   expect(artifact.webpart).toBe("PersonalLinksWebPart");
   expect(artifact.branch).toBe("copilot/personal-links");
   expect(artifact.build).toMatchObject({ status: "passed", exitCode: 0 });
+
   expect(artifact.build.output.split("\n").at(-1)).toBe(root);
   expect(artifact.build.output.split("\n")).not.toContain("build-4");
   expect(artifact.build.output.split("\n")).toContain("build-6");
@@ -145,6 +147,22 @@ test("creates the alias branch and runs build and tests with bounded output", as
   expect(
     (await execFile("git", ["-C", root, "status", "--porcelain"])).stdout,
   ).toBe("");
+});
+
+test("rejects a plan changed since approval before creating a branch", async () => {
+  const root = await createRepo("console.log('build');");
+  const options = await baselineOptions(root, "PersonalLinksWebPart");
+  const planPath = join(options.out, "plan.json");
+  const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
+  plan.agentInstructions = ["Changed after approval."];
+  await writeFile(planPath, JSON.stringify(plan));
+
+  await expect(runBaseline(options)).rejects.toThrow(
+    "Plan changed since approval",
+  );
+  await expect(
+    execFile("git", ["-C", root, "branch", "--show-current"]),
+  ).resolves.toMatchObject({ stdout: "main\n" });
 });
 
 test("records build failures without running tests or changing solution files", async () => {

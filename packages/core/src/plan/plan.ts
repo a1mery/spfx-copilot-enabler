@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AnalysisArtifact } from "../artifact-types/analysis.js";
 import type { DetectArtifact } from "../artifact-types/detect.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
@@ -232,6 +233,42 @@ export function assertValidPlan(
   }
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+export function planApprovalHash(plan: PlanArtifact): string {
+  const content: Record<string, unknown> = { ...plan };
+  delete content.approved;
+  delete content.approvedBy;
+  delete content.approvedAt;
+  delete content.approvalHash;
+  return createHash("sha256").update(canonicalJson(content)).digest("hex");
+}
+
+export function isPlanApprovalHashValid(plan: PlanArtifact): boolean {
+  return (
+    Boolean(plan.approvalHash) && planApprovalHash(plan) === plan.approvalHash
+  );
+}
+
+export function assertPlanApprovalHash(plan: PlanArtifact): void {
+  if (!isPlanApprovalHashValid(plan)) {
+    throw new Error(
+      "Plan changed since approval. Review and approve the plan again.",
+    );
+  }
+}
+
 export function approvePlan(
   plan: unknown,
   triage: unknown,
@@ -244,11 +281,15 @@ export function approvePlan(
   if (!approvedBy.trim()) {
     throw new Error("Provide a non-empty approver identity.");
   }
-  const approved: PlanArtifact = {
+  const approval: PlanArtifact = {
     ...plan,
     approved: true,
     approvedBy: approvedBy.trim(),
     approvedAt: approvedAt.toISOString(),
+  };
+  const approved: PlanArtifact = {
+    ...approval,
+    approvalHash: planApprovalHash(approval),
   };
   if (!validatePlan(approved)) {
     throw new Error("Approved plan artifact does not match its schema.");

@@ -11,6 +11,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test, vi } from "vitest";
+import type { PlanArtifact } from "../artifact-types/plan.js";
+import { planApprovalHash } from "../plan/plan.js";
 import { generateCopilotComponent } from "./generate.js";
 import { runGenerateCommand } from "./cli.js";
 import { propertiesSource } from "./templates/properties.js";
@@ -258,6 +260,7 @@ test("generates independent tool schemas and applies the four mapping categories
       evidence,
     },
   ];
+  plan.approvalHash = planApprovalHash(plan as PlanArtifact);
   await writeFile(planPath, JSON.stringify(plan));
   await generateCopilotComponent(root, join(root, "expected"));
   const directory = join(root, "src/copilotComponents/personalLinks");
@@ -299,6 +302,7 @@ test("rejects unapproved, unsupported and unsafe inputs before writing", async (
   ).rejects.toThrow("Approve");
   plan.approved = true;
   plan.tools[0].inputSchema = { type: "object", oneOf: [] };
+  plan.approvalHash = planApprovalHash(plan as PlanArtifact);
   await writeFile(planPath, JSON.stringify(plan));
   await expect(
     generateCopilotComponent(root, join(root, "expected")),
@@ -323,6 +327,26 @@ test("rejects unapproved, unsupported and unsafe inputs before writing", async (
       },
     ]),
   ).toThrow("Unsafe");
+});
+
+test("rejects a plan changed since approval before writing", async () => {
+  const root = await setup();
+  const planPath = join(root, "expected/plan.json");
+  const plan = JSON.parse(await readFile(planPath, "utf8"));
+  plan.agentInstructions = ["Changed after approval."];
+  await writeFile(planPath, JSON.stringify(plan));
+
+  await expect(
+    generateCopilotComponent(root, join(root, "expected")),
+  ).rejects.toThrow("Plan changed since approval");
+  await expect(
+    readFile(
+      join(
+        root,
+        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx",
+      ),
+    ),
+  ).rejects.toThrow();
 });
 
 test("refuses to write through a symlink", async () => {
@@ -360,6 +384,7 @@ test("rejects conflicting tool input types before writing", async () => {
       displayModes: ["inline"],
     },
   ];
+  plan.approvalHash = planApprovalHash(plan as PlanArtifact);
   await writeFile(path, JSON.stringify(plan));
   await expect(
     generateCopilotComponent(root, join(root, "expected")),

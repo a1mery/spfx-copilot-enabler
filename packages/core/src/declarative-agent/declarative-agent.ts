@@ -14,6 +14,7 @@ import { Ajv } from "ajv";
 import addFormatsModule from "ajv-formats";
 import copilotArtifactsSchema from "../../../../schemas/copilot-artifacts.schema.json" with { type: "json" };
 import type { PlanArtifact } from "../artifact-types/plan.js";
+import { assertPlanApprovalHash } from "../plan/plan.js";
 import { validatePlan } from "../schemas.js";
 
 type JsonRecord = Record<string, unknown>;
@@ -407,6 +408,7 @@ export async function generateDeclarativeAgent(
   if (!plan.approved) {
     throw new Error("Approve plan.json before generating the Copilot agent.");
   }
+  assertPlanApprovalHash(plan);
   if (plan.verdict === "Don't add" && !plan.override?.reason.trim()) {
     throw new Error('A "Don\'t add" plan requires an approved override.');
   }

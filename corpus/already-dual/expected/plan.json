@@ -45,5 +45,6 @@
   "filesToMoveToShared": [],
   "approved": true,
   "approvedBy": "corpus-ci",
-  "approvedAt": "2026-12-01T00:00:00Z"
+  "approvedAt": "2026-12-01T00:00:00Z",
+  "approvalHash": "3b16d9fe69fa6ea628a545e5ef8a32e21ad29fc513f697f6e9f74d765cf517ae"
 }

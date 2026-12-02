@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import type { PlanArtifact } from "../artifact-types/plan.js";
+import { planApprovalHash } from "../plan/plan.js";
 import { generateDeclarativeAgent } from "./declarative-agent.js";
 
 const temporaryDirectories: string[] = [];
@@ -60,42 +61,41 @@ async function fixture(toolName = "getItems"): Promise<{
       },
     }),
   );
-  await writeFile(
-    join(output, "plan.json"),
-    JSON.stringify({
-      schemaVersion: "1.0.0",
-      webpart: "sample",
-      verdict: "Add Copilot UX",
-      tools: [
-        {
-          name: "getItems",
-          description: "Retrieve sample items.",
-          inputSchema: { type: "object", properties: {} },
-          displayModes: ["inline"],
-        },
+  const plan: PlanArtifact = {
+    schemaVersion: "1.0.0",
+    webpart: "sample",
+    verdict: "Add Copilot UX",
+    tools: [
+      {
+        name: "getItems",
+        description: "Retrieve sample items.",
+        inputSchema: { type: "object", properties: {} },
+        displayModes: ["inline"],
+      },
+    ],
+    propertyMapping: [],
+    displayModeMapping: {
+      Compact: "Inline Copilot and default webpart",
+      Full: "Full screen Copilot and full-width webpart",
+    },
+    agent: {
+      displayName: "Sample Agent",
+      shortDescription: "A sample agent to help with sample items.",
+      fullDescription: "Help the user retrieve and review sample items.",
+      conversationStarters: [
+        { title: "Get started", text: "Help me with sample items." },
       ],
-      propertyMapping: [],
-      displayModeMapping: {
-        Compact: "Inline Copilot and default webpart",
-        Full: "Full screen Copilot and full-width webpart",
-      },
-      agent: {
-        displayName: "Sample Agent",
-        shortDescription: "A sample agent to help with sample items.",
-        fullDescription: "Help the user retrieve and review sample items.",
-        conversationStarters: [
-          { title: "Get started", text: "Help me with sample items." },
-        ],
-        contactEmail: "maintainer@sample.test",
-      },
-      agentInstructions: ["Use the sample tool to retrieve the items."],
-      teamsHostsToRemove: ["TeamsTab"],
-      filesToMoveToShared: [],
-      approved: true,
-      approvedBy: "test",
-      approvedAt: "2026-12-01T00:00:00Z",
-    } satisfies PlanArtifact),
-  );
+      contactEmail: "maintainer@sample.test",
+    },
+    agentInstructions: ["Use the sample tool to retrieve the items."],
+    teamsHostsToRemove: ["TeamsTab"],
+    filesToMoveToShared: [],
+    approved: true,
+    approvedBy: "test",
+    approvedAt: "2026-12-01T00:00:00Z",
+  };
+  plan.approvalHash = planApprovalHash(plan);
+  await writeFile(join(output, "plan.json"), JSON.stringify(plan));
   return { repo, output };
 }
 
@@ -237,7 +237,7 @@ test("requires complete solution developer metadata", async () => {
   );
 });
 
-test("leaves Teams hosts unchanged when the plan confirms no removals", async () => {
+test("rejects a changed plan before modifying Teams hosts", async () => {
   const { repo, output } = await fixture();
   const planPath = join(output, "plan.json");
   const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
@@ -249,7 +249,9 @@ test("leaves Teams hosts unchanged when the plan confirms no removals", async ()
     "src/webparts/sample/SampleWebPart.manifest.json",
   );
   const before = await readFile(manifestPath, "utf8");
-  await generateDeclarativeAgent(repo, output);
+  await expect(generateDeclarativeAgent(repo, output)).rejects.toThrow(
+    "Plan changed since approval",
+  );
 
   await expect(readFile(manifestPath, "utf8")).resolves.toBe(before);
 });

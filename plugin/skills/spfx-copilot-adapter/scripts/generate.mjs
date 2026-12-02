@@ -13061,6 +13061,9 @@ var generated_project_schema_default = {
   }
 };
 
+// packages/core/src/plan/plan.ts
+import { createHash } from "node:crypto";
+
 // packages/core/src/schemas.ts
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist(), 1);
@@ -13453,7 +13456,9 @@ var plan_schema_default = {
         properties: { approved: { const: true } },
         required: ["approved"]
       },
-      then: { required: ["approvedBy", "approvedAt"] }
+      then: {
+        required: ["approvedBy", "approvedAt", "approvalHash"]
+      }
     },
     {
       if: {
@@ -13504,6 +13509,7 @@ var plan_schema_default = {
     approved: { type: "boolean" },
     approvedBy: { type: "string", minLength: 1 },
     approvedAt: { type: "string", format: "date-time" },
+    approvalHash: { type: "string", pattern: "^[a-f0-9]{64}$" },
     override: { $ref: "#/definitions/override" }
   },
   definitions: {
@@ -13976,6 +13982,35 @@ function validatePlan(value) {
   return planValidator(value);
 }
 
+// packages/core/src/plan/plan.ts
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+function planApprovalHash(plan) {
+  const content = { ...plan };
+  delete content.approved;
+  delete content.approvedBy;
+  delete content.approvedAt;
+  delete content.approvalHash;
+  return createHash("sha256").update(canonicalJson(content)).digest("hex");
+}
+function isPlanApprovalHashValid(plan) {
+  return Boolean(plan.approvalHash) && planApprovalHash(plan) === plan.approvalHash;
+}
+function assertPlanApprovalHash(plan) {
+  if (!isPlanApprovalHashValid(plan)) {
+    throw new Error(
+      "Plan changed since approval. Review and approve the plan again."
+    );
+  }
+}
+
 // packages/core/src/generate/templates/adapter.ts
 function adapterSource(name, mappings, themeProvider) {
   const bindings = mappings.flatMap(({ property, category, mapping }) => {
@@ -14212,6 +14247,7 @@ async function generateCopilotComponent(repoPath, outPath) {
     throw new Error(
       "Approve plan.json before generating the Copilot component."
     );
+  assertPlanApprovalHash(plan);
   if (plan.verdict === "Don't add" && !plan.override?.reason.trim())
     throw new Error("An approved override is required.");
   if (!plan.tools.length || new Set(plan.tools.map((tool) => tool.name)).size !== plan.tools.length)

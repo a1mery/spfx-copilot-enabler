@@ -10,6 +10,7 @@ import type {
 } from "../artifact-types/report.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
+import { planApprovalHash } from "../plan/plan.js";
 import { validateReport } from "../schemas.js";
 import { createReport, renderReport, type ReportInput } from "./report.js";
 
@@ -109,6 +110,7 @@ const plan: PlanArtifact = {
   approvedBy: "reviewer",
   approvedAt: "2026-11-30T12:00:00Z",
 };
+plan.approvalHash = planApprovalHash(plan);
 
 const passedBaseline: BaselineArtifact = {
   schemaVersion: "1.0.0",
@@ -245,6 +247,26 @@ test("final build failure is Failed at Generate report snapshot", () => {
   expect(report.status).toBe("Failed at Generate");
   expect(report.buildStatus).toBe("Failed");
   expect(snapshot(report)).toMatchSnapshot();
+});
+
+test("changed plan approval prevents a Ready report", () => {
+  const changedPlan = {
+    ...plan,
+    agentInstructions: ["Changed after approval."],
+  };
+  const report = createReport({
+    detect,
+    analysis,
+    triage: triage("Add Copilot UX"),
+    plan: changedPlan,
+    baseline: passedBaseline,
+    regressionCheck: { status: "Passed", behaviorChanges: [] },
+    commits: generatedCommits(),
+    finalBuild: { status: "passed", exitCode: 0, output: "Build passed." },
+  });
+
+  expect(report.status).toBe("Failed at Plan");
+  expect(validateReport(report)).toBe(true);
 });
 
 test("partial report leaves score and effort unavailable and preserves tool modes", () => {

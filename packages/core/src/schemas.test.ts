@@ -161,6 +161,7 @@ const examples: {
       approved: true,
       approvedBy: "reviewer@example.com",
       approvedAt: "2026-11-30T12:00:00Z",
+      approvalHash: "0".repeat(64),
       override: { reason: "User explicitly approved the plan." },
     },
   },
@@ -270,6 +271,14 @@ test("plan rejects approval without an approval timestamp", () => {
     Object.entries(plan.valid).filter(([key]) => key !== "approvedAt"),
   );
   expect(plan.validate(missingTimestamp)).toBe(false);
+});
+
+test("plan rejects approval without a content hash", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const missingHash = Object.fromEntries(
+    Object.entries(plan.valid).filter(([key]) => key !== "approvalHash"),
+  );
+  expect(plan.validate(missingHash)).toBe(false);
 });
 
 test("plan constrains agent descriptions, conversation starters, and email", () => {

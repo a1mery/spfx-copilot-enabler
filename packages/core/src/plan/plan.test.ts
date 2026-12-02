@@ -8,7 +8,13 @@ import type { PlanArtifact } from "../artifact-types/plan.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
 import { validatePlan } from "../schemas.js";
 import { runPlanCommand } from "./cli.js";
-import { approvePlan, assertValidPlan, initializePlan } from "./plan.js";
+import {
+  approvePlan,
+  assertPlanApprovalHash,
+  assertValidPlan,
+  initializePlan,
+  planApprovalHash,
+} from "./plan.js";
 
 const evidence: [Evidence, ...Evidence[]] = [
   {
@@ -265,7 +271,18 @@ test("approves only valid plans and requires a Don't add override", () => {
     approvedBy: "Reviewer",
     approvedAt: timestamp.toISOString(),
   });
+  expect(approved.approvalHash).toBe(planApprovalHash(approved));
   expect(validatePlan(approved)).toBe(true);
+  expect(() =>
+    assertPlanApprovalHash({ ...approved, agentInstructions: ["Changed."] }),
+  ).toThrow("Plan changed since approval");
+  expect(() =>
+    assertPlanApprovalHash({
+      ...approved,
+      approvedBy: "Another reviewer",
+      approvedAt: "2026-12-02T00:00:00.000Z",
+    }),
+  ).not.toThrow();
 
   const dontAdd = createPlan("Don't add");
   expect(validatePlan(dontAdd)).toBe(true);
@@ -277,6 +294,7 @@ test("approves only valid plans and requires a Don't add override", () => {
   dontAdd.approved = true;
   dontAdd.approvedBy = "Reviewer";
   dontAdd.approvedAt = "2026-12-01T12:00:00.000Z";
+  dontAdd.approvalHash = "0".repeat(64);
   expect(validatePlan(dontAdd)).toBe(true);
   expect(() =>
     assertValidPlan(dontAdd, triage("Don't add"), analysis, detect),

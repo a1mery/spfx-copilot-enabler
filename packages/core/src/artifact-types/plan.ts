@@ -18,6 +18,7 @@ export type PlanArtifact = {
   approved: boolean;
   approvedBy?: string;
   approvedAt?: string;
+  approvalHash?: string;
   override?: Override;
 };
 
