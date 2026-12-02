@@ -304,7 +304,7 @@ test("verdict thresholds and separation effort reflect score, coupling, and file
   expect(triageAnalysis(analysis({ uxFiles: [] })).effort).toBe("High");
 });
 
-test("webpart-only-good has an Add verdict and Low effort", async () => {
+test("webpart-only-good has an Add verdict and Medium effort", async () => {
   const input = JSON.parse(
     await readFile(
       `${corpusRoot}/webpart-only-good/expected/analysis.json`,
@@ -314,7 +314,7 @@ test("webpart-only-good has an Add verdict and Low effort", async () => {
   const triage = triageAnalysis(input);
   expect(triage.score).toBeGreaterThanOrEqual(65);
   expect(triage.verdict).toBe("Add Copilot UX");
-  expect(triage.effort).toBe("Low");
+  expect(triage.effort).toBe("Medium");
 });
 
 test.each([

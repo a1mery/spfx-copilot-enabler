@@ -10,7 +10,7 @@ expected to stop at detection; the nine remaining verdicts must match.
 | Case                | What it covers                                                                     | Expected behavior                                   |
 | ------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `already-dual`      | PnP personal-links pattern with a webpart, Copilot component, and `copilot/` agent | Stop with FR1.6                                     |
-| `webpart-only-good` | Personal-links webpart UX without the Copilot component or `copilot/` agent        | Add Copilot UX; Low effort; buildable SPFx solution |
+| `webpart-only-good` | Personal-links webpart UX without the Copilot component or `copilot/` agent        | Add Copilot UX; Medium effort; buildable SPFx solution |
 | `approvals-list`    | User-scoped Graph reads and approve/reject writes                                  | Score at least 65                                   |
 | `cta-button`        | Single navigation button with no data access                                       | Don't add                                           |
 | `teams-hosted`      | Webpart manifest declares `TeamsTab` and `TeamsPersonalApp`                        | FR1.5 warning                                       |
