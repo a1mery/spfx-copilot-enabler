@@ -1,5 +1,13 @@
 import { execFile as execFileCallback } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -129,6 +137,28 @@ test("adds artifact output to local excludes and ignores it on subsequent detect
     readFile(join(repo, ".gitignore"), "utf8"),
   ).resolves.not.toContain(".spfx-copilot");
 });
+
+test.each(["tracked", "untracked"])(
+  "rejects %s symlinks in the artifact directory",
+  async (state) => {
+    const repo = await cleanCorpusCopy("webpart-only-good");
+    const sentinel = join(await temporaryDirectory(), "outside.txt");
+    await writeFile(sentinel, "keep this file unchanged");
+    const artifactDirectory = join(repo, ".spfx-copilot");
+    await mkdir(artifactDirectory);
+    await symlink(sentinel, join(artifactDirectory, "detect.json"));
+    if (state === "tracked") {
+      await commitChanges(repo, "add artifact symlink");
+    }
+
+    await expect(detectProject({ repo })).rejects.toThrow(
+      "must not contain tracked files or symbolic links",
+    );
+    await expect(readFile(sentinel, "utf8")).resolves.toBe(
+      "keep this file unchanged",
+    );
+  },
+);
 
 test("accepts an SPFx project in a clean subfolder when the parent has unrelated changes", async () => {
   const root = await temporaryDirectory();
