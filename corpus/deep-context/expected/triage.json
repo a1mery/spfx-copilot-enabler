@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "webpart": "DeepContextWebPart",
   "rubricVersion": "v1",
-  "score": 5,
+  "score": 15,
   "effort": "High",
   "verdict": "Don't add",
   "reasons": [
@@ -52,18 +52,6 @@
           "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
           "startLine": 25,
           "endLine": 25
-        }
-      ]
-    },
-    {
-      "signal": "Direct DOM manipulation, jQuery, iframe embeds",
-      "points": -10,
-      "description": "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
-      "evidence": [
-        {
-          "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
-          "startLine": 38,
-          "endLine": 38
         }
       ]
     }

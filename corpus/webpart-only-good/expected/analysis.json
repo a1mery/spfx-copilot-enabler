@@ -278,6 +278,7 @@
     {
       "kind": "context",
       "depth": 3,
+      "uxDepth": 0,
       "evidence": [
         {
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
@@ -304,6 +305,7 @@
     {
       "kind": "domElement",
       "depth": 2,
+      "uxDepth": 0,
       "evidence": [
         {
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
@@ -320,6 +322,7 @@
     {
       "kind": "pageContext",
       "depth": 2,
+      "uxDepth": 0,
       "evidence": [
         {
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
@@ -347,6 +350,7 @@
     {
       "kind": "document",
       "depth": 2,
+      "uxDepth": 1,
       "evidence": [
         {
           "file": "src/shared/components/PersonalLinksApp.tsx",
@@ -448,6 +452,17 @@
           "startLine": 111,
           "endLine": 111
         },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 52,
+          "endLine": 52
+        }
+      ]
+    },
+    {
+      "kind": "domManipulation",
+      "depth": 0,
+      "evidence": [
         {
           "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
           "startLine": 52,

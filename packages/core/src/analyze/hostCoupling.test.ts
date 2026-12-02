@@ -158,6 +158,71 @@ test("does not treat a host value used only inside a callback as a passed value"
   ).toBe(0);
 });
 
+test("distinguishes webpart-only coupling from context passed to UX", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() {
+        const service = createService(this.context);
+        return <App service={service} mode={this.displayMode} />;
+      }
+    }
+    function App({ service, mode }) { return <div>{mode}</div>; }
+  `);
+  expect(
+    analysis.hostCoupling.find(({ kind }) => kind === "context"),
+  ).toMatchObject({
+    depth: 1,
+    uxDepth: 0,
+  });
+  expect(
+    analysis.hostCoupling.find(({ kind }) => kind === "displayMode"),
+  ).toMatchObject({
+    depth: 1,
+    uxDepth: 1,
+  });
+});
+
+test.each([
+  "ReactDOM.render(element, this.domElement);",
+  "createRoot(this.domElement);",
+  "ReactDOM.unmountComponentAtNode(this.domElement);",
+  "window.addEventListener('resize', handler); window.removeEventListener('resize', handler);",
+])(
+  "does not classify React mounting or window listeners as DOM manipulation: %s",
+  async (statement) => {
+    const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { ${statement} }
+    }
+  `);
+    expect(
+      analysis.hostCoupling.some(({ kind }) => kind === "domManipulation"),
+    ).toBe(false);
+  },
+);
+
+test.each([
+  "this.domElement.innerHTML = html;",
+  "this.domElement.appendChild(element);",
+  "document.querySelector('.item');",
+  "window.document.querySelector('.item');",
+  "document.getElementById('item');",
+  "document.createElement('iframe');",
+  "element.outerHTML = html;",
+  "const frame = <iframe />;",
+  "React.createElement('iframe', {});",
+  "someObject.render(element, this.domElement);",
+])("identifies DOM manipulation: %s", async (statement) => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { ${statement} }
+    }
+  `);
+  expect(
+    analysis.hostCoupling.some(({ kind }) => kind === "domManipulation"),
+  ).toBe(true);
+});
+
 test("maps imported shared UX separately from webpart, manifest, and loc files", async () => {
   const analysis = await analyzeProject({
     repo: `${corpusRoot}/webpart-only-good`,

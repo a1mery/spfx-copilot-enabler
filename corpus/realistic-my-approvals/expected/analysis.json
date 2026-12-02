@@ -121,6 +121,7 @@
     {
       "kind": "context",
       "depth": 1,
+      "uxDepth": 0,
       "evidence": [
         {
           "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
@@ -143,6 +144,7 @@
     {
       "kind": "displayMode",
       "depth": 2,
+      "uxDepth": 1,
       "evidence": [
         {
           "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
@@ -159,6 +161,7 @@
     {
       "kind": "pageContext",
       "depth": 1,
+      "uxDepth": 0,
       "evidence": [
         {
           "file": "src/webparts/myApprovals/services/HttpClientService.ts",
@@ -170,11 +173,24 @@
     {
       "kind": "window",
       "depth": 0,
+      "uxDepth": 1,
       "evidence": [
         {
           "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
           "startLine": 41,
           "endLine": 41
+        }
+      ]
+    },
+    {
+      "kind": "contextService",
+      "depth": 1,
+      "uxDepth": 1,
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 24,
+          "endLine": 24
         }
       ]
     }

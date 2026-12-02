@@ -153,7 +153,7 @@ test("applies detected signals with evidence and clamps its score", () => {
   ).toBe(0);
   const directMutation = triageAnalysis(
     analysis({
-      hostCoupling: [{ kind: "domElement", depth: 0, evidence }],
+      hostCoupling: [{ kind: "domManipulation", depth: 0, evidence }],
     }),
   );
   expect(
@@ -304,7 +304,7 @@ test("verdict thresholds and separation effort reflect score, coupling, and file
   expect(triageAnalysis(analysis({ uxFiles: [] })).effort).toBe("High");
 });
 
-test("webpart-only-good has an Add verdict and Medium effort", async () => {
+test("webpart-only-good has an Add verdict and Low effort", async () => {
   const input = JSON.parse(
     await readFile(
       `${corpusRoot}/webpart-only-good/expected/analysis.json`,
@@ -314,7 +314,57 @@ test("webpart-only-good has an Add verdict and Medium effort", async () => {
   const triage = triageAnalysis(input);
   expect(triage.score).toBeGreaterThanOrEqual(65);
   expect(triage.verdict).toBe("Add Copilot UX");
-  expect(triage.effort).toBe("Medium");
+  expect(triage.effort).toBe("Low");
+});
+
+test("effort excludes adapter-only depth but counts context-dependent UX services", () => {
+  const adapter = {
+    kind: "context",
+    depth: 4,
+    uxDepth: 0,
+    evidence,
+  };
+  expect(triageAnalysis(analysis({ hostCoupling: [adapter] })).effort).toBe(
+    "Low",
+  );
+  expect(
+    triageAnalysis(
+      analysis({
+        hostCoupling: [
+          adapter,
+          { kind: "contextService", depth: 0, uxDepth: 1, evidence },
+        ],
+      }),
+    ).effort,
+  ).toBe("Medium");
+});
+
+test("My Approvals scores 75 with Medium effort", async () => {
+  const input = JSON.parse(
+    await readFile(
+      `${corpusRoot}/realistic-my-approvals/expected/analysis.json`,
+      "utf8",
+    ),
+  ) as AnalysisArtifact;
+  expect(triageAnalysis(input)).toMatchObject({
+    score: 75,
+    effort: "Medium",
+    verdict: "Add Copilot UX",
+  });
+  expect(input.hostCoupling).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ kind: "contextService", uxDepth: 1 }),
+      expect.objectContaining({ kind: "displayMode", uxDepth: 1 }),
+    ]),
+  );
+  expect(
+    triageAnalysis({
+      ...input,
+      hostCoupling: input.hostCoupling.filter(
+        ({ kind }) => kind !== "displayMode",
+      ),
+    }).effort,
+  ).toBe("Medium");
 });
 
 test.each([

@@ -9,6 +9,7 @@
     {
       "kind": "context",
       "depth": 4,
+      "uxDepth": 4,
       "evidence": [
         {
           "file": "src/webparts/deepContext/DeepContextWebPart.tsx",
@@ -36,6 +37,7 @@
     {
       "kind": "displayMode",
       "depth": 4,
+      "uxDepth": 4,
       "evidence": [
         {
           "file": "src/webparts/deepContext/DeepContextWebPart.tsx",

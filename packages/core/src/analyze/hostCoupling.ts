@@ -17,7 +17,9 @@ type HostSignal =
   | "pageContext"
   | "window"
   | "document"
-  | "jQuery";
+  | "jQuery"
+  | "domManipulation"
+  | "contextService";
 
 type HostAnalysis = Pick<
   AnalysisArtifact,
@@ -59,6 +61,8 @@ const hostSignals: HostSignal[] = [
   "window",
   "document",
   "jQuery",
+  "domManipulation",
+  "contextService",
 ];
 const ignoredDirectories = new Set([
   ".git",
@@ -321,7 +325,9 @@ function hostFindings(
   const spreads: SpreadFlow[] = [];
   const hosts = new Map<HostSignal, Evidence[]>();
   const hostRoots = new Map<HostSignal, Set<string>>();
+  const uxRoots = new Map<HostSignal, Set<string>>();
   const depths = new Map<HostSignal, number>();
+  const uxDepths = new Map<HostSignal, number>();
   const addHost = (signal: HostSignal, evidence: Evidence): void => {
     const findings = hosts.get(signal) ?? [];
     findings.push(evidence);
@@ -357,6 +363,29 @@ function hostFindings(
     collect(source.node);
 
     const visitSignals = (node: ts.Node): void => {
+      if (
+        ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+          node.tagName.getText(source.node).toLowerCase() === "iframe") ||
+        (ts.isCallExpression(node) &&
+          /(?:^|\.)createElement$/.test(node.expression.getText(source.node)) &&
+          node.arguments[0] &&
+          ts.isStringLiteralLike(node.arguments[0]) &&
+          node.arguments[0].text.toLowerCase() === "iframe")
+      ) {
+        addHost("domManipulation", evidenceFor(repo, source, node));
+      }
+      if (
+        source.path !== webpart.path &&
+        ts.isParameter(node) &&
+        node.type &&
+        /\b(?:WebPartContext|BaseComponentContext)\b/.test(
+          node.type.getText(source.node),
+        )
+      ) {
+        addHost("contextService", evidenceFor(repo, source, node));
+        depths.set("contextService", 1);
+        uxDepths.set("contextService", 1);
+      }
       if (ts.isPropertyAccessExpression(node)) {
         const member = node.name.text;
         if (
@@ -367,8 +396,28 @@ function hostFindings(
         if (
           member === "domElement" &&
           node.expression.kind === ts.SyntaxKind.ThisKeyword
-        )
+        ) {
           addHost("domElement", evidenceFor(repo, source, node));
+          const parent = node.parent;
+          const method =
+            ts.isCallExpression(parent) &&
+            parent.expression.getText(source.node);
+          const index = ts.isCallExpression(parent)
+            ? parent.arguments.indexOf(node)
+            : -1;
+          const mount =
+            source.path === webpart.path &&
+            ((index === 0 &&
+              /(?:^|\.)(?:createRoot|unmountComponentAtNode)$/.test(
+                method || "",
+              )) ||
+              (index === 1 &&
+                /^(?:render|ReactDOM\.render|ReactDom\.render)$/.test(
+                  method || "",
+                )));
+          if (!mount)
+            addHost("domManipulation", evidenceFor(repo, source, node));
+        }
         if (
           member === "displayMode" &&
           node.expression.kind === ts.SyntaxKind.ThisKeyword
@@ -380,6 +429,25 @@ function hostFindings(
           addHost("document", evidenceFor(repo, source, node));
         if (/dynamicData/i.test(node.getText(source.node)))
           addHost("dynamicData", evidenceFor(repo, source, node));
+        if (
+          ((member === "innerHTML" || member === "outerHTML") &&
+            ts.isBinaryExpression(node.parent) &&
+            node.parent.left === node &&
+            node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) ||
+          ([
+            "querySelector",
+            "querySelectorAll",
+            "getElementById",
+            "createElement",
+          ].includes(member) &&
+            ((ts.isIdentifier(node.expression) &&
+              node.expression.text === "document") ||
+              (ts.isPropertyAccessExpression(node.expression) &&
+                node.expression.getText(source.node) === "window.document")) &&
+            ts.isCallExpression(node.parent) &&
+            node.parent.expression === node)
+        )
+          addHost("domManipulation", evidenceFor(repo, source, node));
       }
       if (ts.isIdentifier(node)) {
         if (node.text === "window")
@@ -499,8 +567,13 @@ function hostFindings(
       ): void => {
         const references = new Set<string>();
         const signals = new Set<HostSignal>();
+        const directSignals = new Set<HostSignal>();
         const seen = new Set<string>();
-        const inspect = (child: ts.Node, aliasScope: string): void => {
+        const inspect = (
+          child: ts.Node,
+          aliasScope: string,
+          indirect = false,
+        ): void => {
           if (
             ts.isArrowFunction(child) ||
             ts.isFunctionExpression(child) ||
@@ -508,6 +581,12 @@ function hostFindings(
           ) {
             return;
           }
+          const nested =
+            indirect || ts.isCallExpression(child) || ts.isNewExpression(child);
+          const addSignal = (signal: HostSignal, direct = true): void => {
+            signals.add(signal);
+            if (!nested && direct) directSignals.add(signal);
+          };
           if (ts.isExpression(child)) {
             const reference = propReference(child);
             if (reference) {
@@ -520,7 +599,7 @@ function hostFindings(
                 seen.add(key);
                 // Class fields may be assigned in another method.
                 const initializerScope = aliasScopes.get(key) ?? aliasScope;
-                inspect(initializer, initializerScope);
+                inspect(initializer, initializerScope, nested);
               }
             }
             if (
@@ -530,36 +609,52 @@ function hostFindings(
                 child.name.text === "ownerDocument" ||
                 /dynamicData/i.test(child.name.text))
             ) {
-              for (const signal of signalInExpression(child))
-                signals.add(signal);
+              for (const signal of signalInExpression(child)) {
+                const isLeaf =
+                  !ts.isPropertyAccessExpression(child.parent) ||
+                  child.parent.expression !== child;
+                const member = child.name.text;
+                const direct =
+                  isLeaf &&
+                  (signal === "context"
+                    ? member === "context"
+                    : signal === "domElement"
+                      ? member === "domElement"
+                      : signal === "pageContext"
+                        ? member === "pageContext"
+                        : signal === "document"
+                          ? member === "ownerDocument"
+                          : true);
+                addSignal(signal, direct);
+              }
             } else if (
               ts.isIdentifier(child) &&
               (child.text === "window" || child.text === "document")
             ) {
-              signals.add(child.text);
+              addSignal(child.text);
             } else if (
               ts.isIdentifier(child) &&
               /dynamicData/i.test(child.text)
             ) {
-              signals.add("dynamicData");
+              addSignal("dynamicData");
             } else if (
               ts.isCallExpression(child) &&
               ts.isIdentifier(child.expression) &&
               (child.expression.text === "$" ||
                 child.expression.text === "jQuery")
             ) {
-              signals.add("jQuery");
+              addSignal("jQuery");
             }
           }
           if (ts.isPropertyAccessExpression(child)) {
-            inspect(child.expression, aliasScope);
+            inspect(child.expression, aliasScope, nested);
             return;
           }
           if (ts.isPropertyAssignment(child)) {
-            inspect(child.initializer, aliasScope);
+            inspect(child.initializer, aliasScope, nested);
             return;
           }
-          ts.forEachChild(child, (nested) => inspect(nested, aliasScope));
+          ts.forEachChild(child, (item) => inspect(item, aliasScope, nested));
         };
         inspect(expression, expressionScope);
         for (const signal of signals) {
@@ -571,6 +666,11 @@ function hostFindings(
             const roots = hostRoots.get(signal) ?? new Set<string>();
             roots.add(`${target}:${prop}`);
             hostRoots.set(signal, roots);
+          }
+          for (const signal of directSignals) {
+            const roots = uxRoots.get(signal) ?? new Set<string>();
+            roots.add(`${target}:${prop}`);
+            uxRoots.set(signal, roots);
           }
         }
         for (const fromProp of references) {
@@ -754,19 +854,44 @@ function hostFindings(
   }
 
   for (const signal of hosts.keys()) {
-    const follow = (state: string, depth: number, chain: Set<string>): void => {
+    if (
+      hosts
+        .get(signal)
+        ?.some((item) =>
+          reachable.some(
+            (source) =>
+              source.file === item.file &&
+              source.path !== webpart.path &&
+              ["component", "hook"].includes(roleFor(source.path, source)),
+          ),
+        )
+    ) {
+      uxDepths.set(signal, Math.max(uxDepths.get(signal) ?? 0, 1));
+    }
+    const follow = (
+      state: string,
+      depth: number,
+      chain: Set<string>,
+      ux: boolean,
+    ): void => {
       if (chain.has(state)) return;
       depths.set(signal, Math.max(depths.get(signal) ?? 0, depth));
       const [component, prop] = state.split(":");
+      if (ux && component && components.has(component)) {
+        uxDepths.set(signal, Math.max(uxDepths.get(signal) ?? 0, depth));
+      }
       const next = new Set(chain).add(state);
       for (const flow of flows) {
         if (flow.fromComponent !== component || flow.fromProp !== prop)
           continue;
-        follow(`${flow.toComponent}:${flow.toProp}`, depth + 1, next);
+        follow(`${flow.toComponent}:${flow.toProp}`, depth + 1, next, ux);
       }
     };
     for (const root of hostRoots.get(signal) ?? []) {
-      follow(root, 1, new Set());
+      follow(root, 1, new Set(), false);
+    }
+    for (const root of uxRoots.get(signal) ?? []) {
+      follow(root, 1, new Set(), true);
     }
     if (!depths.has(signal)) depths.set(signal, 0);
   }
@@ -786,6 +911,9 @@ function hostFindings(
       {
         kind,
         depth: depths.get(kind) ?? 0,
+        ...(uxDepths.has(kind) || (depths.get(kind) ?? 0) > 0
+          ? { uxDepth: uxDepths.get(kind) ?? 0 }
+          : {}),
         evidence: unique as [Evidence, ...Evidence[]],
       },
     ];

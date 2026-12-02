@@ -32,6 +32,17 @@
           "endLine": 4
         }
       ]
+    },
+    {
+      "kind": "domManipulation",
+      "depth": 0,
+      "evidence": [
+        {
+          "file": "src/webparts/legacyDom/LegacyDomWebPart.ts",
+          "startLine": 6,
+          "endLine": 6
+        }
+      ]
     }
   ],
   "uxFiles": [

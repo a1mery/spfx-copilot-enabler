@@ -46,6 +46,7 @@ const cases = [
   "deep-context",
   "fluent-v8",
   "dom-jquery",
+  "realistic-my-approvals",
 ];
 
 test("each corpus case has SPFx metadata, source, and expected detect output", async () => {

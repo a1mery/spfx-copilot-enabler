@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "webpart": "MyApprovalsWebPart",
   "rubricVersion": "v1",
-  "score": 65,
+  "score": 75,
   "effort": "Medium",
   "verdict": "Add Copilot UX",
   "reasons": [
@@ -92,23 +92,6 @@
           "file": "src/webparts/myApprovals/services/HttpClientService.ts",
           "startLine": 28,
           "endLine": 28
-        }
-      ]
-    },
-    {
-      "signal": "Direct DOM manipulation, jQuery, iframe embeds",
-      "points": -10,
-      "description": "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
-      "evidence": [
-        {
-          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
-          "startLine": 37,
-          "endLine": 37
-        },
-        {
-          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
-          "startLine": 41,
-          "endLine": 41
         }
       ]
     }

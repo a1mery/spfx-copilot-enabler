@@ -9,6 +9,7 @@
     {
       "kind": "window",
       "depth": 0,
+      "uxDepth": 1,
       "evidence": [
         {
           "file": "src/webparts/launchButton/components/LaunchButton.tsx",
