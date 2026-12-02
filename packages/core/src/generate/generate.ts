@@ -80,6 +80,24 @@ export async function generateCopilotComponent(
   const toolInputs = plan.propertyMapping.filter(
     ({ category }) => category === "toolInput",
   );
+  const toolPropertySchemas = new Map<string, string>();
+  for (const { inputSchema } of plan.tools) {
+    if (
+      typeof inputSchema.properties !== "object" ||
+      inputSchema.properties === null ||
+      Array.isArray(inputSchema.properties)
+    )
+      continue;
+    for (const [property, schema] of Object.entries(inputSchema.properties)) {
+      const signature = JSON.stringify(schema);
+      if (
+        toolPropertySchemas.has(property) &&
+        toolPropertySchemas.get(property) !== signature
+      )
+        throw new Error(`Conflicting tool schemas for "${property}".`);
+      toolPropertySchemas.set(property, signature);
+    }
+  }
   for (const { property } of toolInputs) {
     if (
       !plan.tools.some(

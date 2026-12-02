@@ -5,7 +5,8 @@ description: Generate the Copilot component and declarative agent from an approv
 
 # Generate the Copilot component and agent
 
-After shared UX extraction, generate the component scaffold:
+After a successful baseline on the current branch and shared UX extraction,
+generate the component scaffold:
 
 ```sh
 node plugin/skills/spfx-copilot-adapter/scripts/generate.mjs \
@@ -21,8 +22,12 @@ callback construction using the Copilot component's context. Follow
 `corpus/already-dual/src/copilotComponents/personalLinks/` as a reference.
 Check the generated prop mappings against the shared app, supply any
 project-specific size and model-context callbacks, and ensure the host theme
-is applied using the app's theme provider. Register the component and its loc
-resource in the project's build configuration, then build and test.
+is applied using the app's theme provider. Bind any new tool inputs not covered
+by the webpart property mappings to the appropriate shared app props. Ensure
+the target project has compatible `@microsoft/sp-copilot-component`, `zod`
+(with `zod/v3`), and `zod-to-json-schema` dependencies, using its package
+manager if needed. Register the component and its loc resource in the project's
+build configuration, then build and test.
 
 After completing the component, generate the declarative agent:
 

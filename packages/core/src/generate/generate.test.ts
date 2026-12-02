@@ -227,3 +227,33 @@ test("refuses to write through a symlink", async () => {
     generateCopilotComponent(root, join(root, "expected")),
   ).rejects.toThrow("symbolic link");
 });
+
+test("rejects conflicting tool input types before writing", async () => {
+  const root = await setup();
+  const path = join(root, "expected/plan.json");
+  const plan = JSON.parse(await readFile(path, "utf8"));
+  plan.tools = [
+    {
+      name: "a",
+      description: "a",
+      inputSchema: {
+        type: "object",
+        properties: { value: { type: "string" } },
+      },
+      displayModes: ["inline"],
+    },
+    {
+      name: "b",
+      description: "b",
+      inputSchema: {
+        type: "object",
+        properties: { value: { type: "number" } },
+      },
+      displayModes: ["inline"],
+    },
+  ];
+  await writeFile(path, JSON.stringify(plan));
+  await expect(
+    generateCopilotComponent(root, join(root, "expected")),
+  ).rejects.toThrow("Conflicting tool schemas");
+});
