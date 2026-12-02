@@ -141,9 +141,17 @@ function createReason(
 }
 
 function effortFor(analysis: AnalysisArtifact): TriageArtifact["effort"] {
+  const uxPaths = new Set(
+    analysis.uxFiles
+      .filter(({ role }) => ["component", "hook", "service"].includes(role))
+      .map(({ path }) => path),
+  );
   const deepestCoupling = Math.max(
     0,
-    ...analysis.hostCoupling.map(({ depth, uxDepth }) => uxDepth ?? depth),
+    ...analysis.hostCoupling.map(
+      ({ depth, uxDepth, evidence }) =>
+        uxDepth ?? (evidence.some(({ file }) => uxPaths.has(file)) ? depth : 0),
+    ),
   );
   const webpartPaths = new Set(
     analysis.hostFiles

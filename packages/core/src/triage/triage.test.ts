@@ -331,6 +331,25 @@ test("effort excludes adapter-only depth but counts context-dependent UX service
     triageAnalysis(
       analysis({
         hostCoupling: [
+          {
+            kind: "context",
+            depth: 4,
+            evidence: [
+              {
+                file: "src/webparts/sample/SampleWebPart.ts",
+                startLine: 1,
+                endLine: 1,
+              },
+            ],
+          },
+        ],
+      }),
+    ).effort,
+  ).toBe("Low");
+  expect(
+    triageAnalysis(
+      analysis({
+        hostCoupling: [
           adapter,
           { kind: "contextService", depth: 0, uxDepth: 1, evidence },
         ],
