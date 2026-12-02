@@ -164,6 +164,25 @@ function hasJsx(node: ts.Node): boolean {
   return result;
 }
 
+function hasComponentRender(node: ts.Node): boolean {
+  if (hasJsx(node)) return true;
+  let result = false;
+  const visit = (child: ts.Node): void => {
+    if (
+      ts.isCallExpression(child) &&
+      ((ts.isPropertyAccessExpression(child.expression) &&
+        child.expression.name.text === "createElement") ||
+        (ts.isIdentifier(child.expression) &&
+          child.expression.text === "createElement"))
+    ) {
+      result = true;
+    }
+    if (!result) ts.forEachChild(child, visit);
+  };
+  visit(node);
+  return result;
+}
+
 function isReactClass(node: ts.ClassDeclaration): boolean {
   return Boolean(
     node.heritageClauses?.some((clause) =>
@@ -182,31 +201,28 @@ function componentProps(node: ts.Node): Component {
   if (ts.isClassDeclaration(node)) {
     objectProps.add("this.props");
     const visit = (child: ts.Node): void => {
-      if (ts.isJsxAttribute(child) && ts.isIdentifier(child.name)) {
-        const expression = child.initializer;
-        if (
-          expression &&
-          ts.isJsxExpression(expression) &&
-          expression.expression &&
-          ts.isPropertyAccessExpression(expression.expression) &&
-          ts.isPropertyAccessExpression(expression.expression.expression) &&
-          expression.expression.expression.expression.kind ===
-            ts.SyntaxKind.ThisKeyword &&
-          expression.expression.expression.name.text === "props"
-        ) {
-          props.set(
-            `this.props.${expression.expression.name.text}`,
-            child.name.text,
-          );
-        }
+      if (
+        ts.isPropertyAccessExpression(child) &&
+        ts.isPropertyAccessExpression(child.expression) &&
+        child.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+        child.expression.name.text === "props"
+      ) {
+        props.set(`this.props.${child.name.text}`, child.name.text);
       }
       ts.forEachChild(child, visit);
     };
     visit(node);
     return { props, objectProps };
   }
-  const parameter = ts.isFunctionLike(node)
-    ? node.parameters[0]?.name
+  const functionNode =
+    ts.isVariableDeclaration(node) &&
+    node.initializer &&
+    (ts.isArrowFunction(node.initializer) ||
+      ts.isFunctionExpression(node.initializer))
+      ? node.initializer
+      : node;
+  const parameter = ts.isFunctionLike(functionNode)
+    ? functionNode.parameters[0]?.name
     : undefined;
   if (parameter && ts.isObjectBindingPattern(parameter)) {
     for (const element of parameter.elements) {
@@ -226,8 +242,12 @@ function componentProps(node: ts.Node): Component {
       }
       ts.forEachChild(child, visit);
     };
-    if (ts.isFunctionLike(node) && "body" in node && node.body) {
-      visit(node.body as ts.Node);
+    if (
+      ts.isFunctionLike(functionNode) &&
+      "body" in functionNode &&
+      functionNode.body
+    ) {
+      visit(functionNode.body as ts.Node);
     }
   }
   return { props, objectProps };
@@ -235,6 +255,12 @@ function componentProps(node: ts.Node): Component {
 
 function propReference(expression: ts.Expression): string | undefined {
   if (ts.isIdentifier(expression)) return expression.text;
+  if (
+    ts.isPropertyAccessExpression(expression) &&
+    expression.expression.kind === ts.SyntaxKind.ThisKeyword
+  ) {
+    return `this.${expression.name.text}`;
+  }
   if (
     ts.isPropertyAccessExpression(expression) &&
     ts.isPropertyAccessExpression(expression.expression) &&
@@ -302,6 +328,14 @@ function hostFindings(
     hosts.set(signal, findings);
   };
   for (const source of reachable) {
+    const aliases = new Map<string, ts.Expression>();
+    const aliasScopes = new Map<string, string>();
+    const aliasKey = (
+      owner: string | undefined,
+      scope: string,
+      reference: string,
+    ): string =>
+      `${owner ?? ""}:${reference.startsWith("this.") ? "" : scope}:${reference}`;
     const collect = (node: ts.Node): void => {
       const name = componentName(node);
       const functionLike =
@@ -313,8 +347,8 @@ function hostFindings(
       if (
         name &&
         /^[A-Z]/.test(name) &&
-        hasJsx(node) &&
-        (functionLike || reactClass)
+        hasComponentRender(node) &&
+        (functionLike || reactClass || ts.isVariableDeclaration(node))
       ) {
         components.set(name, componentProps(node));
       }
@@ -373,51 +407,267 @@ function hostFindings(
     };
     visitSignals(source.node);
 
+    const collectAliases = (
+      node: ts.Node,
+      owner?: string,
+      scope = "",
+    ): void => {
+      let current = owner;
+      let currentScope = scope;
+      if (ts.isClassDeclaration(node)) {
+        current = node.name?.text;
+        currentScope = "";
+      } else {
+        const name = componentName(node);
+        if (name && components.has(name)) {
+          current = name;
+          currentScope = `${node.pos}`;
+        } else if (
+          ts.isMethodDeclaration(node) ||
+          ts.isConstructorDeclaration(node)
+        ) {
+          currentScope = `${node.pos}`;
+        }
+      }
+      const addAlias = (
+        reference: string,
+        initializer: ts.Expression,
+      ): void => {
+        const key = aliasKey(current, currentScope, reference);
+        aliases.set(key, initializer);
+        aliasScopes.set(key, currentScope);
+      };
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer
+      ) {
+        addAlias(node.name.text, node.initializer);
+      } else if (
+        ts.isPropertyDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer
+      ) {
+        addAlias(`this.${node.name.text}`, node.initializer);
+      } else if (
+        ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      ) {
+        const key = propReference(node.left);
+        if (key) addAlias(key, node.right);
+      }
+      ts.forEachChild(node, (child) =>
+        collectAliases(child, current, currentScope),
+      );
+    };
+    collectAliases(source.node);
+
     const visitJsx = (
       node: ts.Node,
       owner?: string,
       inWebpart = false,
+      scope = "",
     ): void => {
       let current = owner;
       let isWebpart = inWebpart;
+      let currentScope = scope;
       if (ts.isClassDeclaration(node)) {
         current = node.name?.text;
         isWebpart = source.path === webpart.path;
+        currentScope = "";
       } else {
         const name = componentName(node);
         if (name && components.has(name)) {
           current = name;
           isWebpart = false;
+          currentScope = `${node.pos}`;
+        } else if (
+          ts.isMethodDeclaration(node) ||
+          ts.isConstructorDeclaration(node)
+        ) {
+          currentScope = `${node.pos}`;
+        }
+      }
+      const parent = current ? components.get(current) : undefined;
+      const track = (
+        target: string,
+        prop: string,
+        expression: ts.Expression,
+        evidenceNode: ts.Node,
+        serviceArgument = false,
+        expressionScope = currentScope,
+      ): void => {
+        const references = new Set<string>();
+        const signals = new Set<HostSignal>();
+        const seen = new Set<string>();
+        const inspect = (child: ts.Node, aliasScope: string): void => {
+          if (
+            ts.isArrowFunction(child) ||
+            ts.isFunctionExpression(child) ||
+            ts.isFunctionDeclaration(child)
+          ) {
+            return;
+          }
+          if (ts.isExpression(child)) {
+            const reference = propReference(child);
+            if (reference) {
+              if (parent?.props.has(reference)) {
+                references.add(parent.props.get(reference)!);
+              }
+              const key = aliasKey(current, aliasScope, reference);
+              const initializer = aliases.get(key);
+              if (initializer && !seen.has(key)) {
+                seen.add(key);
+                // Class fields may be assigned in another method.
+                const initializerScope = aliasScopes.get(key) ?? aliasScope;
+                inspect(initializer, initializerScope);
+              }
+            }
+            if (
+              ts.isPropertyAccessExpression(child) &&
+              (child.expression.kind === ts.SyntaxKind.ThisKeyword ||
+                child.name.text === "pageContext" ||
+                child.name.text === "ownerDocument" ||
+                /dynamicData/i.test(child.name.text))
+            ) {
+              for (const signal of signalInExpression(child))
+                signals.add(signal);
+            } else if (
+              ts.isIdentifier(child) &&
+              (child.text === "window" || child.text === "document")
+            ) {
+              signals.add(child.text);
+            } else if (
+              ts.isIdentifier(child) &&
+              /dynamicData/i.test(child.text)
+            ) {
+              signals.add("dynamicData");
+            } else if (
+              ts.isCallExpression(child) &&
+              ts.isIdentifier(child.expression) &&
+              (child.expression.text === "$" ||
+                child.expression.text === "jQuery")
+            ) {
+              signals.add("jQuery");
+            }
+          }
+          if (ts.isPropertyAccessExpression(child)) {
+            inspect(child.expression, aliasScope);
+            return;
+          }
+          if (ts.isPropertyAssignment(child)) {
+            inspect(child.initializer, aliasScope);
+            return;
+          }
+          ts.forEachChild(child, (nested) => inspect(nested, aliasScope));
+        };
+        inspect(expression, expressionScope);
+        for (const signal of signals) {
+          depths.set(signal, Math.max(depths.get(signal) ?? 0, 1));
+        }
+        if (serviceArgument) return;
+        if (isWebpart) {
+          for (const signal of signals) {
+            const roots = hostRoots.get(signal) ?? new Set<string>();
+            roots.add(`${target}:${prop}`);
+            hostRoots.set(signal, roots);
+          }
+        }
+        for (const fromProp of references) {
+          flows.push({
+            fromComponent: current!,
+            fromProp,
+            toComponent: target,
+            toProp: prop,
+            evidence: evidenceFor(repo, source, evidenceNode),
+          });
+        }
+      };
+      const trackObject = (
+        target: string,
+        expression: ts.Expression,
+        objectScope = currentScope,
+        seen = new Set<string>(),
+      ): void => {
+        if (ts.isObjectLiteralExpression(expression)) {
+          for (const property of expression.properties) {
+            if (
+              ts.isPropertyAssignment(property) &&
+              (ts.isIdentifier(property.name) ||
+                ts.isStringLiteral(property.name))
+            ) {
+              track(
+                target,
+                property.name.text,
+                property.initializer,
+                property,
+                false,
+                objectScope,
+              );
+            } else if (ts.isShorthandPropertyAssignment(property)) {
+              track(
+                target,
+                property.name.text,
+                property.name,
+                property,
+                false,
+                objectScope,
+              );
+            } else if (ts.isSpreadAssignment(property)) {
+              trackObject(target, property.expression, objectScope, seen);
+            }
+          }
+        } else {
+          const reference = propReference(expression);
+          if (reference && parent?.objectProps.has(reference)) {
+            spreads.push({
+              fromComponent: current!,
+              props: [...parent.props.values()],
+              toComponent: target,
+              evidence: evidenceFor(repo, source, expression),
+            });
+          }
+          const key = reference && aliasKey(current, objectScope, reference);
+          const initializer = key && aliases.get(key);
+          if (key && initializer && !seen.has(key)) {
+            seen.add(key);
+            trackObject(
+              target,
+              initializer,
+              aliasScopes.get(key) ?? objectScope,
+              seen,
+            );
+          }
+        }
+      };
+      if (
+        (ts.isNewExpression(node) ||
+          (ts.isCallExpression(node) &&
+            (/(?:service|factory)/i.test(
+              node.expression.getText(source.node),
+            ) ||
+              (ts.isIdentifier(node.expression) &&
+                /^(?:create|make|build)[A-Z]/.test(node.expression.text) &&
+                node.expression.text !== "createElement" &&
+                node.expression.text !== "createRoot")))) &&
+        node.arguments
+      ) {
+        for (const argument of node.arguments) {
+          track("", "", argument, argument, true);
         }
       }
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const target = jsxName(node.tagName);
         if (target) {
-          const parent = current ? components.get(current) : undefined;
           for (const property of node.attributes.properties) {
             if (ts.isJsxAttribute(property) && ts.isIdentifier(property.name)) {
               const expression = expressionInAttribute(property);
-              const key = expression ? propReference(expression) : undefined;
               if (expression) {
+                track(target, property.name.text, expression, property);
                 for (const signal of signalInExpression(expression)) {
                   const evidence = evidenceFor(repo, source, property);
                   addHost(signal, evidence);
-                  if (isWebpart) {
-                    depths.set(signal, Math.max(depths.get(signal) ?? 0, 1));
-                    const roots = hostRoots.get(signal) ?? new Set<string>();
-                    roots.add(`${target}:${property.name.text}`);
-                    hostRoots.set(signal, roots);
-                  }
                 }
-              }
-              if (parent && key && parent.props.has(key)) {
-                flows.push({
-                  fromComponent: current!,
-                  fromProp: parent.props.get(key)!,
-                  toComponent: target,
-                  toProp: property.name.text,
-                  evidence: evidenceFor(repo, source, property),
-                });
               }
             } else if (ts.isJsxSpreadAttribute(property)) {
               const spread = property.expression;
@@ -430,49 +680,37 @@ function hostFindings(
                         ? member.name.text
                         : undefined;
                     if (!name) continue;
+                    track(target, name, member.initializer, member);
                     for (const signal of signalInExpression(
                       member.initializer,
                     )) {
                       addHost(signal, evidenceFor(repo, source, member));
-                      if (isWebpart) {
-                        depths.set(
-                          signal,
-                          Math.max(depths.get(signal) ?? 0, 1),
-                        );
-                        const roots =
-                          hostRoots.get(signal) ?? new Set<string>();
-                        roots.add(`${target}:${name}`);
-                        hostRoots.set(signal, roots);
-                      }
                     }
-                    const key = propReference(member.initializer);
-                    if (parent && key && parent.props.has(key)) {
-                      flows.push({
-                        fromComponent: current!,
-                        fromProp: parent.props.get(key)!,
-                        toComponent: target,
-                        toProp: name,
-                        evidence: evidenceFor(repo, source, member),
-                      });
-                    }
+                  } else if (ts.isShorthandPropertyAssignment(member)) {
+                    track(target, member.name.text, member.name, member);
                   }
                 }
-              } else if (parent) {
-                const objectName = spread.getText(source.node);
-                if (parent.objectProps.has(objectName)) {
-                  spreads.push({
-                    fromComponent: current!,
-                    props: [...parent.props.values()],
-                    toComponent: target,
-                    evidence: evidenceFor(repo, source, property),
-                  });
-                }
+              } else {
+                trackObject(target, spread);
               }
             }
           }
         }
       }
-      ts.forEachChild(node, (child) => visitJsx(child, current, isWebpart));
+      if (
+        ts.isCallExpression(node) &&
+        ((ts.isPropertyAccessExpression(node.expression) &&
+          node.expression.name.text === "createElement") ||
+          (ts.isIdentifier(node.expression) &&
+            node.expression.text === "createElement"))
+      ) {
+        const [type, properties] = node.arguments;
+        const target = type && propReference(type);
+        if (target && properties) trackObject(target, properties);
+      }
+      ts.forEachChild(node, (child) =>
+        visitJsx(child, current, isWebpart, currentScope),
+      );
     };
     visitJsx(source.node);
   }
@@ -481,7 +719,17 @@ function hostFindings(
   while (changed) {
     changed = false;
     for (const spread of spreads) {
-      for (const prop of spread.props) {
+      const incoming = [
+        ...flows
+          .filter((flow) => flow.toComponent === spread.fromComponent)
+          .map((flow) => flow.toProp),
+        ...[...hostRoots.values()].flatMap((roots) =>
+          [...roots]
+            .filter((root) => root.startsWith(`${spread.fromComponent}:`))
+            .map((root) => root.slice(spread.fromComponent.length + 1)),
+        ),
+      ];
+      for (const prop of new Set([...spread.props, ...incoming])) {
         if (
           flows.some(
             (item) =>
@@ -858,7 +1106,6 @@ export async function analyzeHostCoupling(
   const packagePath = resolve(root, "package.json");
   let packageJson: {
     dependencies?: Record<string, string>;
-    devDependencies?: Record<string, string>;
     peerDependencies?: Record<string, string>;
   } = {};
   try {
@@ -871,7 +1118,6 @@ export async function analyzeHostCoupling(
   const dependencies = [
     ...new Set([
       ...Object.keys(packageJson.dependencies ?? {}),
-      ...Object.keys(packageJson.devDependencies ?? {}),
       ...Object.keys(packageJson.peerDependencies ?? {}),
     ]),
   ]

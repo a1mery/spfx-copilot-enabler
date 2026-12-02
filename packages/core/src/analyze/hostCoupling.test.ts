@@ -12,6 +12,13 @@ const corpusRoot = fileURLToPath(
 );
 const temporaryRoots: string[] = [];
 
+async function analyzeSource(text: string) {
+  const repo = `${corpusRoot}/deep-context`;
+  const project = new Project({ useInMemoryFileSystem: true });
+  project.createSourceFile(`${repo}/FlowWebPart.tsx`, text);
+  return analyzeHostCoupling(project, repo, "FlowWebPart");
+}
+
 afterEach(async () => {
   await Promise.all(
     temporaryRoots
@@ -29,6 +36,126 @@ test("tracks context and display mode through four component levels", async () =
   );
   expect(depths.get("context")).toBeGreaterThanOrEqual(4);
   expect(depths.get("displayMode")).toBeGreaterThanOrEqual(4);
+});
+
+test("tracks host values through service construction and createElement props", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      private service;
+      onInit() {
+        const client = this.context.client;
+        this.service = new Service(client);
+      }
+      render() {
+        const service = this.service;
+        return React.createElement(First, { service, mode: this.displayMode });
+      }
+    }
+    function First({ service, mode }) {
+      const wrapped = createService(service);
+      return <Second service={wrapped} mode={mode} />;
+    }
+    function Second(props) {
+      return React.createElement(Third, { service: new Service(props.service), mode: props.mode });
+    }
+    function Third({ service, mode }) {
+      return <div>{service}{mode}</div>;
+    }
+  `);
+  const depths = new Map(
+    analysis.hostCoupling.map(({ kind, depth }) => [kind, depth]),
+  );
+  expect(depths.get("context")).toBe(3);
+  expect(depths.get("displayMode")).toBe(3);
+});
+
+test("tracks factory values and object spread props while ignoring unrelated values", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() {
+        const service = makeService(this.context);
+        const unrelated = makeService({});
+        return <First {...{ service }} other={unrelated} />;
+      }
+    }
+    function First({ service, other }) {
+      return React.createElement(Second, { service, other });
+    }
+    function Second({ service, other }) {
+      return <Third value={service} />;
+    }
+    function Third({ value }) { return <div>{value}</div>; }
+  `);
+  expect(
+    analysis.hostCoupling.find(({ kind }) => kind === "context")?.depth,
+  ).toBe(3);
+  expect(analysis.hostCoupling.some(({ kind }) => kind === "displayMode")).toBe(
+    false,
+  );
+});
+
+test("counts host values passed to a service constructor or factory without rendering", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      onInit() {
+        const context = this.context;
+        const service = new Repository(context);
+        const data = createService(this.domElement);
+        const unrelated = log(this.displayMode);
+      }
+    }
+  `);
+  const depths = new Map(
+    analysis.hostCoupling.map(({ kind, depth }) => [kind, depth]),
+  );
+  expect(depths.get("context")).toBe(1);
+  expect(depths.get("domElement")).toBe(1);
+  expect(depths.get("displayMode")).toBe(0);
+});
+
+test("follows aliased props objects and spreads through createElement and JSX", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() {
+        const options = { context: this.context };
+        return React.createElement(First, options);
+      }
+    }
+    const First = (props) => React.createElement(Second, { ...props });
+    const Second = (props) => <Third {...props} />;
+    function Third({ context }) { return <div>{context}</div>; }
+  `);
+  expect(
+    analysis.hostCoupling.find(({ kind }) => kind === "context")?.depth,
+  ).toBe(3);
+});
+
+test("records a direct createElement prop even without a service", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() {
+        return React.createElement(App, { context: this.context });
+      }
+    }
+    function App({ context }) { return <div>{context}</div>; }
+  `);
+  expect(
+    analysis.hostCoupling.find(({ kind }) => kind === "context")?.depth,
+  ).toBe(1);
+});
+
+test("does not treat a host value used only inside a callback as a passed value", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() {
+        return <App onClick={() => window.open("https://example.com")} />;
+      }
+    }
+    function App({ onClick }) { return <button onClick={onClick} />; }
+  `);
+  expect(
+    analysis.hostCoupling.find(({ kind }) => kind === "window")?.depth,
+  ).toBe(0);
 });
 
 test("maps imported shared UX separately from webpart, manifest, and loc files", async () => {

@@ -2,10 +2,10 @@
 
 Each case is a small, static SPFx solution. `expected/detect.json` contains the
 snapshot for cases where detection completes; cases that stop during detection
-intentionally have no artifact. Each of the eight cases that passes detection
+intentionally have no artifact. Each of the nine cases that passes detection
 has expected `analysis.json` and `triage.json` artifacts. The triage test runs
-detect → analyze → triage for all ten cases, with `already-dual` and `too-old`
-expected to stop at detection; the eight remaining verdicts must match.
+detect → analyze → triage for all eleven cases, with `already-dual` and `too-old`
+expected to stop at detection; the nine remaining verdicts must match.
 
 | Case                | What it covers                                                                     | Expected behavior                                   |
 | ------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -19,6 +19,7 @@ expected to stop at detection; the eight remaining verdicts must match.
 | `deep-context`      | `this.context` passed through four component levels and `displayMode` checks       | High effort                                         |
 | `fluent-v8`         | Fluent UI v8 `DetailsList` and `Panel`                                             | Detect and preserve v8                              |
 | `dom-jquery`        | jQuery-driven DOM manipulation                                                     | Apply the −10 DOM signal                            |
+| `realistic-my-approvals` | Upgraded PnP My Approvals webpart with Power Automate and SharePoint calls      | Analyze a realistic SPFx solution                   |
 
 `already-dual` is copied from the PnP
 [personal-links sample](https://github.com/pnp/spfx-copilot-components/tree/main/samples/personal-links)
@@ -27,5 +28,10 @@ adapted to SPFx 1.24.2, the minimum version supported by this project. The
 paired `webpart-only-good` fixture contains the same webpart and shared UX,
 with only Copilot-specific files and configuration removed. Both fixtures
 include the upstream MIT license.
+
+`realistic-my-approvals` is adapted from the PnP
+[react-my-approvals sample](https://github.com/pnp/sp-dev-fx-webparts/tree/main/samples/react-my-approvals)
+by Takashi Shinohara and upgraded to SPFx 1.24.2. It includes the upstream MIT
+license.
 
 All cases intentionally omit `node_modules` and generated build output.

@@ -80,6 +80,31 @@ const controls: Record<string, string> = {
   PropertyPaneToggle: "toggle",
 };
 
+const propertyFieldControls = new Set([
+  "PropertyFieldCodeEditor",
+  "PropertyFieldCollectionData",
+  "PropertyFieldColorPicker",
+  "PropertyFieldDateTimePicker",
+  "PropertyFieldDropdownWithCallout",
+  "PropertyFieldFilePicker",
+  "PropertyFieldFolderPicker",
+  "PropertyFieldGroupPicker",
+  "PropertyFieldIconPicker",
+  "PropertyFieldListPicker",
+  "PropertyFieldMaskedInput",
+  "PropertyFieldMessage",
+  "PropertyFieldMultiSelect",
+  "PropertyFieldNumber",
+  "PropertyFieldPeoplePicker",
+  "PropertyFieldSitePicker",
+  "PropertyFieldSliderWithCallout",
+  "PropertyFieldSpinButton",
+  "PropertyFieldTermPicker",
+  "PropertyFieldTextWithCallout",
+  "PropertyFieldToggleWithCallout",
+  "PropertyFieldWebPartInformation",
+]);
+
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -426,7 +451,10 @@ function resolveFields(
         : Node.isPropertyAccessExpression(expression)
           ? expression.getName()
           : "";
-      if (controlName.startsWith("PropertyPane")) {
+      if (
+        controlName.startsWith("PropertyPane") ||
+        controlName.startsWith("PropertyField")
+      ) {
         const propertyArgument = node.getArguments()[0];
         const propertyValue =
           propertyArgument && Node.isExpression(propertyArgument)
@@ -438,7 +466,9 @@ function resolveFields(
             : "unresolved";
         const unresolved: string[] = [];
         if (name === "unresolved") unresolved.push("name");
-        const control = controls[controlName] ?? "unresolved";
+        const control =
+          controls[controlName] ??
+          (propertyFieldControls.has(controlName) ? controlName : "unresolved");
         if (control === "unresolved") unresolved.push("control");
 
         const settingsArgument = node.getArguments()[1];
@@ -652,6 +682,9 @@ export async function analyzeProject(
   const manifests = (await loadManifests(repo)).filter(
     (manifest) => manifest.value.componentType === "WebPart",
   );
+  if (manifests.length === 0) {
+    throw new Error("No webpart manifest found.");
+  }
   const selected = options.webpart
     ? manifests.find(
         (manifest) => manifestEntryName(manifest) === options.webpart,

@@ -322,6 +322,7 @@ test.each([
   "cta-button",
   "deep-context",
   "fluent-v8",
+  "realistic-my-approvals",
   "webpart-only-good",
 ])("matches the %s triage corpus artifact", async (name) => {
   const analysisArtifact = JSON.parse(
@@ -334,7 +335,7 @@ test.each([
   expect(actual).toEqual(expected);
 });
 
-test("detect → analyze → triage matches verdicts across all ten corpus cases", async () => {
+test("detect → analyze → triage matches verdicts across all eleven corpus cases", async () => {
   const expectedVerdicts: Record<string, string> = {
     "already-dual": "stopped at detect",
     "webpart-only-good": "Add Copilot UX",
@@ -346,6 +347,7 @@ test("detect → analyze → triage matches verdicts across all ten corpus cases
     "deep-context": "Don't add",
     "fluent-v8": "Don't add",
     "dom-jquery": "Don't add",
+    "realistic-my-approvals": "Add Copilot UX",
   };
   const actualVerdicts: Record<string, string> = {};
   for (const [name, expectedVerdict] of Object.entries(expectedVerdicts)) {
@@ -358,8 +360,16 @@ test("detect → analyze → triage matches verdicts across all ten corpus cases
     const options =
       name === "multi-webpart"
         ? { repo, webpart: "AnnouncementsWebPart" }
-        : { repo };
+        : name === "realistic-my-approvals"
+          ? { repo, webpart: "MyApprovalsWebPart" }
+          : { repo };
     const detected = await detectProject(options);
+    if (name === "realistic-my-approvals") {
+      const expectedDetect = JSON.parse(
+        await readFile(`${corpusRoot}/${name}/expected/detect.json`, "utf8"),
+      ) as unknown;
+      expect(detected).toEqual(expectedDetect);
+    }
     const analysisArtifact = await analyzeProject(options);
     expect(detected.selectedWebpart).toBe(analysisArtifact.webpart);
     const triageArtifact = triageAnalysis(analysisArtifact);

@@ -3,7 +3,7 @@
   "webpart": "PersonalLinksWebPart",
   "rubricVersion": "v1",
   "score": 70,
-  "effort": "Low",
+  "effort": "Medium",
   "verdict": "Add Copilot UX",
   "reasons": [
     {

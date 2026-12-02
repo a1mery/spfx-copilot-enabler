@@ -167,6 +167,109 @@ test("requires explicit selection when multiple webparts are present", async () 
   ).rejects.toThrow("Pass --webpart <alias>");
 });
 
+test("reports when there are no webpart manifests, with or without a selection", async () => {
+  const repo = await temporaryDirectory();
+  await expect(analyzeProject({ repo })).rejects.toThrow(
+    "No webpart manifest found",
+  );
+  await writeFile(
+    join(repo, "Extension.manifest.json"),
+    JSON.stringify({ alias: "Extension", componentType: "Extension" }),
+  );
+  await expect(analyzeProject({ repo })).rejects.toThrow(
+    "No webpart manifest found",
+  );
+  await expect(
+    analyzeProject({ repo, webpart: "MissingWebPart" }),
+  ).rejects.toThrow("No webpart manifest found");
+});
+
+test("recognizes common PnP property fields by function name", async () => {
+  const repo = await temporaryDirectory();
+  const webpartDirectory = join(repo, "src/webparts/sample");
+  await mkdir(webpartDirectory, { recursive: true });
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.manifest.json"),
+    JSON.stringify({ alias: "SampleWebPart", componentType: "WebPart" }),
+  );
+  const names = [
+    "PropertyFieldMultiSelect",
+    "PropertyFieldListPicker",
+    "PropertyFieldPeoplePicker",
+    "PropertyFieldDateTimePicker",
+    "PropertyFieldCollectionData",
+  ];
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.ts"),
+    `import { ${names.join(", ")} } from "@pnp/spfx-property-controls";
+class SampleWebPart extends BaseClientSideWebPart<{}> {
+  protected getPropertyPaneConfiguration() {
+    return { fields: [
+      ${names.map((name, index) => `${name}("field${index}", { label: "Label ${index}" })`).join(",\n      ")},
+      PropertyFieldUnknown("unknown", { label: "Unknown" }),
+    ] };
+  }
+}`,
+  );
+  const actual = await analyzeProject({ repo });
+  for (const [index, name] of names.entries()) {
+    const field = actual.properties.find(
+      (item) => item.name === `field${index}`,
+    );
+    expect(field).toMatchObject({
+      control: name,
+      label: `Label ${index}`,
+      options: [],
+    });
+    expect(field?.unresolved).not.toContain("control");
+    expect(field?.evidence).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          file: "src/webparts/sample/SampleWebPart.ts",
+        }),
+      ]),
+    );
+  }
+  expect(
+    actual.properties.find((item) => item.name === "unknown"),
+  ).toMatchObject({
+    control: "unresolved",
+    unresolved: expect.arrayContaining(["control"]),
+  });
+});
+
+test("counts runtime and peer dependencies but not development dependencies", async () => {
+  const repo = await temporaryDirectory();
+  const webpartDirectory = join(repo, "src/webparts/sample");
+  await mkdir(webpartDirectory, { recursive: true });
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.manifest.json"),
+    JSON.stringify({ alias: "SampleWebPart", componentType: "WebPart" }),
+  );
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.ts"),
+    "class SampleWebPart extends BaseClientSideWebPart<{}> {}",
+  );
+  await writeFile(
+    join(repo, "package.json"),
+    JSON.stringify({
+      dependencies: {
+        react: "18",
+        shared: "1",
+        "@microsoft/sp-core-library": "1",
+      },
+      peerDependencies: { peer: "1", shared: "1" },
+      devDependencies: { eslint: "1", shared: "1", "@types/react": "18" },
+    }),
+  );
+  const actual = await analyzeProject({ repo });
+  expect(actual.metrics.thirdPartyDependencies).toEqual([
+    "peer",
+    "react",
+    "shared",
+  ]);
+});
+
 test("reports conflicting manifest defaults as unresolved with matching evidence", async () => {
   const repo = await temporaryDirectory();
   const webpartDirectory = join(repo, "src/webparts/sample");
