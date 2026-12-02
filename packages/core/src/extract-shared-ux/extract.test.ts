@@ -91,6 +91,14 @@ function artifacts(): { analysis: AnalysisArtifact; plan: PlanArtifact } {
     ],
     propertyMapping: [],
     displayModeMapping: { Compact: "Inline", Full: "Full screen" },
+    agent: {
+      displayName: "Sample",
+      shortDescription: "A sample agent.",
+      converstationStarters: [
+        { title: "Show sample", text: "Show the sample information." },
+      ],
+      contactEmail: "owner@contoso.com",
+    },
     agentInstructions: ["Preserve the current UX."],
     teamsHostsToRemove: [],
     filesToMoveToShared: uxFiles.map(({ path }) => path),
