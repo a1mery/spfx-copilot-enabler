@@ -35,6 +35,13 @@ function zod(value: unknown): string {
     if (value[key] !== undefined && !types.includes(String(value.type)))
       throw new Error(`Unsupported ${key} for schema type.`);
   }
+  if (
+    value.enum !== undefined &&
+    (!Array.isArray(value.enum) ||
+      value.minLength !== undefined ||
+      value.maxLength !== undefined)
+  )
+    throw new Error("Unsupported enum schema.");
   let result: string;
   if (Array.isArray(value.enum)) {
     if (

@@ -1,4 +1,12 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,6 +71,7 @@ test("generates the approved personal-links component from the CLI", async () =>
   expect(manifest.tools[0].propertiesSchema.id).toBe(
     example.tools[0].propertiesSchema.id,
   );
+  const firstId = manifest.id;
   manifest.id = "<new-guid>";
   const files = await Promise.all([
     Promise.resolve(JSON.stringify(manifest, null, 2)),
@@ -78,6 +87,15 @@ test("generates the approved personal-links component from the CLI", async () =>
   await expect(
     generateCopilotComponent(root, join(root, "expected")),
   ).rejects.toThrow("overwrite");
+  await rm(directory, { recursive: true });
+  await generateCopilotComponent(root, join(root, "expected"));
+  const second = JSON.parse(
+    await readFile(
+      join(directory, "PersonalLinksCopilotComponent.manifest.json"),
+      "utf8",
+    ),
+  );
+  expect(second.id).not.toBe(firstId);
 });
 
 test("generates independent tool schemas and applies the four mapping categories", async () => {
@@ -197,4 +215,15 @@ test("rejects unapproved, unsupported and unsafe inputs before writing", async (
       },
     ]),
   ).toThrow("Unsafe");
+});
+
+test("refuses to write through a symlink", async () => {
+  const root = await setup();
+  const target = await mkdtemp(join(tmpdir(), "copilot-outside-"));
+  roots.push(target);
+  await mkdir(join(root, "src/copilotComponents"), { recursive: true });
+  await symlink(target, join(root, "src/copilotComponents/personalLinks"));
+  await expect(
+    generateCopilotComponent(root, join(root, "expected")),
+  ).rejects.toThrow("symbolic link");
 });

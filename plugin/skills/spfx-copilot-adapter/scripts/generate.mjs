@@ -14057,6 +14057,8 @@ function zod(value) {
     if (value[key] !== void 0 && !types.includes(String(value.type)))
       throw new Error(`Unsupported ${key} for schema type.`);
   }
+  if (value.enum !== void 0 && (!Array.isArray(value.enum) || value.minLength !== void 0 || value.maxLength !== void 0))
+    throw new Error("Unsupported enum schema.");
   let result;
   if (Array.isArray(value.enum)) {
     if (!value.enum.length || value.enum.some((item) => typeof item !== "string")) {
