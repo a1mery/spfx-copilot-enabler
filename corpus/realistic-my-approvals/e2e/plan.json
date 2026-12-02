@@ -4,19 +4,11 @@
   "verdict": "Add Copilot UX",
   "tools": [
     {
-      "name": "listMyApprovals",
-      "description": "Use this tool when the user asks to list or review approval requests in the webpart's configured environments. Do not use it to approve or reject requests, create approvals, or retrieve approvals from environments outside the configured scope.",
+      "name": "showMyApprovals",
+      "description": "Use when the signed-in user asks to see, review, or check the Power Automate approval requests waiting for them, such as pending approvals or what needs their sign-off. Renders the interactive My Approvals list. Do not use to approve, reject, reassign, or create approvals, for approvals sent by the user, or for another person's approvals.",
       "inputSchema": {
         "type": "object",
-        "properties": {
-          "environments": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Optional subset of configured environment IDs to search. Omit to use all environments configured for this webpart."
-          }
-        },
+        "properties": {},
         "additionalProperties": false
       },
       "displayModes": [
@@ -29,7 +21,7 @@
     {
       "property": "title",
       "category": "webpartOnly",
-      "mapping": "Presentation title displayed by WebPartTitle; it does not affect which approval records are retrieved.",
+      "mapping": "SharePoint-only heading edited inline with WebPartTitle; Copilot shows no webpart title.",
       "evidence": [
         {
           "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
@@ -40,8 +32,8 @@
     },
     {
       "property": "environments",
-      "category": "toolInput",
-      "mapping": "Pass the configured environment IDs as the tool's scope, allowing an optional subset when listing approvals.",
+      "category": "sharedDefault",
+      "mapping": "Not passed from Copilot. Users don't know Power Platform environment IDs, so the component lists approvals from all environments the user can access (the webpart's default when no subset is configured).",
       "evidence": [
         {
           "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
@@ -61,19 +53,29 @@
     "Full": "Full screen Copilot and full-width webpart"
   },
   "agent": {
-    "displayName": "MyApprovals",
-    "shortDescription": "Use MyApprovals in Copilot.",
-    "fullDescription": "Help users interact with MyApprovals using Copilot.",
+    "displayName": "My Approvals",
+    "shortDescription": "See the Power Automate approval requests waiting for you.",
+    "fullDescription": "My Approvals shows the Power Automate approval requests assigned to you, across your environments, in the same list you use in SharePoint. Open a request to act on it in Power Automate.",
     "conversationStarters": [
       {
-        "title": "Get started with MyApprovals",
-        "text": "Help me use MyApprovals."
+        "title": "Pending approvals",
+        "text": "What approvals are waiting for me?"
+      },
+      {
+        "title": "Review requests",
+        "text": "Show my pending approval requests."
+      },
+      {
+        "title": "Anything to sign off?",
+        "text": "Do I have anything to approve today?"
       }
     ],
-    "contactEmail": "pnp@microsoft.com"
+    "contactEmail": "7100077+a1mery@users.noreply.github.com"
   },
   "agentInstructions": [
-    "Use listMyApprovals to list approval requests in the configured environments. Never use it to approve or reject requests."
+    "Use showMyApprovals whenever the user asks what approvals, sign-offs, or approval requests are waiting for them.",
+    "This agent only shows approvals assigned to the signed-in user. It cannot approve, reject, or reassign a request: tell the user to open the request from the list to act on it in Power Automate.",
+    "Do not invent approval details. Describe only what the component shows."
   ],
   "teamsHostsToRemove": [],
   "filesToMoveToShared": [
