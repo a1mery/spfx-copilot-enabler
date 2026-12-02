@@ -187,6 +187,25 @@ test("rejects conflicting SPFx versions before writing", async () => {
   ).rejects.toThrow("must match");
 });
 
+test("adds all missing dependencies using the project's SPFx version", async () => {
+  const root = await setup();
+  const path = join(root, "package.json");
+  const pkg = JSON.parse(await readFile(path, "utf8"));
+  pkg.dependencies["@microsoft/sp-core-library"] = "1.25.0";
+  delete pkg.dependencies["@microsoft/sp-copilot-component"];
+  delete pkg.dependencies.zod;
+  delete pkg.dependencies["zod-to-json-schema"];
+  await writeFile(path, JSON.stringify(pkg));
+  const result = await generateCopilotComponent(root, join(root, "expected"));
+  expect(result.addedDependencies).toEqual({
+    "@microsoft/sp-copilot-component": "1.25.0",
+    zod: "4.6.6",
+    "zod-to-json-schema": "3.25.2",
+  });
+  const updated = JSON.parse(await readFile(path, "utf8"));
+  expect(updated.dependencies).toMatchObject(result.addedDependencies);
+});
+
 test("generates independent tool schemas and applies the four mapping categories", async () => {
   const root = await setup();
   const planPath = join(root, "expected/plan.json");

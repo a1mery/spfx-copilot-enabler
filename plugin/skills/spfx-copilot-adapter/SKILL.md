@@ -25,7 +25,6 @@ project-specific size and model-context callbacks, and ensure the host theme
 is applied using the app's theme provider. Bind any new tool inputs not covered
 by the webpart property mappings to the appropriate shared app props. If the
 generator reports added dependencies, install them and update the lockfile.
-Build and test the project, then commit `feat: add Copilot UX component`.
 
 After completing the component, generate the declarative agent:
 
@@ -45,3 +44,6 @@ The approved plan's `agent` object supplies the display name, descriptions,
 conversation starters, and contact email. Replace the `contactEmail` placeholder
 created by `plan init` before validating the plan. Tool descriptions are used
 only in the plugin's `description_for_model`.
+
+After completing `createServices()` and generating the agent, build and test
+the project. Once the build passes, commit `feat: add Copilot UX component`.
