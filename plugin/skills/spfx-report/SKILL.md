@@ -5,6 +5,12 @@ description: Generate the final human-readable and machine-readable workflow rep
 
 # Generate the report
 
+Resolve this skill directory from the active installation: the plugin host
+provides its installed `skills/spfx-report` folder, or the fallback is
+`.github/skills/spfx-report` in the user's repository. Set the command working
+directory to that folder; script paths below are relative to it, never to the
+target project.
+
 After all attempted stages, ensure the artifact directory contains the
 available workflow artifacts. Record the regression review in
 `regression.json`, unresolved build items as `todos.json`, and the final build
@@ -12,8 +18,7 @@ after generation retries in `final-build.json` with `status`, `exitCode`, and
 `output`. The TODO list must be an array, even when empty.
 
 ```sh
-node plugin/skills/spfx-report/scripts/report.mjs \
-  --repo <project-path> --out <artifact-dir>
+node scripts/report.mjs --repo <project-path> --out <artifact-dir>
 ```
 
 The report uses the final build result, not just the baseline result. A failed

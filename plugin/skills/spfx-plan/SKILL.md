@@ -5,10 +5,16 @@ description: Create, validate, and approve the SPFx Copilot implementation plan.
 
 # Plan and approve
 
+Resolve this skill directory from the active installation: the plugin host
+provides its installed `skills/spfx-plan` folder, or the fallback is
+`.github/skills/spfx-plan` in the user's repository. Set the command working
+directory to that folder; script paths below are relative to it, never to the
+target project.
+
 1. Initialize `plan.json` from the reviewed triage and preceding artifacts:
 
    ```sh
-   node plugin/skills/spfx-plan/scripts/plan.mjs init --repo <repo-path> --out <artifact-dir>
+   node scripts/plan.mjs init --repo <repo-path> --out <artifact-dir>
    ```
 
 2. Review and edit `plan.json`. Complete the tool descriptions and schemas,
@@ -22,7 +28,7 @@ description: Create, validate, and approve the SPFx Copilot implementation plan.
 3. Validate the plan before asking for approval:
 
    ```sh
-   node plugin/skills/spfx-plan/scripts/plan.mjs validate --repo <repo-path> --out <artifact-dir>
+   node scripts/plan.mjs validate --repo <repo-path> --out <artifact-dir>
    ```
 
    Validation checks the schema, unique tool names, complete property mapping,
@@ -32,7 +38,7 @@ description: Create, validate, and approve the SPFx Copilot implementation plan.
 4. After the user explicitly approves the reviewed plan, record the approver:
 
    ```sh
-   node plugin/skills/spfx-plan/scripts/plan.mjs approve --repo <repo-path> --out <artifact-dir> --by "<approver identity>"
+   node scripts/plan.mjs approve --repo <repo-path> --out <artifact-dir> --by "<approver identity>"
    ```
 
    Approval revalidates the plan and records the approver and timestamp. Later

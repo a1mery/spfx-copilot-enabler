@@ -188,7 +188,14 @@ export async function runBaseline({
   const root = (await git(project, ["rev-parse", "--show-toplevel"])).trim();
   await git(root, ["check-ref-format", "--branch", branch]);
 
-  const status = await git(root, ["status", "--porcelain"]);
+  const status = await git(root, [
+    "status",
+    "--porcelain",
+    "--untracked-files=all",
+    "--",
+    ".",
+    ":(exclude).spfx-copilot/**",
+  ]);
   if (status.length > 0) {
     throw new Error(
       "The git working tree is dirty. Commit or discard changes first.",

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 
 const agentDirectory = new URL(
@@ -27,9 +27,11 @@ test("entry agent follows the full ordered workflow and requires explicit approv
   expect(entry).toContain("`@triage-reviewer` as a read-only");
   expect(entry).toContain("explicit `yes` in chat");
   expect(entry).toContain("Never approve on the user's behalf");
+  expect(entry).toContain("`.github/skills/<skill-name>`");
+  expect(entry).toContain("`scripts/<script>.mjs`");
   expect(entry).toContain("`@regression-reviewer` as a read-only");
   expect(entry).toMatch(/no more than\s+five build attempts/);
-  expect(entry).toContain("HttpClientService");
+  expect(entry).not.toContain("HttpClientService");
   expect(entry).toContain("refactor: extract shared UX");
   expect(entry).toContain("feat: add Copilot UX component");
   expect(entry).toContain("final-build.json");
@@ -47,4 +49,23 @@ test("regression reviewer is read-only and returns report-compatible results", a
   expect(reviewer).toContain('"behaviorChanges": []');
   expect(reviewer).toContain("startLine");
   expect(reviewer).toContain("endLine");
+});
+
+test("skill instructions resolve scripts relative to plugin or repository skill folders", async () => {
+  const skillDirectory = new URL("../../../plugin/skills/", import.meta.url);
+  const entries = await readdir(skillDirectory, { withFileTypes: true });
+  const instructions = await Promise.all(
+    entries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) =>
+        readFile(new URL(`${entry.name}/SKILL.md`, skillDirectory), "utf8"),
+      ),
+  );
+
+  expect(instructions.length).toBeGreaterThan(0);
+  for (const instruction of instructions) {
+    expect(instruction).toContain("`.github/skills/");
+    expect(instruction).toContain("node scripts/");
+    expect(instruction).not.toContain("plugin/skills/");
+  }
 });

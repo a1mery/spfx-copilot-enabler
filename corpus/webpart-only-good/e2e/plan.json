@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "PersonalLinksWebPart",
+  "verdict": "Add Copilot UX",
+  "tools": [
+    {
+      "name": "getPersonalLinks",
+      "description": "Use when the user wants to find or review their saved Personal Links, optionally matching a title, website, or description. Don't use when the user wants to create, change, or delete a link; use the corresponding write tool only when they clearly request that action.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Optional text to match against saved link titles, websites, or descriptions."
+          }
+        }
+      },
+      "displayModes": [
+        "inline",
+        "fullscreen"
+      ]
+    },
+    {
+      "name": "savePersonalLink",
+      "description": "Use when the user clearly asks to save a new personal link or update an existing one; provide linkId to update a link identified from the user's saved list, and omit it to create a new link. Don't use when the user only wants to discuss or draft a link without saving it, or when they have not identified which existing link to change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "linkId": {
+            "type": "string",
+            "description": "ID of the saved link to update; omit when creating a new link."
+          },
+          "title": {
+            "type": "string",
+            "description": "Link title."
+          },
+          "url": {
+            "type": "string",
+            "description": "Web address for the link."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "iconKey": {
+            "type": "string",
+            "enum": [
+              "link",
+              "globe",
+              "mail",
+              "calendar",
+              "document",
+              "folder",
+              "people",
+              "tasks",
+              "news",
+              "learning",
+              "video",
+              "cloud",
+              "code",
+              "bookmark",
+              "home",
+              "star"
+            ],
+            "description": "Optional icon key from the Personal Links icon catalog."
+          }
+        },
+        "required": [
+          "title",
+          "url"
+        ]
+      },
+      "displayModes": [
+        "inline",
+        "fullscreen"
+      ]
+    },
+    {
+      "name": "deletePersonalLink",
+      "description": "Use only when the user explicitly asks to delete a saved personal link and its identity is clear from the conversation or a prior list result. Don't use when the user wants to edit, hide, or merely discuss a link; deletion removes it from every Personal Links experience.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "linkId": {
+            "type": "string",
+            "description": "ID of the saved link to delete."
+          }
+        },
+        "required": [
+          "linkId"
+        ]
+      },
+      "displayModes": [
+        "inline",
+        "fullscreen"
+      ]
+    }
+  ],
+  "propertyMapping": [
+    {
+      "property": "experienceMode",
+      "category": "hostDerived",
+      "mapping": "Derive presentation from the Copilot host display mode; do not expose the SharePoint experience-mode setting as a tool input.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 45,
+          "endLine": 45
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 58,
+          "endLine": 62
+        }
+      ]
+    },
+    {
+      "property": "demoMode",
+      "category": "webpartOnly",
+      "mapping": "Do not pass the SharePoint demo-mode setting; Copilot should use the authenticated Graph-backed service, not the webpart's in-memory demo service.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 47,
+          "endLine": 48
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 61,
+          "endLine": 61
+        }
+      ]
+    },
+    {
+      "property": "linksPerPage",
+      "category": "sharedDefault",
+      "mapping": "Do not pass the SharePoint page-size override; the shared app defaults to 6 links per compact page.",
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 81,
+          "endLine": 85
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 62,
+          "endLine": 62
+        }
+      ]
+    }
+  ],
+  "displayModeMapping": {
+    "Compact": "Inline Copilot and default webpart",
+    "Full": "Full screen Copilot and full-width webpart"
+  },
+  "agent": {
+    "displayName": "Personal Links",
+    "shortDescription": "Use Personal Links in Copilot.",
+    "fullDescription": "Help users interact with Personal Links using Copilot.",
+    "conversationStarters": [
+      {
+        "title": "Get started with Personal Links",
+        "text": "Help me use Personal Links."
+      }
+    ],
+    "contactEmail": "pnp@microsoft.com"
+  },
+  "agentInstructions": [
+    "Use the relevant Personal Links tool to list, save, or delete links only when the user clearly requests that action."
+  ],
+  "teamsHostsToRemove": [],
+  "filesToMoveToShared": [],
+  "approved": false
+}

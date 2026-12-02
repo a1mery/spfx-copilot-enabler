@@ -12947,14 +12947,14 @@ var require_dist = __commonJS({
 });
 
 // packages/core/src/detect/cli.ts
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir as mkdir2, writeFile as writeFile2 } from "node:fs/promises";
 import { resolve as resolve2 } from "node:path";
 
 // packages/core/src/detect/detect.ts
 import { execFile as execFileCallback } from "node:child_process";
-import { access, readFile, readdir } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { basename, relative, resolve, sep } from "node:path";
+import { basename, dirname, relative, resolve, sep } from "node:path";
 
 // packages/core/src/config.ts
 var MIN_SPFX_VERSION = "1.24.2";
@@ -13972,9 +13972,44 @@ async function assertCleanGitRepository(repo) {
     if (stdout.trim() !== "true") {
       throw new Error("The requested folder is not inside a git work tree.");
     }
+    const root = (await execFile("git", ["-C", repo, "rev-parse", "--show-toplevel"], {
+      encoding: "utf8"
+    })).stdout.trim();
+    const excludePath = (await execFile(
+      "git",
+      ["-C", root, "rev-parse", "--git-path", "info/exclude"],
+      {
+        encoding: "utf8"
+      }
+    )).stdout.trim();
+    const excludeFile = resolve(root, excludePath);
+    await mkdir(dirname(excludeFile), { recursive: true });
+    let excludes = "";
+    try {
+      excludes = await readFile(excludeFile, "utf8");
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    if (!excludes.split(/\r?\n/).includes(".spfx-copilot/")) {
+      await writeFile(
+        excludeFile,
+        `${excludes}${excludes && !excludes.endsWith("\n") ? "\n" : ""}.spfx-copilot/
+`,
+        "utf8"
+      );
+    }
     const status = await execFile(
       "git",
-      ["-C", repo, "status", "--porcelain", "--untracked-files=all", "--", "."],
+      [
+        "-C",
+        repo,
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+        "--",
+        ".",
+        ":(exclude).spfx-copilot/**"
+      ],
       { encoding: "utf8" }
     );
     if (status.stdout.trim().length > 0) {
@@ -13983,7 +14018,7 @@ async function assertCleanGitRepository(repo) {
       );
     }
   } catch (error) {
-    if (error instanceof Error && error.message === "The git working tree is dirty. Commit or discard changes before continuing.") {
+    if (error instanceof Error && error.message.startsWith("The git working tree is dirty.")) {
       throw error;
     }
     throw new Error("The requested folder must be inside a git work tree.");
@@ -14330,8 +14365,8 @@ async function main() {
       ...options.webpart ? { webpart: options.webpart } : {}
     });
     const output = resolve2(options.out);
-    await mkdir(output, { recursive: true });
-    await writeFile(
+    await mkdir2(output, { recursive: true });
+    await writeFile2(
       resolve2(output, "detect.json"),
       `${JSON.stringify(artifact, null, 2)}
 `,

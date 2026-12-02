@@ -10,15 +10,21 @@ at every stop condition. Never skip plan review or user approval. Do not edit
 the target repository until baseline creates the `copilot/<kebab-alias>`
 branch. Keep the user's original branch and working tree unchanged.
 
+Resolve each skill folder from the active plugin installation. In a plugin
+install, the host exposes the skill under that plugin's `skills/<skill-name>`
+directory; in the `.github/skills/` fallback, it is under
+`.github/skills/<skill-name>`. Run each script with the working directory set to
+its own skill folder and use the relative `scripts/<script>.mjs` path. Never
+assume the plugin is installed inside the target repository.
+
 ## 1. Detect
 
 Confirm the target is a clean git repository. Run detect and analyze using the
 `spfx-analyze` scripts, saving artifacts under `.spfx-copilot/`. Run detect
-first, before analysis:
+first, before analysis, from the `spfx-analyze` skill folder:
 
 ```sh
-node plugin/skills/spfx-analyze/scripts/detect.mjs \
-  --repo <repo-path> --out <artifact-dir> [--webpart <alias>]
+node scripts/detect.mjs --repo <repo-path> --out <artifact-dir> [--webpart <alias>]
 ```
 
 If detection finds no webpart, SPFx below 1.24.2, React other than 18, or an
@@ -29,30 +35,28 @@ silently select one.
 
 ## 2. Analyze
 
-Run the analyzer for the selected webpart and review its evidence:
+From the same `spfx-analyze` skill folder, run the analyzer for the selected
+webpart and review its evidence:
 
 ```sh
-node plugin/skills/spfx-analyze/scripts/analyze.mjs \
-  --repo <repo-path> --out <artifact-dir> --webpart <alias>
+node scripts/analyze.mjs --repo <repo-path> --out <artifact-dir> --webpart <alias>
 ```
 
 Do not re-derive facts already recorded in `analysis.json`.
 
 ## 3. Triage
 
-Run the deterministic triage script:
+From the `spfx-triage` skill folder, run the deterministic triage script:
 
 ```sh
-node plugin/skills/spfx-triage/scripts/triage.mjs \
-  --repo <repo-path> --out <artifact-dir>
+node scripts/triage.mjs --repo <repo-path> --out <artifact-dir>
 ```
 
 Invoke `@triage-reviewer` as a read-only subagent with `analysis.json`,
-`triage.json`, and the main UX component. Apply its proposed artifact and run:
+`triage.json`, and the main UX component. Apply its proposed artifact and run the validator from the same skill folder:
 
 ```sh
-node plugin/skills/spfx-triage/scripts/validate-triage.mjs \
-  --repo <repo-path> --out <artifact-dir>
+node scripts/validate-triage.mjs --repo <repo-path> --out <artifact-dir>
 ```
 
 Stop if review or validation fails. For a `Don't add` verdict, explain the
@@ -63,13 +67,12 @@ plan.
 
 Initialize `plan.json`, then ask the user to review and edit all tools, input
 schemas, property mappings, display modes, Teams host removals, files to move,
-agent metadata, and instructions:
+agent metadata, and instructions. Run both commands from the `spfx-plan` skill
+folder:
 
 ```sh
-node plugin/skills/spfx-plan/scripts/plan.mjs init \
-  --repo <repo-path> --out <artifact-dir>
-node plugin/skills/spfx-plan/scripts/plan.mjs validate \
-  --repo <repo-path> --out <artifact-dir>
+node scripts/plan.mjs init --repo <repo-path> --out <artifact-dir>
+node scripts/plan.mjs validate --repo <repo-path> --out <artifact-dir>
 ```
 
 Resolve every validation error before requesting approval.
@@ -81,9 +84,10 @@ after it was shown, validate and show it again, then request a new explicit
 `yes`. Only after receiving that explicit confirmation, run:
 
 ```sh
-node plugin/skills/spfx-plan/scripts/plan.mjs approve \
-  --repo <repo-path> --out <artifact-dir> --by "<user name>"
+node scripts/plan.mjs approve --repo <repo-path> --out <artifact-dir> --by "<user name>"
 ```
+
+Run it from the `spfx-plan` skill folder.
 
 Never approve on the user's behalf, infer consent, or run the approval command
 before the explicit confirmation. Approval records a content hash of the
@@ -94,12 +98,12 @@ changed plan, and request approval again.
 
 ## 5. Baseline
 
-Run the baseline command. It creates the `copilot/<kebab-alias>` branch and
-runs the existing build and tests before source edits:
+Run the baseline command from the `spfx-baseline` skill folder. It creates the
+`copilot/<kebab-alias>` branch and runs the existing build and tests before
+source edits:
 
 ```sh
-node plugin/skills/spfx-baseline/scripts/baseline.mjs \
-  --repo <repo-path> --out <artifact-dir> --webpart <alias>
+node scripts/baseline.mjs --repo <repo-path> --out <artifact-dir> --webpart <alias>
 ```
 
 If the baseline build or tests fail, stop without refactoring and generate the
@@ -110,9 +114,10 @@ report with the baseline failure details.
 Run the deterministic extraction command:
 
 ```sh
-node plugin/skills/spfx-extract-shared-ux/scripts/extract-shared-ux.mjs \
-  --repo <repo-path> --out <artifact-dir>
+node scripts/extract-shared-ux.mjs --repo <repo-path> --out <artifact-dir>
 ```
+
+Run it from the `spfx-extract-shared-ux` skill folder.
 
 Refactor only the moved UX as described by the approved plan and extraction
 skill; keep the webpart behavior unchanged, preserve Fluent UI, and keep
@@ -123,7 +128,7 @@ making the extraction commit.
 Commit the completed extraction with exactly:
 
 ```sh
-git add -A && git commit -m "refactor: extract shared UX"
+git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "refactor: extract shared UX"
 ```
 
 Immediately after that commit, call `@regression-reviewer` as a read-only
@@ -135,21 +140,17 @@ stop and report it; do not claim a passed regression check.
 
 ## 7. Generate and bounded build loop
 
-Run the component generator and finish the Copilot adapter and declarative
-agent using the approved plan and adapter skill:
+Run both scripts from the `spfx-copilot-adapter` skill folder. Finish the
+Copilot adapter and declarative agent using the approved plan and adapter skill:
 
 ```sh
-node plugin/skills/spfx-copilot-adapter/scripts/generate.mjs \
-  --repo <repo-path> --out <artifact-dir>
-node plugin/skills/spfx-copilot-adapter/scripts/declarative-agent.mjs \
-  --repo <repo-path> --out <artifact-dir>
+node scripts/generate.mjs --repo <repo-path> --out <artifact-dir>
+node scripts/declarative-agent.mjs --repo <repo-path> --out <artifact-dir>
 ```
 
 In particular, implement `createServices()` from the selected webpart's
 existing service construction and the Copilot context; do not leave the
-generated throwing placeholder. For `realistic-my-approvals`, rebuild
-`HttpClientService` from the Copilot context after extraction moves the real
-service-dependent UX.
+generated throwing placeholder.
 
 Build and run the project's existing tests. On failure, give the complete
 errors to the coding agent, make a focused fix, and retry. Make no more than
@@ -162,7 +163,7 @@ the last build after all retries.
 Only after generation and validation are complete, commit with exactly:
 
 ```sh
-git add -A && git commit -m "feat: add Copilot UX component"
+git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "feat: add Copilot UX component"
 ```
 
 Both commits must be on the branch created by baseline. Do not amend or
@@ -171,8 +172,9 @@ substitute commit messages.
 ## 8. Report
 
 Write `.spfx-copilot/todos.json` (an empty array if there are no leftovers)
-and run `spfx-report/scripts/report.mjs` with the target repository and
-artifact directory. The report must use the final build result from after the
+and run the report from the `spfx-report` skill folder:
+`node scripts/report.mjs --repo <repo-path> --out <artifact-dir>`. The report
+must use the final build result from after the
 generation loop and the regression-reviewer's result. If the final build
 failed, the report must not say Ready. If a required stage stopped, report the
 failure instead of proceeding to later stages.

@@ -106,6 +106,30 @@ test("requires a folder inside a git work tree with no local changes", async () 
   );
 });
 
+test("adds artifact output to local excludes and ignores it on subsequent detection", async () => {
+  const repo = await cleanCorpusCopy("webpart-only-good");
+  await expect(detectProject({ repo })).resolves.toMatchObject({
+    selectedWebpart: "PersonalLinksWebPart",
+  });
+  const excludePath = join(repo, ".git/info/exclude");
+  const initialExcludes = await readFile(excludePath, "utf8");
+  expect(initialExcludes.match(/^\.spfx-copilot\/$/gm)).toHaveLength(1);
+
+  const artifacts = join(repo, ".spfx-copilot");
+  await mkdir(artifacts);
+  await writeFile(join(artifacts, "detect.json"), "{}\n");
+  await expect(detectProject({ repo })).resolves.toMatchObject({
+    selectedWebpart: "PersonalLinksWebPart",
+  });
+  expect(await readFile(excludePath, "utf8")).toBe(initialExcludes);
+  await expect(
+    execFile("git", ["-C", repo, "status", "--porcelain"]),
+  ).resolves.toMatchObject({ stdout: "" });
+  await expect(
+    readFile(join(repo, ".gitignore"), "utf8"),
+  ).resolves.not.toContain(".spfx-copilot");
+});
+
 test("accepts an SPFx project in a clean subfolder when the parent has unrelated changes", async () => {
   const root = await temporaryDirectory();
   const gitRoot = join(root, "repo");

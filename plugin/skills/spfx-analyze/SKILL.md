@@ -5,19 +5,23 @@ description: Detect an SPFx project and analyze one selected webpart.
 
 # Detect and analyze
 
+Resolve this skill directory from the active installation: the plugin host
+provides its installed `skills/spfx-analyze` folder, or the fallback is
+`.github/skills/spfx-analyze` in the user's repository. Set the command working
+directory to that folder; script paths below are relative to it, never to the
+target project.
+
 Run detect first. If the project has multiple webparts, ask the user which
 single webpart to target and rerun detect with its alias:
 
 ```sh
-node plugin/skills/spfx-analyze/scripts/detect.mjs \
-  --repo <project-path> --out <artifact-dir> [--webpart <alias>]
+node scripts/detect.mjs --repo <project-path> --out <artifact-dir> [--webpart <alias>]
 ```
 
 Then analyze the selected webpart:
 
 ```sh
-node plugin/skills/spfx-analyze/scripts/analyze.mjs \
-  --repo <project-path> --out <artifact-dir> --webpart <alias>
+node scripts/analyze.mjs --repo <project-path> --out <artifact-dir> --webpart <alias>
 ```
 
 The scripts write schema-validated `detect.json` and `analysis.json`. Stop when
