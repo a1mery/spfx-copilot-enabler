@@ -315,6 +315,45 @@ function signalInExpression(expression: ts.Expression): HostSignal[] {
   return found;
 }
 
+function isThemeRoot(
+  node: ts.PropertyAccessExpression,
+  source: Source,
+): boolean {
+  const parent = node.parent;
+  if (
+    ts.isPropertyAssignment(parent) &&
+    /^(?:root|rootElement|container)$/i.test(
+      parent.name.getText(source.node),
+    ) &&
+    ts.isObjectLiteralExpression(parent.parent)
+  ) {
+    const call = parent.parent.parent;
+    return (
+      (ts.isCallExpression(call) || ts.isNewExpression(call)) &&
+      (/theme/i.test(call.expression.getText(source.node)) ||
+        (ts.isCallExpression(call) &&
+          /(?:^|\.)createElement$/.test(call.expression.getText(source.node)) &&
+          !!call.arguments[0] &&
+          /theme/i.test(call.arguments[0].getText(source.node))))
+    );
+  }
+  if (
+    ts.isJsxExpression(parent) &&
+    ts.isJsxAttribute(parent.parent) &&
+    /^(?:root|rootElement|container)$/i.test(
+      parent.parent.name.getText(source.node),
+    )
+  ) {
+    const element = parent.parent.parent.parent;
+    return (
+      (ts.isJsxOpeningElement(element) ||
+        ts.isJsxSelfClosingElement(element)) &&
+      /theme/i.test(element.tagName.getText(source.node))
+    );
+  }
+  return false;
+}
+
 function hostFindings(
   repo: string,
   reachable: Source[],
@@ -415,7 +454,15 @@ function hostFindings(
                 /^(?:render|ReactDOM\.render|ReactDom\.render)$/.test(
                   method || "",
                 )));
-          if (!mount)
+          const ownerDocument =
+            ts.isPropertyAccessExpression(parent) &&
+            parent.expression === node &&
+            parent.name.text === "ownerDocument";
+          if (
+            !mount &&
+            !ownerDocument &&
+            !(source.path === webpart.path && isThemeRoot(node, source))
+          )
             addHost("domManipulation", evidenceFor(repo, source, node));
         }
         if (
@@ -439,11 +486,21 @@ function hostFindings(
             "querySelectorAll",
             "getElementById",
             "createElement",
+            "appendChild",
+            "removeChild",
+            "replaceChild",
+            "insertBefore",
+            "append",
+            "prepend",
+            "replaceChildren",
           ].includes(member) &&
             ((ts.isIdentifier(node.expression) &&
               node.expression.text === "document") ||
               (ts.isPropertyAccessExpression(node.expression) &&
-                node.expression.getText(source.node) === "window.document")) &&
+                (node.expression.getText(source.node) === "window.document" ||
+                  /\bownerDocument\b/.test(
+                    node.expression.getText(source.node),
+                  )))) &&
             ts.isCallExpression(node.parent) &&
             node.parent.expression === node)
         )

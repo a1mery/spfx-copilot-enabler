@@ -199,11 +199,20 @@ export function triageAnalysis(analysis: AnalysisArtifact): TriageArtifact {
   const userScopedEvidence = analysis.dataAccess
     .filter(({ userScoped }) => userScoped)
     .flatMap(({ evidence }) => evidence);
+  const uxPaths = new Set(
+    analysis.uxFiles
+      .filter(({ role }) => ["component", "hook", "service"].includes(role))
+      .map(({ path }) => path),
+  );
   const pageCouplingEvidence = analysis.hostCoupling
     .filter(({ kind }) =>
       ["displayMode", "dynamicData", "pageContext", "section"].includes(kind),
     )
-    .flatMap(({ evidence }) => evidence);
+    .flatMap(({ uxDepth, evidence }) =>
+      (uxDepth ?? 0) > 0
+        ? evidence
+        : evidence.filter(({ file }) => uxPaths.has(file)),
+    );
   const answerEvidence = matchingNameEvidence(
     analysis,
     new Set([

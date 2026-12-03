@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "webpart": "PersonalLinksWebPart",
   "rubricVersion": "v1",
-  "score": 70,
+  "score": 90,
   "effort": "Low",
   "verdict": "Add Copilot UX",
   "reasons": [
@@ -156,30 +156,6 @@
           "file": "src/shared/services/GraphPersonalLinksService.ts",
           "startLine": 130,
           "endLine": 130
-        }
-      ]
-    },
-    {
-      "signal": "Coupled to the page",
-      "points": -10,
-      "description": "The analysis found dependencies on page display mode, dynamic data, page context, or sections.",
-      "evidence": [
-        {
-          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
-          "startLine": 64,
-          "endLine": 64
-        }
-      ]
-    },
-    {
-      "signal": "Direct DOM manipulation, jQuery, iframe embeds",
-      "points": -10,
-      "description": "The analysis found direct DOM manipulation, jQuery, or an iframe embed.",
-      "evidence": [
-        {
-          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
-          "startLine": 52,
-          "endLine": 52
         }
       ]
     }
