@@ -14,6 +14,7 @@ import {
   validateBaseline,
   validateDetect,
   validatePlan,
+  validateReportWarnings,
   validateTriage,
 } from "../schemas.js";
 import type { AnalysisArtifact } from "../artifact-types/analysis.js";
@@ -218,6 +219,7 @@ export async function generateReport(
     regressionInput,
     todos,
     finalBuildInput,
+    warnings,
   ] = await Promise.all([
     requiredArtifact<DetectArtifact>(
       resolve(output, "detect.json"),
@@ -239,9 +241,15 @@ export async function generateReport(
     optionalJson<unknown>(resolve(output, "regression.json")),
     optionalJson<Todo[]>(resolve(output, "todos.json")),
     optionalJson<unknown>(resolve(output, "final-build.json")),
+    optionalJson<unknown>(resolve(output, "publisher-warnings.json")),
   ]);
   if (todos !== undefined && !Array.isArray(todos)) {
     throw new Error("Input todos.json must contain an array.");
+  }
+  if (warnings !== undefined && !validateReportWarnings(warnings)) {
+    throw new Error(
+      "Input publisher-warnings.json does not match the report schema.",
+    );
   }
   const gitContext = await getGitContext(repo);
   const finalBuild =
@@ -261,6 +269,7 @@ export async function generateReport(
     ...(finalBuild ? { finalBuild } : {}),
     ...(regression ? { regressionCheck: regression } : {}),
     ...(todos ? { todos } : {}),
+    ...(warnings ? { warnings } : {}),
     commits: gitContext.commits,
     branchDiffStat: gitContext.diffStat,
   };

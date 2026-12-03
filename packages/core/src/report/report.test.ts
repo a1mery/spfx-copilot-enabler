@@ -223,6 +223,27 @@ test("Ready with TODOs report snapshot", () => {
   expect(snapshot(report)).toMatchSnapshot();
 });
 
+test("publisher warnings are visible without changing Ready status", () => {
+  const warning =
+    "Publisher metadata uses placeholders — replace before publishing to your org app catalog.";
+  const report = createReport({
+    detect,
+    analysis,
+    triage: triage("Add Copilot UX"),
+    plan,
+    baseline: passedBaseline,
+    regressionCheck: { status: "Passed", behaviorChanges: [] },
+    commits: generatedCommits(),
+    finalBuild: { status: "passed", exitCode: 0, output: "Build passed." },
+    warnings: [warning],
+  });
+
+  expect(report.status).toBe("Ready");
+  expect(report.todos).toEqual([]);
+  expect(report.warnings).toEqual([warning]);
+  expect(renderReport(report)).toContain(`## Warnings\n\n- ${warning}`);
+});
+
 test("regression failure is named and prevents a Ready status", () => {
   const report = createReport({
     detect,

@@ -24,15 +24,6 @@ const emptyPublisher: AgentPublisher = {
   termsOfUseUrl: "",
 };
 
-function isHttpsUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && Boolean(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
 function selectedTeamsHosts(
   detect: DetectArtifact,
 ): DetectArtifact["teamsHosts"] {
@@ -118,7 +109,6 @@ export function initializePlan(
           text: `Help me use ${selectedComponent.name}.`,
         },
       ],
-      contactEmail: "copilot-agent@invalid.invalid",
       publisher: { ...publisher },
     },
     agentInstructions: [],
@@ -152,27 +142,6 @@ export function assertValidPlan(
   analysis: unknown,
   detect: unknown,
 ): asserts plan is PlanArtifact {
-  if (
-    isRecord(plan) &&
-    isRecord(plan.agent) &&
-    isRecord(plan.agent.publisher)
-  ) {
-    const publisher = plan.agent.publisher;
-    if (
-      typeof publisher.name === "string" &&
-      typeof publisher.websiteUrl === "string" &&
-      typeof publisher.privacyUrl === "string" &&
-      typeof publisher.termsOfUseUrl === "string" &&
-      (!publisher.name.trim() ||
-        !isHttpsUrl(publisher.websiteUrl) ||
-        !isHttpsUrl(publisher.privacyUrl) ||
-        !isHttpsUrl(publisher.termsOfUseUrl))
-    ) {
-      throw new Error(
-        "Provide a non-empty agent.publisher.name and valid HTTPS websiteUrl, privacyUrl, and termsOfUseUrl before validating the plan.",
-      );
-    }
-  }
   if (!validatePlan(plan)) {
     throw new Error("Plan artifact does not match its schema.");
   }
@@ -215,14 +184,6 @@ export function assertValidPlan(
   ) {
     throw new Error(
       "Plans that generate code require at least one non-empty agent instruction.",
-    );
-  }
-  if (
-    !artifact.agent.contactEmail.trim() ||
-    artifact.agent.contactEmail.toLowerCase().endsWith(".invalid")
-  ) {
-    throw new Error(
-      "Provide a real contact email in agent.contactEmail before validating the plan.",
     );
   }
   const properties = analyzed.properties.map(({ name }) => name);

@@ -197,15 +197,28 @@ test("adds all missing dependencies using the project's SPFx version", async () 
   delete pkg.dependencies["@microsoft/sp-copilot-component"];
   delete pkg.dependencies.zod;
   delete pkg.dependencies["zod-to-json-schema"];
+  delete pkg.dependencies["@fluentui/react-components"];
   await writeFile(path, JSON.stringify(pkg));
   const result = await generateCopilotComponent(root, join(root, "expected"));
   expect(result.addedDependencies).toEqual({
     "@microsoft/sp-copilot-component": "1.25.0",
     zod: "4.6.6",
     "zod-to-json-schema": "3.25.2",
+    "@fluentui/react": "8.122.6",
   });
   const updated = JSON.parse(await readFile(path, "utf8"));
   expect(updated.dependencies).toMatchObject(result.addedDependencies);
+  const adapter = await readFile(
+    join(
+      root,
+      "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx",
+    ),
+    "utf8",
+  );
+  expect(adapter).toContain(
+    'import { MessageBar, MessageBarType } from "@fluentui/react";',
+  );
+  expect(adapter).toContain("messageBarType: MessageBarType.error");
 });
 
 test("generates independent tool schemas and applies the four mapping categories", async () => {

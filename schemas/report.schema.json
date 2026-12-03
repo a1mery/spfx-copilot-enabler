@@ -95,6 +95,10 @@
     },
     "branchDiffStat": { "type": "string" },
     "webpartRegressionCheck": { "$ref": "#/definitions/regressionCheck" },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
     "todos": {
       "type": "array",
       "items": { "$ref": "#/definitions/todo" }

@@ -13346,23 +13346,7 @@ var plan_schema_default = {
         required: ["approved"]
       },
       then: {
-        required: ["approvedBy", "approvedAt", "approvalHash"],
-        properties: {
-          agent: {
-            type: "object",
-            properties: {
-              publisher: {
-                type: "object",
-                properties: {
-                  name: { type: "string", minLength: 1 },
-                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
-                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
-                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
-                }
-              }
-            }
-          }
-        }
+        required: ["approvedBy", "approvedAt", "approvalHash"]
       }
     },
     {
@@ -13482,9 +13466,7 @@ var plan_schema_default = {
         "displayName",
         "shortDescription",
         "fullDescription",
-        "conversationStarters",
-        "contactEmail",
-        "publisher"
+        "conversationStarters"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13508,28 +13490,18 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" },
+        contactEmail: { type: "string" },
         publisher: {
           type: "object",
           additionalProperties: false,
-          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
           properties: {
             name: { type: "string" },
-            websiteUrl: { $ref: "#/definitions/publisherUrl" },
-            privacyUrl: { $ref: "#/definitions/publisherUrl" },
-            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+            websiteUrl: { type: "string" },
+            privacyUrl: { type: "string" },
+            termsOfUseUrl: { type: "string" }
           }
         }
       }
-    },
-    publisherUrl: {
-      type: "string",
-      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
-    },
-    httpsUrl: {
-      type: "string",
-      format: "uri",
-      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -13638,6 +13610,10 @@ var report_schema_default = {
     },
     branchDiffStat: { type: "string" },
     webpartRegressionCheck: { $ref: "#/definitions/regressionCheck" },
+    warnings: {
+      type: "array",
+      items: { type: "string", minLength: 1 }
+    },
     todos: {
       type: "array",
       items: { $ref: "#/definitions/todo" }
@@ -13911,6 +13887,9 @@ function validateAnalysis(value) {
 function validateTriage(value) {
   return triageValidator(value);
 }
+var reportWarningsValidator = ajv.getSchema(
+  `${report_schema_default.$id}#/properties/warnings`
+);
 
 // packages/core/src/triage/rubric.v1.json
 var rubric_v1_default = {

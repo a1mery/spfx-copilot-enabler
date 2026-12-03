@@ -38,6 +38,7 @@ export default toolSchema0;
 ",
   "import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MessageBar, MessageBarBody } from "@fluentui/react-components";
 import { BaseCopilotComponent } from "@microsoft/sp-copilot-component";
 import type { IPersonalLinksCopilotComponentProperties } from "./PersonalLinksCopilotComponentProperties";
 import { PersonalLinksApp } from "../../shared/components/PersonalLinksApp";
@@ -49,6 +50,7 @@ type ServiceProps = Omit<AppProps, "mode" | "onOpenLink" | "onRequestFullScreen"
 export default class PersonalLinksCopilotComponent extends BaseCopilotComponent<IPersonalLinksCopilotComponentProperties> {
   private _root: Root | undefined;
   private _services: ServiceProps | undefined;
+  private _serviceError: string | undefined;
 
   // TODO: Construct the shared app's services and callbacks from the Copilot context.
   private async createServices(): Promise<ServiceProps> {
@@ -56,16 +58,29 @@ export default class PersonalLinksCopilotComponent extends BaseCopilotComponent<
   }
 
   protected async onInit(): Promise<void> {
-    this._services = await this.createServices();
+    try {
+      this._services = await this.createServices();
+    } catch (error) {
+      this._serviceError = error instanceof Error ? error.message : String(error);
+    }
   }
 
   protected render(): void {
-    if (!this._services) return;
-    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
+    const content = this._serviceError !== undefined
+      ? React.createElement(MessageBar, { intent: "error" }, React.createElement(MessageBarBody, null, "Unable to load this Copilot component. " + this._serviceError))
+      : this._services ? this.renderApp(this._services) : undefined;
+    if (!content) return;
     const theme = this.hostContext.theme === "dark" ? "dark" : "light";
+    const element = React.createElement(PersonalLinksThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, content);
+    if (!this._root) this._root = createRoot(this.context.domElement);
+    this._root.render(element);
+  }
+
+  private renderApp(services: ServiceProps): React.ReactElement {
+    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
     const canRequestFullScreen = mode === "compact" && (this.hostContext.availableDisplayModes || []).indexOf("fullscreen") >= 0;
     const props = {
-      ...this._services,
+      ...services,
       mode: mode as "full" | "compact",
       
       canRequestFullScreen,
@@ -75,16 +90,14 @@ export default class PersonalLinksCopilotComponent extends BaseCopilotComponent<
         if (result.isError) throw new Error("Copilot could not open this link.");
       }
     };
-    const app = React.createElement(PersonalLinksApp, props);
-    const element = React.createElement(PersonalLinksThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, app);
-    if (!this._root) this._root = createRoot(this.context.domElement);
-    this._root.render(element);
+    return React.createElement(PersonalLinksApp, props);
   }
 
   protected async onTeardown(reason?: string): Promise<void> {
     this._root?.unmount();
     this._root = undefined;
     this._services = undefined;
+    this._serviceError = undefined;
     await super.onTeardown(reason);
   }
 }

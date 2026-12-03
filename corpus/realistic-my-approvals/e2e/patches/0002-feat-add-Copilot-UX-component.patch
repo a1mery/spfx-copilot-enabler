@@ -1,26 +1,26 @@
-From 25125b19cb7f28cceaa101cf0b047c77c60a0c15 Mon Sep 17 00:00:00 2001
+From 257be551f1747096503aa2d627f40b854a174828 Mon Sep 17 00:00:00 2001
 From: Copilot E2E <copilot-e2e@example.invalid>
 Date: Thu, 3 Dec 2026 16:29:44 +0000
 Subject: [PATCH] feat: add Copilot UX component
 
 ---
- config/config.json                            |  13 +++-
+ config/config.json                            |  13 ++-
  config/copilot-agent.json                     |  16 ++++
- copilot/ai-plugin.json                        |   9 +++
+ copilot/ai-plugin.json                        |   9 ++
  copilot/color.png                             | Bin 0 -> 592 bytes
- copilot/declarativeAgent.json                 |  27 +++++++
+ copilot/declarativeAgent.json                 |  27 ++++++
  copilot/instruction.txt                       |   7 ++
- copilot/manifest.json                         |  37 ++++++++++
+ copilot/manifest.json                         |  37 ++++++++
  copilot/outline.png                           | Bin 0 -> 105 bytes
- package-lock.json                             |  40 +++++++++-
+ package-lock.json                             |  40 ++++++++-
  package.json                                  |   5 +-
- .../MyApprovalsCopilotComponent.manifest.json |  26 +++++++
- .../MyApprovalsCopilotComponent.tsx           |  69 ++++++++++++++++++
+ .../MyApprovalsCopilotComponent.manifest.json |  26 ++++++
+ .../MyApprovalsCopilotComponent.tsx           |  81 ++++++++++++++++++
  .../MyApprovalsCopilotComponentProperties.ts  |   8 ++
  .../myApprovals/loc/en-us.js                  |   1 +
  .../myApprovals/loc/mystrings.d.ts            |   2 +
  src/shared/services/HttpClientService.ts      |   6 +-
- 16 files changed, 260 insertions(+), 6 deletions(-)
+ 16 files changed, 272 insertions(+), 6 deletions(-)
  create mode 100644 config/copilot-agent.json
  create mode 100644 copilot/ai-plugin.json
  create mode 100644 copilot/color.png
@@ -334,15 +334,15 @@ index 0000000..741e25f
 +}
 diff --git a/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx b/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx
 new file mode 100644
-index 0000000..91e2f1c
+index 0000000..57ec97b
 --- /dev/null
 +++ b/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,81 @@
 +import * as React from "react";
 +import { createRoot, type Root } from "react-dom/client";
 +import { IntlProvider } from "react-intl";
 +import { DisplayMode } from "@microsoft/sp-core-library";
-+import { createTheme, ThemeProvider } from "@fluentui/react";
++import { createTheme, MessageBar, MessageBarType, ThemeProvider } from "@fluentui/react";
 +import { BaseCopilotComponent } from "@microsoft/sp-copilot-component";
 +import type { IMyApprovalsCopilotComponentProperties } from "./MyApprovalsCopilotComponentProperties";
 +import { MyApprovalsApp } from "../../shared/components/MyApprovalsApp";
@@ -355,6 +355,7 @@ index 0000000..91e2f1c
 +export default class MyApprovalsCopilotComponent extends BaseCopilotComponent<IMyApprovalsCopilotComponentProperties> {
 +  private _root: Root | undefined;
 +  private _services: ServiceProps | undefined;
++  private _serviceError: string | undefined;
 +
 +  private async createServices(): Promise<ServiceProps> {
 +    const httpService = await HttpClientService.create(this.context);
@@ -371,17 +372,35 @@ index 0000000..91e2f1c
 +  }
 +
 +  protected async onInit(): Promise<void> {
-+    this._services = await this.createServices();
++    try {
++      this._services = await this.createServices();
++    } catch (error) {
++      this._serviceError = error instanceof Error ? error.message : String(error);
++    }
 +  }
 +
 +  protected render(): void {
-+    if (!this._services) return;
++    const content = this._serviceError !== undefined
++      ? React.createElement(MessageBar, { messageBarType: MessageBarType.error }, "Unable to load this Copilot component. " + this._serviceError)
++      : this._services ? this.renderApp(this._services) : undefined;
++    if (!content) return;
++    const locale = (navigator.languages?.[0] || navigator.language || "en").substring(0, 2);
++    const element = React.createElement(
++      ThemeProvider,
++      { theme: createTheme({ isInverted: this.hostContext.theme === "dark" }) },
++      React.createElement(IntlProvider, { locale }, content)
++    );
++    if (!this._root) this._root = createRoot(this.context.domElement);
++    this._root.render(element);
++  }
++
++  private renderApp(services: ServiceProps): React.ReactElement {
 +    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
 +    const canRequestFullScreen = mode === "compact" && (this.hostContext.availableDisplayModes || []).indexOf("fullscreen") >= 0;
 +    const props = {
-+      ...this._services,
++      ...services,
 +      mode: mode as "full" | "compact",
-+      
++
 +      canRequestFullScreen,
 +      onRequestFullScreen: canRequestFullScreen ? async (): Promise<void> => { await this.requestDisplayModeAsync("fullscreen"); } : undefined,
 +      onOpenLink: async (url: string): Promise<void> => {
@@ -389,21 +408,14 @@ index 0000000..91e2f1c
 +        if (result.isError) throw new Error("Copilot could not open this link.");
 +      }
 +    };
-+    const app = React.createElement(MyApprovalsApp, props);
-+    const locale = (navigator.languages?.[0] || navigator.language || "en").substring(0, 2);
-+    const element = React.createElement(
-+      ThemeProvider,
-+      { theme: createTheme({ isInverted: this.hostContext.theme === "dark" }) },
-+      React.createElement(IntlProvider, { locale }, app)
-+    );
-+    if (!this._root) this._root = createRoot(this.context.domElement);
-+    this._root.render(element);
++    return React.createElement(MyApprovalsApp, props);
 +  }
 +
 +  protected async onTeardown(reason?: string): Promise<void> {
 +    this._root?.unmount();
 +    this._root = undefined;
 +    this._services = undefined;
++    this._serviceError = undefined;
 +    await super.onTeardown(reason);
 +  }
 +}

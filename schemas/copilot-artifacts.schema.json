@@ -9,6 +9,12 @@
     { "$ref": "#/definitions/copilotConfig" }
   ],
   "definitions": {
+    "publisherUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "maxLength": 2048
+    },
     "declarativeAgent": {
       "type": "object",
       "required": [
@@ -66,8 +72,7 @@
         "namespace",
         "name_for_human",
         "description_for_human",
-        "description_for_model",
-        "contact_email"
+        "description_for_model"
       ],
       "properties": {
         "$schema": {
@@ -78,7 +83,11 @@
         "name_for_human": { "type": "string", "minLength": 1 },
         "description_for_human": { "type": "string", "minLength": 1 },
         "description_for_model": { "type": "string", "minLength": 1 },
-        "contact_email": { "type": "string", "format": "email" }
+        "contact_email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        }
       }
     },
     "teamsManifest": {
@@ -112,9 +121,9 @@
           "required": ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
           "properties": {
             "name": { "type": "string", "minLength": 1 },
-            "websiteUrl": { "type": "string", "format": "uri" },
-            "privacyUrl": { "type": "string", "format": "uri" },
-            "termsOfUseUrl": { "type": "string", "format": "uri" }
+            "websiteUrl": { "$ref": "#/definitions/publisherUrl" },
+            "privacyUrl": { "$ref": "#/definitions/publisherUrl" },
+            "termsOfUseUrl": { "$ref": "#/definitions/publisherUrl" }
           }
         },
         "icons": {

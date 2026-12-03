@@ -15,7 +15,7 @@ import addFormatsModule from "ajv-formats";
 import copilotArtifactsSchema from "../../../../schemas/copilot-artifacts.schema.json" with { type: "json" };
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import { assertPlanApprovalHash } from "../plan/plan.js";
-import { validatePlan } from "../schemas.js";
+import { validatePlan, validateReportWarnings } from "../schemas.js";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -42,6 +42,12 @@ addFormatsModule.default(copilotArtifactAjv);
 const validateCopilotArtifact = copilotArtifactAjv.compile(
   copilotArtifactsSchema,
 );
+const validatePublisherUrl = copilotArtifactAjv.getSchema(
+  `${copilotArtifactsSchema.$id}#/definitions/publisherUrl`,
+)!;
+const validateContactEmail = copilotArtifactAjv.getSchema(
+  `${copilotArtifactsSchema.$id}#/definitions/plugin/properties/contact_email`,
+)!;
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -136,6 +142,77 @@ function camelCaseIdentifier(alias: string): string {
 
 function truncateCodePoints(value: string, maxLength: number): string {
   return Array.from(value).slice(0, maxLength).join("");
+}
+
+function usablePublisherUrl(value: string): boolean {
+  if (!validatePublisherUrl(value)) return false;
+  try {
+    return Boolean(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
+async function resolvePublisher(repo: string, agent: PlanArtifact["agent"]) {
+  let solution: JsonRecord = {};
+  try {
+    const config = parseJsonWithComments(
+      await readFile(resolve(repo, "config/package-solution.json"), "utf8"),
+    );
+    if (isRecord(config) && isRecord(config.solution))
+      solution = config.solution;
+  } catch {
+    // Publisher metadata is optional even if the package configuration cannot be read.
+  }
+  const packageDeveloper = isRecord(solution.developer)
+    ? solution.developer
+    : {};
+  const fallbackFields: string[] = [];
+  function choose(
+    field: string,
+    planValue: string | undefined,
+    usable: (value: string) => boolean = Boolean,
+  ): string | undefined {
+    for (const candidate of [planValue, packageDeveloper[field]]) {
+      if (typeof candidate !== "string") continue;
+      const value = candidate.trim();
+      if (usable(value)) return value;
+    }
+    fallbackFields.push(field);
+  }
+  const name =
+    choose("name", agent.publisher?.name) ??
+    ((typeof solution.name === "string" && solution.name.trim()) ||
+      agent.displayName.trim() ||
+      "Copilot agent");
+  const placeholderUrl = "https://www.example.com";
+  const developer = {
+    name: truncateCodePoints(name, teamsDeveloperNameMaxLength),
+    websiteUrl:
+      choose("websiteUrl", agent.publisher?.websiteUrl, usablePublisherUrl) ??
+      placeholderUrl,
+    privacyUrl:
+      choose("privacyUrl", agent.publisher?.privacyUrl, usablePublisherUrl) ??
+      placeholderUrl,
+    termsOfUseUrl:
+      choose(
+        "termsOfUseUrl",
+        agent.publisher?.termsOfUseUrl,
+        usablePublisherUrl,
+      ) ?? placeholderUrl,
+  };
+  const contactEmail = choose(
+    "contactEmail",
+    agent.contactEmail,
+    (value) =>
+      validateContactEmail(value) && !value.toLowerCase().endsWith(".invalid"),
+  );
+  const warnings = fallbackFields.length
+    ? [
+        `Publisher metadata uses placeholders — replace before publishing to your org app catalog. Affected fields: ${fallbackFields.join(", ")}.${contactEmail ? "" : " Contact email was omitted."}`,
+      ]
+    : [];
+  return { developer, contactEmail, warnings };
 }
 
 function manifestTools(value: JsonRecord): {
@@ -494,6 +571,10 @@ export async function generateDeclarativeAgent(
     conversation_starters: agent.conversationStarters,
     actions: [{ id: actionId, file: "ai-plugin.json" }],
   };
+  const { developer, contactEmail, warnings } = await resolvePublisher(
+    repo,
+    agent,
+  );
   const plugin = {
     $schema:
       "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
@@ -507,21 +588,15 @@ export async function generateDeclarativeAgent(
           `${name}: ${toolDescription}`,
       )
       .join(" "),
-    contact_email: agent.contactEmail,
+    ...(contactEmail ? { contact_email: contactEmail } : {}),
   };
-  const publisher = plan.agent.publisher;
   const teamsManifest = {
     $schema:
       "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
     manifestVersion: "1.29",
     version: "1.0.0",
     id: appId,
-    developer: {
-      name: truncateCodePoints(publisher.name, teamsDeveloperNameMaxLength),
-      websiteUrl: publisher.websiteUrl,
-      privacyUrl: publisher.privacyUrl,
-      termsOfUseUrl: publisher.termsOfUseUrl,
-    },
+    developer,
     icons: { color: "color.png", outline: "outline.png" },
     name: {
       short: agent.displayName.slice(0, 30),
@@ -624,4 +699,14 @@ export async function generateDeclarativeAgent(
       modifiedWebpartManifest,
     );
   }
+  if (!validateReportWarnings(warnings)) {
+    throw new Error(
+      "Generated publisher warnings do not match the report schema.",
+    );
+  }
+  await writeFile(
+    resolve(output, "publisher-warnings.json"),
+    `${JSON.stringify(warnings, null, 2)}\n`,
+    "utf8",
+  );
 }

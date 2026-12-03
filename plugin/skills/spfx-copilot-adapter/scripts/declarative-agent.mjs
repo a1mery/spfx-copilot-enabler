@@ -12978,6 +12978,12 @@ var copilot_artifacts_schema_default = {
     { $ref: "#/definitions/copilotConfig" }
   ],
   definitions: {
+    publisherUrl: {
+      type: "string",
+      format: "uri",
+      pattern: "^https://",
+      maxLength: 2048
+    },
     declarativeAgent: {
       type: "object",
       required: [
@@ -13035,8 +13041,7 @@ var copilot_artifacts_schema_default = {
         "namespace",
         "name_for_human",
         "description_for_human",
-        "description_for_model",
-        "contact_email"
+        "description_for_model"
       ],
       properties: {
         $schema: {
@@ -13047,7 +13052,11 @@ var copilot_artifacts_schema_default = {
         name_for_human: { type: "string", minLength: 1 },
         description_for_human: { type: "string", minLength: 1 },
         description_for_model: { type: "string", minLength: 1 },
-        contact_email: { type: "string", format: "email" }
+        contact_email: {
+          type: "string",
+          format: "email",
+          maxLength: 254
+        }
       }
     },
     teamsManifest: {
@@ -13081,9 +13090,9 @@ var copilot_artifacts_schema_default = {
           required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
           properties: {
             name: { type: "string", minLength: 1 },
-            websiteUrl: { type: "string", format: "uri" },
-            privacyUrl: { type: "string", format: "uri" },
-            termsOfUseUrl: { type: "string", format: "uri" }
+            websiteUrl: { $ref: "#/definitions/publisherUrl" },
+            privacyUrl: { $ref: "#/definitions/publisherUrl" },
+            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
           }
         },
         icons: {
@@ -13569,23 +13578,7 @@ var plan_schema_default = {
         required: ["approved"]
       },
       then: {
-        required: ["approvedBy", "approvedAt", "approvalHash"],
-        properties: {
-          agent: {
-            type: "object",
-            properties: {
-              publisher: {
-                type: "object",
-                properties: {
-                  name: { type: "string", minLength: 1 },
-                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
-                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
-                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
-                }
-              }
-            }
-          }
-        }
+        required: ["approvedBy", "approvedAt", "approvalHash"]
       }
     },
     {
@@ -13705,9 +13698,7 @@ var plan_schema_default = {
         "displayName",
         "shortDescription",
         "fullDescription",
-        "conversationStarters",
-        "contactEmail",
-        "publisher"
+        "conversationStarters"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13731,28 +13722,18 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" },
+        contactEmail: { type: "string" },
         publisher: {
           type: "object",
           additionalProperties: false,
-          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
           properties: {
             name: { type: "string" },
-            websiteUrl: { $ref: "#/definitions/publisherUrl" },
-            privacyUrl: { $ref: "#/definitions/publisherUrl" },
-            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+            websiteUrl: { type: "string" },
+            privacyUrl: { type: "string" },
+            termsOfUseUrl: { type: "string" }
           }
         }
       }
-    },
-    publisherUrl: {
-      type: "string",
-      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
-    },
-    httpsUrl: {
-      type: "string",
-      format: "uri",
-      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -13861,6 +13842,10 @@ var report_schema_default = {
     },
     branchDiffStat: { type: "string" },
     webpartRegressionCheck: { $ref: "#/definitions/regressionCheck" },
+    warnings: {
+      type: "array",
+      items: { type: "string", minLength: 1 }
+    },
     todos: {
       type: "array",
       items: { $ref: "#/definitions/todo" }
@@ -14131,6 +14116,12 @@ var reportValidator = ajv.compile(report_schema_default);
 function validatePlan(value) {
   return planValidator(value);
 }
+var reportWarningsValidator = ajv.getSchema(
+  `${report_schema_default.$id}#/properties/warnings`
+);
+function validateReportWarnings(value) {
+  return reportWarningsValidator(value) === true;
+}
 
 // packages/core/src/plan/plan.ts
 function canonicalJson(value) {
@@ -14178,6 +14169,12 @@ var copilotArtifactAjv = new import_ajv2.Ajv({ allErrors: true });
 import_ajv_formats2.default.default(copilotArtifactAjv);
 var validateCopilotArtifact = copilotArtifactAjv.compile(
   copilot_artifacts_schema_default
+);
+var validatePublisherUrl = copilotArtifactAjv.getSchema(
+  `${copilot_artifacts_schema_default.$id}#/definitions/publisherUrl`
+);
+var validateContactEmail = copilotArtifactAjv.getSchema(
+  `${copilot_artifacts_schema_default.$id}#/definitions/plugin/properties/contact_email`
 );
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -14255,6 +14252,56 @@ function camelCaseIdentifier(alias) {
 }
 function truncateCodePoints(value, maxLength) {
   return Array.from(value).slice(0, maxLength).join("");
+}
+function usablePublisherUrl(value) {
+  if (!validatePublisherUrl(value)) return false;
+  try {
+    return Boolean(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+async function resolvePublisher(repo, agent) {
+  let solution = {};
+  try {
+    const config = parseJsonWithComments(
+      await readFile(resolve(repo, "config/package-solution.json"), "utf8")
+    );
+    if (isRecord(config) && isRecord(config.solution))
+      solution = config.solution;
+  } catch {
+  }
+  const packageDeveloper = isRecord(solution.developer) ? solution.developer : {};
+  const fallbackFields = [];
+  function choose(field, planValue, usable = Boolean) {
+    for (const candidate of [planValue, packageDeveloper[field]]) {
+      if (typeof candidate !== "string") continue;
+      const value = candidate.trim();
+      if (usable(value)) return value;
+    }
+    fallbackFields.push(field);
+  }
+  const name = choose("name", agent.publisher?.name) ?? (typeof solution.name === "string" && solution.name.trim() || agent.displayName.trim() || "Copilot agent");
+  const placeholderUrl = "https://www.example.com";
+  const developer = {
+    name: truncateCodePoints(name, teamsDeveloperNameMaxLength),
+    websiteUrl: choose("websiteUrl", agent.publisher?.websiteUrl, usablePublisherUrl) ?? placeholderUrl,
+    privacyUrl: choose("privacyUrl", agent.publisher?.privacyUrl, usablePublisherUrl) ?? placeholderUrl,
+    termsOfUseUrl: choose(
+      "termsOfUseUrl",
+      agent.publisher?.termsOfUseUrl,
+      usablePublisherUrl
+    ) ?? placeholderUrl
+  };
+  const contactEmail = choose(
+    "contactEmail",
+    agent.contactEmail,
+    (value) => validateContactEmail(value) && !value.toLowerCase().endsWith(".invalid")
+  );
+  const warnings = fallbackFields.length ? [
+    `Publisher metadata uses placeholders — replace before publishing to your org app catalog. Affected fields: ${fallbackFields.join(", ")}.${contactEmail ? "" : " Contact email was omitted."}`
+  ] : [];
+  return { developer, contactEmail, warnings };
 }
 function manifestTools(value) {
   if (!Array.isArray(value.tools) || value.tools.length === 0) {
@@ -14541,6 +14588,10 @@ async function generateDeclarativeAgent(repoPath, outputPath) {
     conversation_starters: agent.conversationStarters,
     actions: [{ id: actionId, file: "ai-plugin.json" }]
   };
+  const { developer, contactEmail, warnings } = await resolvePublisher(
+    repo,
+    agent
+  );
   const plugin = {
     $schema: "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
     schema_version: "v2.4",
@@ -14550,20 +14601,14 @@ async function generateDeclarativeAgent(repoPath, outputPath) {
     description_for_model: tools.map(
       ({ name, description: toolDescription }) => `${name}: ${toolDescription}`
     ).join(" "),
-    contact_email: agent.contactEmail
+    ...contactEmail ? { contact_email: contactEmail } : {}
   };
-  const publisher = plan.agent.publisher;
   const teamsManifest = {
     $schema: "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
     manifestVersion: "1.29",
     version: "1.0.0",
     id: appId,
-    developer: {
-      name: truncateCodePoints(publisher.name, teamsDeveloperNameMaxLength),
-      websiteUrl: publisher.websiteUrl,
-      privacyUrl: publisher.privacyUrl,
-      termsOfUseUrl: publisher.termsOfUseUrl
-    },
+    developer,
     icons: { color: "color.png", outline: "outline.png" },
     name: {
       short: agent.displayName.slice(0, 30),
@@ -14654,6 +14699,17 @@ async function generateDeclarativeAgent(repoPath, outputPath) {
       modifiedWebpartManifest
     );
   }
+  if (!validateReportWarnings(warnings)) {
+    throw new Error(
+      "Generated publisher warnings do not match the report schema."
+    );
+  }
+  await writeFile(
+    resolve(output, "publisher-warnings.json"),
+    `${JSON.stringify(warnings, null, 2)}
+`,
+    "utf8"
+  );
 }
 
 // packages/core/src/declarative-agent/cli.ts

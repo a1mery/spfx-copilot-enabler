@@ -23,6 +23,7 @@ export interface ReportArtifact {
   commits: Commit[];
   branchDiffStat: string;
   webpartRegressionCheck: RegressionCheck;
+  warnings?: string[];
   todos: Todo[];
   buildStatus: "Passed" | "Failed" | "Not run";
   deploymentAndTestSteps: string[];
@@ -67,8 +68,8 @@ export interface Commit {
 }
 export interface RegressionCheck {
   status: "Passed" | "Failed" | "Not run";
-  behaviorChanges: Reason[];
   scope?: "extraction" | "full-branch";
+  behaviorChanges: Reason[];
 }
 export interface Todo {
   file: string;

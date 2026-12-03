@@ -89,3 +89,8 @@
 
 - `createServices()` now rebuilds `HttpClientService` from the Copilot context's `aadHttpClientFactory`, `spHttpClient`, and `pageContext`, and loads approvals across all accessible environments. The Copilot view uses the existing localization provider and applies the host's light/dark theme.
 - The generated Teams manifest uses the approved plan publisher (`a1mery`, with its GitHub website/privacy/terms URLs). `config/package-solution.json` remained untouched. The report will reflect the passing final build, both commits and the full-branch regression result. This run stops at the local build; tenant rendering was not attempted.
+
+# Publisher and service-error verification
+
+- Replayed both patches in an isolated copy and ran `generate.mjs` against the extracted project to verify the Fluent v8 error scaffold. The refreshed component patch preserves the shared theme and localization providers for both the app and the error message. The replay passed `npm run build`, including `.sppkg` packaging, and the reports were regenerated.
+- In a separate local fixture run, removed publisher metadata and contact email from a copy of the plan. The bundled plan, declarative-agent, and report CLIs produced the solution-name fallback, example URLs, and no contact email. The reports recorded a publisher warning with status `Ready` and no TODOs; `config/package-solution.json` was byte-for-byte unchanged. No tenant deployment or rendering was attempted.
