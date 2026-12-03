@@ -1,4 +1,5 @@
 {
   "status": "Passed",
-  "behaviorChanges": []
+  "behaviorChanges": [],
+  "scope": "extraction"
 }

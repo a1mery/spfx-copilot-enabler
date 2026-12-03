@@ -2,7 +2,7 @@
 
 ## Verdict
 
-**Add Copilot UX** — Ready
+**Add Copilot UX** — Failed at Copilot component
 
 ## Score and effort
 
@@ -35,73 +35,40 @@
 
 ## Commits
 
-- `3ebfd89` feat: add Copilot UX component
-  - `config/config.json`
-  - `config/copilot-agent.json`
-  - `config/package-solution.json`
-  - `copilot/ai-plugin.json`
-  - `copilot/color.png`
-  - `copilot/declarativeAgent.json`
-  - `copilot/instruction.txt`
-  - `copilot/manifest.json`
-  - `copilot/outline.png`
-  - `package-lock.json`
-  - `package.json`
-  - `src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.manifest.json`
-  - `src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx`
-  - `src/copilotComponents/myApprovals/MyApprovalsCopilotComponentProperties.ts`
-  - `src/copilotComponents/myApprovals/loc/en-us.js`
-  - `src/copilotComponents/myApprovals/loc/mystrings.d.ts`
-  - `src/shared/services/HttpClientService.ts`
-- `df895b7` refactor: extract shared UX
-  - `src/shared/components/IMyApprovalsProps.ts`
-  - `src/shared/components/IMyApprovalsState.ts`
-  - `src/shared/components/MyApprovals.module.scss`
-  - `src/shared/components/MyApprovals.tsx`
-  - `src/shared/components/MyApprovalsApp.tsx`
-  - `src/shared/services/HttpClientService.ts`
-  - `src/webparts/myApprovals/MyApprovalsWebPart.tsx`
+- `5549417` refactor: extract shared UX
+  - `R100 src/webparts/myApprovals/components/IMyApprovalsProps.ts → src/shared/components/IMyApprovalsProps.ts`
+  - `R100 src/webparts/myApprovals/components/IMyApprovalsState.ts → src/shared/components/IMyApprovalsState.ts`
+  - `R100 src/webparts/myApprovals/components/MyApprovals.module.scss → src/shared/components/MyApprovals.module.scss`
+  - `R100 src/webparts/myApprovals/components/MyApprovals.tsx → src/shared/components/MyApprovals.tsx`
+  - `A src/shared/components/MyApprovalsApp.tsx`
+  - `R100 src/webparts/myApprovals/services/HttpClientService.ts → src/shared/services/HttpClientService.ts`
+  - `M src/webparts/myApprovals/MyApprovalsWebPart.tsx`
 
 ### Branch diff stat
 
-config/config.json                                 |  13 ++++-
- config/copilot-agent.json                          |  16 ++++++
- config/package-solution.json                       |  12 ++--
- copilot/ai-plugin.json                             |   9 +++
- copilot/color.png                                  | Bin 0 -> 592 bytes
- copilot/declarativeAgent.json                      |  27 +++++++++
- copilot/instruction.txt                            |   7 +++
- copilot/manifest.json                              |  37 +++++++++++++
- copilot/outline.png                                | Bin 0 -> 105 bytes
- package-lock.json                                  |  40 +++++++++++++-
- package.json                                       |   5 +-
- .../MyApprovalsCopilotComponent.manifest.json      |  26 +++++++++
- .../myApprovals/MyApprovalsCopilotComponent.tsx    |  61 +++++++++++++++++++++
- .../MyApprovalsCopilotComponentProperties.ts       |   8 +++
- src/copilotComponents/myApprovals/loc/en-us.js     |   1 +
- .../myApprovals/loc/mystrings.d.ts                 |   2 +
- .../components/IMyApprovalsProps.ts                |   0
- .../components/IMyApprovalsState.ts                |   0
- .../components/MyApprovals.module.scss             |   0
- .../components/MyApprovals.tsx                     |   0
- src/shared/components/MyApprovalsApp.tsx           |  14 +++++
- .../services/HttpClientService.ts                  |   7 ++-
- src/webparts/myApprovals/MyApprovalsWebPart.tsx    |   4 +-
- 23 files changed, 276 insertions(+), 13 deletions(-)
+.../myApprovals => shared}/components/IMyApprovalsProps.ts |  0
+ .../myApprovals => shared}/components/IMyApprovalsState.ts |  0
+ .../components/MyApprovals.module.scss                     |  0
+ .../myApprovals => shared}/components/MyApprovals.tsx      |  0
+ src/shared/components/MyApprovalsApp.tsx                   | 14 ++++++++++++++
+ .../myApprovals => shared}/services/HttpClientService.ts   |  0
+ src/webparts/myApprovals/MyApprovalsWebPart.tsx            |  4 ++--
+ 7 files changed, 16 insertions(+), 2 deletions(-)
 
 ## Webpart regression check
 
 Status: **Passed**
+Scope: **extraction**
 - None recorded.
 
 ## TODOs
 
-- None recorded.
+- **config/package-solution.json** — Declarative-agent generation is blocked because solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl are blank. The approved plan does not authorize changing this file; supply exact metadata and an updated approved plan before continuing. (config/package-solution.json:11-14)
 
 ## Build status
 
 **Passed**
-- npm run build passed: production package generated; Jest reported no tests and 0 failures. E2E stopped at local build.
+- The available Copilot component source built and packaged successfully; Heft found no tests. The full output is in builds/attempt-2.log. Declarative-agent generation was blocked, so no complete feature commit was produced.
 
 ## Deployment and test steps
 

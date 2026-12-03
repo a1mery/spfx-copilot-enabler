@@ -261,35 +261,36 @@
   ],
   "commits": [
     {
-      "hash": "8e229e4d4210043b047c71572a34bd1343eba274",
+      "hash": "3696b430b7094fe60c56bd8ac64ff315df4f3ca2",
       "message": "feat: add Copilot UX component",
       "files": [
-        "config/config.json",
-        "config/copilot-agent.json",
-        "config/package-solution.json",
-        "copilot/ai-plugin.json",
-        "copilot/color.png",
-        "copilot/declarativeAgent.json",
-        "copilot/instruction.txt",
-        "copilot/manifest.json",
-        "copilot/outline.png",
-        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json",
-        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx",
-        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts",
-        "src/copilotComponents/personalLinks/loc/en-us.js",
-        "src/copilotComponents/personalLinks/loc/mystrings.d.ts"
+        "M config/config.json",
+        "A config/copilot-agent.json",
+        "A copilot/ai-plugin.json",
+        "A copilot/color.png",
+        "A copilot/declarativeAgent.json",
+        "A copilot/instruction.txt",
+        "A copilot/manifest.json",
+        "A copilot/outline.png",
+        "A src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json",
+        "A src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx",
+        "A src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts",
+        "A src/copilotComponents/personalLinks/loc/en-us.js",
+        "A src/copilotComponents/personalLinks/loc/mystrings.d.ts",
+        "M teams/.copilot-agent-hotfix.json"
       ]
     },
     {
-      "hash": "267fa9858b8e3ce8c5d857de48c4c3d699d2e5d5",
+      "hash": "ee95f3a43fd5d427009b27f8046ceeb7bdd0e151",
       "message": "refactor: extract shared UX",
       "files": []
     }
   ],
-  "branchDiffStat": " config/config.json                                 |  11 +++-\n config/copilot-agent.json                          |  16 ++++++\n config/package-solution.json                       |   2 +-\n copilot/ai-plugin.json                             |   9 ++++\n copilot/color.png                                  | Bin 0 -> 592 bytes\n copilot/declarativeAgent.json                      |  27 ++++++++++\n copilot/instruction.txt                            |   7 +++\n copilot/manifest.json                              |  37 +++++++++++++\n copilot/outline.png                                | Bin 0 -> 105 bytes\n .../PersonalLinksCopilotComponent.manifest.json    |  26 +++++++++\n .../PersonalLinksCopilotComponent.tsx              |  59 +++++++++++++++++++++\n .../PersonalLinksCopilotComponentProperties.ts     |   8 +++\n src/copilotComponents/personalLinks/loc/en-us.js   |   1 +\n .../personalLinks/loc/mystrings.d.ts               |   2 +\n 14 files changed, 203 insertions(+), 2 deletions(-)",
+  "branchDiffStat": " config/config.json                                 |  11 +++-\n config/copilot-agent.json                          |  16 ++++++\n copilot/ai-plugin.json                             |   9 ++++\n copilot/color.png                                  | Bin 0 -> 592 bytes\n copilot/declarativeAgent.json                      |  27 ++++++++++\n copilot/instruction.txt                            |   7 +++\n copilot/manifest.json                              |  37 +++++++++++++\n copilot/outline.png                                | Bin 0 -> 105 bytes\n .../PersonalLinksCopilotComponent.manifest.json    |  26 ++++++++++\n .../PersonalLinksCopilotComponent.tsx              |  57 +++++++++++++++++++++\n .../PersonalLinksCopilotComponentProperties.ts     |   8 +++\n src/copilotComponents/personalLinks/loc/en-us.js   |   1 +\n .../personalLinks/loc/mystrings.d.ts               |   2 +\n teams/.copilot-agent-hotfix.json                   |   4 +-\n 14 files changed, 202 insertions(+), 3 deletions(-)",
   "webpartRegressionCheck": {
     "status": "Passed",
-    "behaviorChanges": []
+    "behaviorChanges": [],
+    "scope": "extraction"
   },
   "todos": [],
   "buildStatus": "Passed",

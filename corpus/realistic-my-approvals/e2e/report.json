@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "status": "Ready",
+  "status": "Failed at Copilot component",
   "verdict": "Add Copilot UX",
   "score": 75,
   "effort": "Medium",
@@ -154,48 +154,38 @@
   ],
   "commits": [
     {
-      "hash": "3ebfd894ebc9a10013ebe912f7f037d4786802ba",
-      "message": "feat: add Copilot UX component",
-      "files": [
-        "config/config.json",
-        "config/copilot-agent.json",
-        "config/package-solution.json",
-        "copilot/ai-plugin.json",
-        "copilot/color.png",
-        "copilot/declarativeAgent.json",
-        "copilot/instruction.txt",
-        "copilot/manifest.json",
-        "copilot/outline.png",
-        "package-lock.json",
-        "package.json",
-        "src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.manifest.json",
-        "src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx",
-        "src/copilotComponents/myApprovals/MyApprovalsCopilotComponentProperties.ts",
-        "src/copilotComponents/myApprovals/loc/en-us.js",
-        "src/copilotComponents/myApprovals/loc/mystrings.d.ts",
-        "src/shared/services/HttpClientService.ts"
-      ]
-    },
-    {
-      "hash": "df895b71476b1d728d59bbc3355c3c59d0486419",
+      "hash": "5549417354ec81d3cdbcf45664f6c282870a87b6",
       "message": "refactor: extract shared UX",
       "files": [
-        "src/shared/components/IMyApprovalsProps.ts",
-        "src/shared/components/IMyApprovalsState.ts",
-        "src/shared/components/MyApprovals.module.scss",
-        "src/shared/components/MyApprovals.tsx",
-        "src/shared/components/MyApprovalsApp.tsx",
-        "src/shared/services/HttpClientService.ts",
-        "src/webparts/myApprovals/MyApprovalsWebPart.tsx"
+        "R100 src/webparts/myApprovals/components/IMyApprovalsProps.ts → src/shared/components/IMyApprovalsProps.ts",
+        "R100 src/webparts/myApprovals/components/IMyApprovalsState.ts → src/shared/components/IMyApprovalsState.ts",
+        "R100 src/webparts/myApprovals/components/MyApprovals.module.scss → src/shared/components/MyApprovals.module.scss",
+        "R100 src/webparts/myApprovals/components/MyApprovals.tsx → src/shared/components/MyApprovals.tsx",
+        "A src/shared/components/MyApprovalsApp.tsx",
+        "R100 src/webparts/myApprovals/services/HttpClientService.ts → src/shared/services/HttpClientService.ts",
+        "M src/webparts/myApprovals/MyApprovalsWebPart.tsx"
       ]
     }
   ],
-  "branchDiffStat": " config/config.json                                 |  13 ++++-\n config/copilot-agent.json                          |  16 ++++++\n config/package-solution.json                       |  12 ++--\n copilot/ai-plugin.json                             |   9 +++\n copilot/color.png                                  | Bin 0 -> 592 bytes\n copilot/declarativeAgent.json                      |  27 +++++++++\n copilot/instruction.txt                            |   7 +++\n copilot/manifest.json                              |  37 +++++++++++++\n copilot/outline.png                                | Bin 0 -> 105 bytes\n package-lock.json                                  |  40 +++++++++++++-\n package.json                                       |   5 +-\n .../MyApprovalsCopilotComponent.manifest.json      |  26 +++++++++\n .../myApprovals/MyApprovalsCopilotComponent.tsx    |  61 +++++++++++++++++++++\n .../MyApprovalsCopilotComponentProperties.ts       |   8 +++\n src/copilotComponents/myApprovals/loc/en-us.js     |   1 +\n .../myApprovals/loc/mystrings.d.ts                 |   2 +\n .../components/IMyApprovalsProps.ts                |   0\n .../components/IMyApprovalsState.ts                |   0\n .../components/MyApprovals.module.scss             |   0\n .../components/MyApprovals.tsx                     |   0\n src/shared/components/MyApprovalsApp.tsx           |  14 +++++\n .../services/HttpClientService.ts                  |   7 ++-\n src/webparts/myApprovals/MyApprovalsWebPart.tsx    |   4 +-\n 23 files changed, 276 insertions(+), 13 deletions(-)",
+  "branchDiffStat": " .../myApprovals => shared}/components/IMyApprovalsProps.ts |  0\n .../myApprovals => shared}/components/IMyApprovalsState.ts |  0\n .../components/MyApprovals.module.scss                     |  0\n .../myApprovals => shared}/components/MyApprovals.tsx      |  0\n src/shared/components/MyApprovalsApp.tsx                   | 14 ++++++++++++++\n .../myApprovals => shared}/services/HttpClientService.ts   |  0\n src/webparts/myApprovals/MyApprovalsWebPart.tsx            |  4 ++--\n 7 files changed, 16 insertions(+), 2 deletions(-)",
   "webpartRegressionCheck": {
     "status": "Passed",
-    "behaviorChanges": []
+    "behaviorChanges": [],
+    "scope": "extraction"
   },
-  "todos": [],
+  "todos": [
+    {
+      "file": "config/package-solution.json",
+      "reason": "Declarative-agent generation is blocked because solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl are blank. The approved plan does not authorize changing this file; supply exact metadata and an updated approved plan before continuing.",
+      "evidence": [
+        {
+          "file": "config/package-solution.json",
+          "startLine": 11,
+          "endLine": 14
+        }
+      ]
+    }
+  ],
   "buildStatus": "Passed",
   "deploymentAndTestSteps": [
     "Upload the .sppkg package to the tenant App Catalog and deploy it.",

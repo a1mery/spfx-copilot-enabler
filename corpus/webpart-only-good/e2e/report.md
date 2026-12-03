@@ -38,45 +38,46 @@
 
 ## Commits
 
-- `8e229e4` feat: add Copilot UX component
-  - `config/config.json`
-  - `config/copilot-agent.json`
-  - `config/package-solution.json`
-  - `copilot/ai-plugin.json`
-  - `copilot/color.png`
-  - `copilot/declarativeAgent.json`
-  - `copilot/instruction.txt`
-  - `copilot/manifest.json`
-  - `copilot/outline.png`
-  - `src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json`
-  - `src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx`
-  - `src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts`
-  - `src/copilotComponents/personalLinks/loc/en-us.js`
-  - `src/copilotComponents/personalLinks/loc/mystrings.d.ts`
-- `267fa98` refactor: extract shared UX
+- `3696b43` feat: add Copilot UX component
+  - `M config/config.json`
+  - `A config/copilot-agent.json`
+  - `A copilot/ai-plugin.json`
+  - `A copilot/color.png`
+  - `A copilot/declarativeAgent.json`
+  - `A copilot/instruction.txt`
+  - `A copilot/manifest.json`
+  - `A copilot/outline.png`
+  - `A src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json`
+  - `A src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx`
+  - `A src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts`
+  - `A src/copilotComponents/personalLinks/loc/en-us.js`
+  - `A src/copilotComponents/personalLinks/loc/mystrings.d.ts`
+  - `M teams/.copilot-agent-hotfix.json`
+- `ee95f3a` refactor: extract shared UX
   - No file changes reported.
 
 ### Branch diff stat
 
 config/config.json                                 |  11 +++-
  config/copilot-agent.json                          |  16 ++++++
- config/package-solution.json                       |   2 +-
  copilot/ai-plugin.json                             |   9 ++++
  copilot/color.png                                  | Bin 0 -> 592 bytes
  copilot/declarativeAgent.json                      |  27 ++++++++++
  copilot/instruction.txt                            |   7 +++
  copilot/manifest.json                              |  37 +++++++++++++
  copilot/outline.png                                | Bin 0 -> 105 bytes
- .../PersonalLinksCopilotComponent.manifest.json    |  26 +++++++++
- .../PersonalLinksCopilotComponent.tsx              |  59 +++++++++++++++++++++
+ .../PersonalLinksCopilotComponent.manifest.json    |  26 ++++++++++
+ .../PersonalLinksCopilotComponent.tsx              |  57 +++++++++++++++++++++
  .../PersonalLinksCopilotComponentProperties.ts     |   8 +++
  src/copilotComponents/personalLinks/loc/en-us.js   |   1 +
  .../personalLinks/loc/mystrings.d.ts               |   2 +
- 14 files changed, 203 insertions(+), 2 deletions(-)
+ teams/.copilot-agent-hotfix.json                   |   4 +-
+ 14 files changed, 202 insertions(+), 3 deletions(-)
 
 ## Webpart regression check
 
 Status: **Passed**
+Scope: **extraction**
 - None recorded.
 
 ## TODOs
@@ -86,7 +87,7 @@ Status: **Passed**
 ## Build status
 
 **Passed**
-- npm run build passed: production package generated; Jest passed 11 tests with 0 failures. E2E stopped at local build.
+- Final npm run build after declarative-agent generation passed. Production package generated; Jest passed 11 tests with 0 failures. Full output is in builds/attempt-2.log.
 
 ## Deployment and test steps
 

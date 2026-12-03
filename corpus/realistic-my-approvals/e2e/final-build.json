@@ -1,5 +1,5 @@
 {
   "status": "passed",
   "exitCode": 0,
-  "output": "npm run build passed: production package generated; Jest reported no tests and 0 failures. E2E stopped at local build."
+  "output": "The available Copilot component source built and packaged successfully; Heft found no tests. The full output is in builds/attempt-2.log. Declarative-agent generation was blocked, so no complete feature commit was produced."
 }
