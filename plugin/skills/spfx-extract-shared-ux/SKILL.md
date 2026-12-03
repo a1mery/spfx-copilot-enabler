@@ -5,11 +5,17 @@ description: Move analyzed SPFx UX into a shared app and separate host behavior 
 
 # Extract shared UX
 
+Resolve this skill directory from the active installation: the plugin host
+provides its installed `skills/spfx-extract-shared-ux` folder, or the fallback
+is `.github/skills/spfx-extract-shared-ux` in the user's repository. Set the
+command working directory to that folder; script paths below are relative to
+it, never to the target project.
+
 1. Confirm the approved `plan.json` and matching `analysis.json` are in the
    artifact directory. Run the deterministic move script:
 
    ```sh
-   node plugin/skills/spfx-extract-shared-ux/scripts/extract-shared-ux.mjs --repo <repo-path> --out <artifact-dir>
+   node scripts/extract-shared-ux.mjs --repo <repo-path> --out <artifact-dir>
    ```
 
    The script moves only the UX files approved by the plan, updates imports,
@@ -48,5 +54,5 @@ description: Move analyzed SPFx UX into a shared app and separate host behavior 
    unchanged. Then commit the completed extraction:
 
    ```sh
-   git commit -m "refactor: extract shared UX"
+   git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "refactor: extract shared UX"
    ```

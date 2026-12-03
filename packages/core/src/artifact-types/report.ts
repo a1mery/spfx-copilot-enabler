@@ -68,6 +68,7 @@ export interface Commit {
 export interface RegressionCheck {
   status: "Passed" | "Failed" | "Not run";
   behaviorChanges: Reason[];
+  scope?: "extraction" | "full-branch";
 }
 export interface Todo {
   file: string;

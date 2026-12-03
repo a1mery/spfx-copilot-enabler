@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import type { PlanArtifact } from "../artifact-types/plan.js";
+import { planApprovalHash } from "../plan/plan.js";
 import { generateDeclarativeAgent } from "./declarative-agent.js";
 
 const temporaryDirectories: string[] = [];
@@ -60,42 +61,47 @@ async function fixture(toolName = "getItems"): Promise<{
       },
     }),
   );
-  await writeFile(
-    join(output, "plan.json"),
-    JSON.stringify({
-      schemaVersion: "1.0.0",
-      webpart: "sample",
-      verdict: "Add Copilot UX",
-      tools: [
-        {
-          name: "getItems",
-          description: "Retrieve sample items.",
-          inputSchema: { type: "object", properties: {} },
-          displayModes: ["inline"],
-        },
+  const plan: PlanArtifact = {
+    schemaVersion: "1.0.0",
+    webpart: "sample",
+    verdict: "Add Copilot UX",
+    tools: [
+      {
+        name: "getItems",
+        description: "Retrieve sample items.",
+        inputSchema: { type: "object", properties: {} },
+        displayModes: ["inline"],
+      },
+    ],
+    propertyMapping: [],
+    displayModeMapping: {
+      Compact: "Inline Copilot and default webpart",
+      Full: "Full screen Copilot and full-width webpart",
+    },
+    agent: {
+      displayName: "Sample Agent",
+      shortDescription: "A sample agent to help with sample items.",
+      fullDescription: "Help the user retrieve and review sample items.",
+      conversationStarters: [
+        { title: "Get started", text: "Help me with sample items." },
       ],
-      propertyMapping: [],
-      displayModeMapping: {
-        Compact: "Inline Copilot and default webpart",
-        Full: "Full screen Copilot and full-width webpart",
+      contactEmail: "maintainer@sample.test",
+      publisher: {
+        name: "Sample Developer",
+        websiteUrl: "https://sample.invalid",
+        privacyUrl: "https://sample.invalid/privacy",
+        termsOfUseUrl: "https://sample.invalid/terms",
       },
-      agent: {
-        displayName: "Sample Agent",
-        shortDescription: "A sample agent to help with sample items.",
-        fullDescription: "Help the user retrieve and review sample items.",
-        conversationStarters: [
-          { title: "Get started", text: "Help me with sample items." },
-        ],
-        contactEmail: "maintainer@sample.test",
-      },
-      agentInstructions: ["Use the sample tool to retrieve the items."],
-      teamsHostsToRemove: ["TeamsTab"],
-      filesToMoveToShared: [],
-      approved: true,
-      approvedBy: "test",
-      approvedAt: "2026-12-01T00:00:00Z",
-    } satisfies PlanArtifact),
-  );
+    },
+    agentInstructions: ["Use the sample tool to retrieve the items."],
+    teamsHostsToRemove: ["TeamsTab"],
+    filesToMoveToShared: [],
+    approved: true,
+    approvedBy: "test",
+    approvedAt: "2026-12-01T00:00:00Z",
+  };
+  plan.approvalHash = planApprovalHash(plan);
+  await writeFile(join(output, "plan.json"), JSON.stringify(plan));
   return { repo, output };
 }
 
@@ -109,6 +115,8 @@ afterEach(async () => {
 
 test("generates reference-format agent files and removes only approved hosts", async () => {
   const { repo, output } = await fixture();
+  const packageSolutionPath = join(repo, "config/package-solution.json");
+  const packageSolutionBefore = await readFile(packageSolutionPath, "utf8");
   await generateDeclarativeAgent(repo, output);
 
   const agent = JSON.parse(
@@ -177,6 +185,9 @@ test("generates reference-format agent files and removes only approved hosts", a
     privacyUrl: "https://sample.invalid/privacy",
     termsOfUseUrl: "https://sample.invalid/terms",
   });
+  expect(await readFile(packageSolutionPath, "utf8")).toBe(
+    packageSolutionBefore,
+  );
   expect(teamsManifest.description).toEqual({
     short: "A sample agent to help with sample items.",
     full: "Help the user retrieve and review sample items.",
@@ -203,6 +214,31 @@ test("generates reference-format agent files and removes only approved hosts", a
   expect(webpart).toContain("// Keep unrelated manifest content intact.");
 });
 
+test("truncates the plan publisher name to its Teams schema limit", async () => {
+  const { repo, output } = await fixture();
+  const planPath = join(output, "plan.json");
+  const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
+  plan.agent.publisher.name =
+    "A developer name longer than thirty-two characters";
+  plan.approvalHash = planApprovalHash(plan);
+  await writeFile(planPath, JSON.stringify(plan));
+
+  await generateDeclarativeAgent(repo, output);
+
+  const teamsManifest = JSON.parse(
+    await readFile(join(repo, "copilot/manifest.json"), "utf8"),
+  ) as { developer: { name: string } };
+  expect(Array.from(teamsManifest.developer.name)).toHaveLength(32);
+  expect(teamsManifest.developer.name).toBe("A developer name longer than thi");
+  expect(
+    JSON.parse(
+      await readFile(join(repo, "config/package-solution.json"), "utf8"),
+    ),
+  ).toMatchObject({
+    solution: { developer: { name: "Sample Developer" } },
+  });
+});
+
 test("rejects tool names absent from the component manifest", async () => {
   const { repo, output } = await fixture("differentTool");
   await expect(generateDeclarativeAgent(repo, output)).rejects.toThrow(
@@ -225,19 +261,23 @@ test("requires explicit plan approval before generating files", async () => {
   );
 });
 
-test("requires complete solution developer metadata", async () => {
+test("uses publisher metadata from the plan rather than package-solution", async () => {
   const { repo, output } = await fixture();
-  await writeFile(
-    join(repo, "config/package-solution.json"),
-    JSON.stringify({ solution: { developer: { name: "Sample Developer" } } }),
-  );
+  await rm(join(repo, "config/package-solution.json"));
 
-  await expect(generateDeclarativeAgent(repo, output)).rejects.toThrow(
-    "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl.",
-  );
+  await expect(generateDeclarativeAgent(repo, output)).resolves.toBeUndefined();
+  const manifest = JSON.parse(
+    await readFile(join(repo, "copilot/manifest.json"), "utf8"),
+  ) as { developer: Record<string, string> };
+  expect(manifest.developer).toEqual({
+    name: "Sample Developer",
+    websiteUrl: "https://sample.invalid",
+    privacyUrl: "https://sample.invalid/privacy",
+    termsOfUseUrl: "https://sample.invalid/terms",
+  });
 });
 
-test("leaves Teams hosts unchanged when the plan confirms no removals", async () => {
+test("rejects a changed plan before modifying Teams hosts", async () => {
   const { repo, output } = await fixture();
   const planPath = join(output, "plan.json");
   const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
@@ -249,7 +289,9 @@ test("leaves Teams hosts unchanged when the plan confirms no removals", async ()
     "src/webparts/sample/SampleWebPart.manifest.json",
   );
   const before = await readFile(manifestPath, "utf8");
-  await generateDeclarativeAgent(repo, output);
+  await expect(generateDeclarativeAgent(repo, output)).rejects.toThrow(
+    "Plan changed since approval",
+  );
 
   await expect(readFile(manifestPath, "utf8")).resolves.toBe(before);
 });
@@ -305,6 +347,14 @@ test("generates Personal Links artifacts matching the corpus reference structure
   const plan = JSON.parse(
     await readFile(join(output, "plan.json"), "utf8"),
   ) as PlanArtifact;
+  plan.agent.publisher = {
+    name: "Microsoft 365 & Power Platform Community",
+    websiteUrl: "https://aka.ms/community/home",
+    privacyUrl: "https://aka.ms/community/home",
+    termsOfUseUrl: "https://aka.ms/community/home",
+  };
+  plan.approvalHash = planApprovalHash(plan);
+  await writeFile(join(output, "plan.json"), JSON.stringify(plan));
 
   await generateDeclarativeAgent(repo, output);
 

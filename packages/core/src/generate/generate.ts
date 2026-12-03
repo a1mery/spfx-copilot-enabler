@@ -5,6 +5,7 @@ import { Ajv } from "ajv";
 import addFormatsModule from "ajv-formats";
 import manifestSchema from "../../../../schemas/copilot-component.schema.json" with { type: "json" };
 import projectSchema from "../../../../schemas/generated-project.schema.json" with { type: "json" };
+import { assertPlanApprovalHash } from "../plan/plan.js";
 import { validatePlan } from "../schemas.js";
 import { adapterSource } from "./templates/adapter.js";
 import { propertiesSource } from "./templates/properties.js";
@@ -58,6 +59,7 @@ export async function generateCopilotComponent(
     throw new Error(
       "Approve plan.json before generating the Copilot component.",
     );
+  assertPlanApprovalHash(plan);
   if (plan.verdict === "Don't add" && !plan.override?.reason.trim())
     throw new Error("An approved override is required.");
   if (

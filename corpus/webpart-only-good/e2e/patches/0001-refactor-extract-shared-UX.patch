@@ -1,0 +1,8 @@
+From ee95f3a43fd5d427009b27f8046ceeb7bdd0e151 Mon Sep 17 00:00:00 2001
+From: E2E Fixture <e2e-fixture@example.invalid>
+Date: Thu, 3 Dec 2026 05:56:56 +0000
+Subject: [PATCH] refactor: extract shared UX
+
+-- 
+2.56.1
+

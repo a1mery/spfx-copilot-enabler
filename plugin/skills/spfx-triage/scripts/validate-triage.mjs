@@ -13345,7 +13345,25 @@ var plan_schema_default = {
         properties: { approved: { const: true } },
         required: ["approved"]
       },
-      then: { required: ["approvedBy", "approvedAt"] }
+      then: {
+        required: ["approvedBy", "approvedAt", "approvalHash"],
+        properties: {
+          agent: {
+            type: "object",
+            properties: {
+              publisher: {
+                type: "object",
+                properties: {
+                  name: { type: "string", minLength: 1 },
+                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
+                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
+                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     {
       if: {
@@ -13396,6 +13414,7 @@ var plan_schema_default = {
     approved: { type: "boolean" },
     approvedBy: { type: "string", minLength: 1 },
     approvedAt: { type: "string", format: "date-time" },
+    approvalHash: { type: "string", pattern: "^[a-f0-9]{64}$" },
     override: { $ref: "#/definitions/override" }
   },
   definitions: {
@@ -13464,7 +13483,8 @@ var plan_schema_default = {
         "shortDescription",
         "fullDescription",
         "conversationStarters",
-        "contactEmail"
+        "contactEmail",
+        "publisher"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13488,8 +13508,28 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" }
+        contactEmail: { type: "string", format: "email" },
+        publisher: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
+          properties: {
+            name: { type: "string" },
+            websiteUrl: { $ref: "#/definitions/publisherUrl" },
+            privacyUrl: { $ref: "#/definitions/publisherUrl" },
+            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+          }
+        }
       }
+    },
+    publisherUrl: {
+      type: "string",
+      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
+    },
+    httpsUrl: {
+      type: "string",
+      format: "uri",
+      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -13696,6 +13736,7 @@ var report_schema_default = {
       required: ["status", "behaviorChanges"],
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
           items: { $ref: "#/definitions/reason" }

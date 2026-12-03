@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "Not added",
+  "verdict": "Don't add",
+  "score": 5,
+  "effort": "Low",
+  "reasons": [
+    {
+      "description": "No data-access calls were found in the analyzed webpart.",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "description": "The final PascalCase or kebab-case name token indicates a navigation or layout component.",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/LaunchButtonWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        },
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "description": "LLM review (0): No adjustment: this is a single navigation button that opens a hardcoded external URL, with no user-provided context or other task for a Copilot tool to support.",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 5,
+          "endLine": 10
+        }
+      ]
+    }
+  ],
+  "tools": [],
+  "propertyMapping": [],
+  "agentInstructions": [],
+  "commits": [],
+  "branchDiffStat": "",
+  "webpartRegressionCheck": {
+    "status": "Not run",
+    "behaviorChanges": []
+  },
+  "todos": [],
+  "buildStatus": "Not run",
+  "deploymentAndTestSteps": [
+    "Upload the .sppkg package to the tenant App Catalog and deploy it.",
+    "Have a tenant administrator approve the requested API access.",
+    "Install the Copilot agent in the tenant.",
+    "Test each Copilot tool and confirm the webpart still behaves as before."
+  ],
+  "overrides": []
+}

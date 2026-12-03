@@ -12951,6 +12951,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+// packages/core/src/plan/plan.ts
+import { createHash } from "node:crypto";
+
 // packages/core/src/schemas.ts
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist(), 1);
@@ -13343,7 +13346,25 @@ var plan_schema_default = {
         properties: { approved: { const: true } },
         required: ["approved"]
       },
-      then: { required: ["approvedBy", "approvedAt"] }
+      then: {
+        required: ["approvedBy", "approvedAt", "approvalHash"],
+        properties: {
+          agent: {
+            type: "object",
+            properties: {
+              publisher: {
+                type: "object",
+                properties: {
+                  name: { type: "string", minLength: 1 },
+                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
+                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
+                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     {
       if: {
@@ -13394,6 +13415,7 @@ var plan_schema_default = {
     approved: { type: "boolean" },
     approvedBy: { type: "string", minLength: 1 },
     approvedAt: { type: "string", format: "date-time" },
+    approvalHash: { type: "string", pattern: "^[a-f0-9]{64}$" },
     override: { $ref: "#/definitions/override" }
   },
   definitions: {
@@ -13462,7 +13484,8 @@ var plan_schema_default = {
         "shortDescription",
         "fullDescription",
         "conversationStarters",
-        "contactEmail"
+        "contactEmail",
+        "publisher"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13486,8 +13509,28 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" }
+        contactEmail: { type: "string", format: "email" },
+        publisher: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
+          properties: {
+            name: { type: "string" },
+            websiteUrl: { $ref: "#/definitions/publisherUrl" },
+            privacyUrl: { $ref: "#/definitions/publisherUrl" },
+            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+          }
+        }
       }
+    },
+    publisherUrl: {
+      type: "string",
+      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
+    },
+    httpsUrl: {
+      type: "string",
+      format: "uri",
+      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -13694,6 +13737,7 @@ var report_schema_default = {
       required: ["status", "behaviorChanges"],
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
           items: { $ref: "#/definitions/reason" }
@@ -13876,6 +13920,20 @@ function validatePlan(value) {
 }
 
 // packages/core/src/plan/plan.ts
+var emptyPublisher = {
+  name: "",
+  websiteUrl: "",
+  privacyUrl: "",
+  termsOfUseUrl: ""
+};
+function isHttpsUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
 function selectedTeamsHosts(detect) {
   const selectedComponent = detect.components.find(
     ({ alias }) => alias === detect.selectedWebpart
@@ -13892,7 +13950,7 @@ function selectedTeamsHosts(detect) {
     ).values()
   ];
 }
-function initializePlan(triage, analysis, detect) {
+function initializePlan(triage, analysis, detect, publisher = emptyPublisher) {
   if (!validateTriage(triage)) {
     throw new Error("Input triage artifact does not match its schema.");
   }
@@ -13946,7 +14004,8 @@ function initializePlan(triage, analysis, detect) {
           text: `Help me use ${selectedComponent.name}.`
         }
       ],
-      contactEmail: "copilot-agent@invalid.invalid"
+      contactEmail: "copilot-agent@invalid.invalid",
+      publisher: { ...publisher }
     },
     agentInstructions: [],
     teamsHostsToRemove,
@@ -13966,6 +14025,14 @@ function toolHasProperty(inputSchema, property) {
   return isRecord(properties) && Object.hasOwn(properties, property);
 }
 function assertValidPlan(plan, triage, analysis, detect) {
+  if (isRecord(plan) && isRecord(plan.agent) && isRecord(plan.agent.publisher)) {
+    const publisher = plan.agent.publisher;
+    if (typeof publisher.name === "string" && typeof publisher.websiteUrl === "string" && typeof publisher.privacyUrl === "string" && typeof publisher.termsOfUseUrl === "string" && (!publisher.name.trim() || !isHttpsUrl(publisher.websiteUrl) || !isHttpsUrl(publisher.privacyUrl) || !isHttpsUrl(publisher.termsOfUseUrl))) {
+      throw new Error(
+        "Provide a non-empty agent.publisher.name and valid HTTPS websiteUrl, privacyUrl, and termsOfUseUrl before validating the plan."
+      );
+    }
+  }
   if (!validatePlan(plan)) {
     throw new Error("Plan artifact does not match its schema.");
   }
@@ -14040,16 +14107,37 @@ function assertValidPlan(plan, triage, analysis, detect) {
     );
   }
 }
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+function planApprovalHash(plan) {
+  const content = { ...plan };
+  delete content.approved;
+  delete content.approvedBy;
+  delete content.approvedAt;
+  delete content.approvalHash;
+  return createHash("sha256").update(canonicalJson(content)).digest("hex");
+}
 function approvePlan(plan, triage, analysis, detect, approvedBy, approvedAt = /* @__PURE__ */ new Date()) {
   assertValidPlan(plan, triage, analysis, detect);
   if (!approvedBy.trim()) {
     throw new Error("Provide a non-empty approver identity.");
   }
-  const approved = {
+  const approval = {
     ...plan,
     approved: true,
     approvedBy: approvedBy.trim(),
     approvedAt: approvedAt.toISOString()
+  };
+  const approved = {
+    ...approval,
+    approvalHash: planApprovalHash(approval)
   };
   if (!validatePlan(approved)) {
     throw new Error("Approved plan artifact does not match its schema.");
@@ -14059,7 +14147,7 @@ function approvePlan(plan, triage, analysis, detect, approvedBy, approvedAt = /*
 
 // packages/core/src/plan/cli.ts
 function usage() {
-  return "Usage: node plan.mjs <init|validate|approve> --out <dir> [--by <identity>]";
+  return "Usage: node plan.mjs <init|validate|approve> --out <dir> [--repo <project-path>] [--by <identity>]";
 }
 function parseArgs(args) {
   const command = args[0];
@@ -14078,6 +14166,8 @@ function parseArgs(args) {
     seen.add(key);
     if (key === "--out") {
       options.out = value;
+    } else if (key === "--repo") {
+      options.repo = value;
     } else if (key === "--by") {
       options.approvedBy = value;
     }
@@ -14093,6 +14183,40 @@ function parseArgs(args) {
 async function readArtifact(output, name) {
   return JSON.parse(await readFile(resolve(output, name), "utf8"));
 }
+async function publisherFromRepo(repo) {
+  const publisher = {
+    name: "",
+    websiteUrl: "",
+    privacyUrl: "",
+    termsOfUseUrl: ""
+  };
+  if (!repo) return publisher;
+  let value;
+  try {
+    value = JSON.parse(
+      await readFile(resolve(repo, "config/package-solution.json"), "utf8")
+    );
+  } catch (error) {
+    if (error.code === "ENOENT") return publisher;
+    throw error;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return publisher;
+  }
+  const solution = value.solution;
+  if (typeof solution !== "object" || solution === null || Array.isArray(solution)) {
+    return publisher;
+  }
+  const developer = solution.developer;
+  if (typeof developer !== "object" || developer === null || Array.isArray(developer)) {
+    return publisher;
+  }
+  for (const key of Object.keys(publisher)) {
+    const candidate = developer[key];
+    if (typeof candidate === "string") publisher[key] = candidate;
+  }
+  return publisher;
+}
 async function runPlanCommand(args) {
   const options = parseArgs(args);
   const output = resolve(options.out);
@@ -14102,7 +14226,8 @@ async function runPlanCommand(args) {
       readArtifact(output, "analysis.json"),
       readArtifact(output, "detect.json")
     ]);
-    const plan2 = initializePlan(triage2, analysis2, detect2);
+    const publisher = await publisherFromRepo(options.repo);
+    const plan2 = initializePlan(triage2, analysis2, detect2, publisher);
     await mkdir(output, { recursive: true });
     await writeFile(
       resolve(output, "plan.json"),

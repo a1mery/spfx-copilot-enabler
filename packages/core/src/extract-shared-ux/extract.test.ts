@@ -19,6 +19,7 @@ import type {
   FileFinding,
 } from "../artifact-types/analysis.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
+import { planApprovalHash } from "../plan/plan.js";
 import { extractSharedUx } from "./extract.js";
 
 const execFile = promisify(execFileCallback);
@@ -99,6 +100,12 @@ function artifacts(): { analysis: AnalysisArtifact; plan: PlanArtifact } {
         { title: "Show sample", text: "Show the sample information." },
       ],
       contactEmail: "owner@contoso.com",
+      publisher: {
+        name: "Contoso",
+        websiteUrl: "https://contoso.com",
+        privacyUrl: "https://contoso.com/privacy",
+        termsOfUseUrl: "https://contoso.com/terms",
+      },
     },
     agentInstructions: ["Preserve the current UX."],
     teamsHostsToRemove: [],
@@ -107,6 +114,7 @@ function artifacts(): { analysis: AnalysisArtifact; plan: PlanArtifact } {
     approvedBy: "test",
     approvedAt: "2026-01-01T00:00:00.000Z",
   };
+  plan.approvalHash = planApprovalHash(plan);
   return { analysis, plan };
 }
 
@@ -254,6 +262,29 @@ test("rejects an unapproved plan without moving source files", async () => {
   }
 });
 
+test("rejects a plan changed since approval without moving source files", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "extract-shared-ux-"));
+  try {
+    await writeProject(repo);
+    const planPath = join(repo, "artifacts/plan.json");
+    const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
+    plan.agentInstructions = ["Changed after approval."];
+    await writeFile(planPath, JSON.stringify(plan));
+
+    await expect(
+      extractSharedUx({ repo, out: join(repo, "artifacts") }),
+    ).rejects.toThrow("Plan changed since approval");
+    await expect(
+      readFile(
+        join(repo, "src/webparts/sample/components/SampleView.tsx"),
+        "utf8",
+      ),
+    ).resolves.toContain("SampleView");
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
 test.each([
   ["failed build", "failed", "copilot/sample", "sample"],
   ["different alias", "passed", "copilot/sample", "other"],
@@ -344,6 +375,7 @@ test("requires the approved move list to include the root component", async () =
     plan.filesToMoveToShared = plan.filesToMoveToShared.filter(
       (path) => !path.endsWith("SampleView.tsx"),
     );
+    plan.approvalHash = planApprovalHash(plan);
     await writeFile(planPath, JSON.stringify(plan));
 
     await expect(
@@ -419,6 +451,7 @@ test("generates a correct relative import for an already-shared nested root", as
     await writeFile(analysisPath, JSON.stringify(analysis));
     const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
     plan.filesToMoveToShared = [];
+    plan.approvalHash = planApprovalHash(plan);
     await writeFile(planPath, JSON.stringify(plan));
 
     await extractSharedUx({ repo, out });
@@ -467,6 +500,7 @@ test("rejects a root file that would collide with the generated app path", async
         ? "src/webparts/sample/components/SampleApp.tsx"
         : path,
     );
+    plan.approvalHash = planApprovalHash(plan);
     await writeFile(planPath, JSON.stringify(plan));
 
     await expect(extractSharedUx({ repo, out })).rejects.toThrow(

@@ -10,7 +10,9 @@
         "type": "object",
         "properties": {}
       },
-      "displayModes": ["inline"]
+      "displayModes": [
+        "inline"
+      ]
     }
   ],
   "propertyMapping": [],
@@ -28,12 +30,21 @@
         "text": "Show my personal links."
       }
     ],
-    "contactEmail": "pnp@microsoft.com"
+    "contactEmail": "pnp@microsoft.com",
+    "publisher": {
+      "name": "Microsoft 365 & Power Platform Community",
+      "websiteUrl": "https://aka.ms/community/home",
+      "privacyUrl": "https://aka.ms/community/home",
+      "termsOfUseUrl": "https://aka.ms/community/home"
+    }
   },
-  "agentInstructions": ["Use the personal links tool to answer the user."],
+  "agentInstructions": [
+    "Use the personal links tool to answer the user."
+  ],
   "teamsHostsToRemove": [],
   "filesToMoveToShared": [],
   "approved": true,
   "approvedBy": "corpus-ci",
-  "approvedAt": "2026-12-01T00:00:00Z"
+  "approvedAt": "2026-12-01T00:00:00Z",
+  "approvalHash": "f18564f719574d8a70fe74038f6e573b135f8c718b039cff7156d4deb2772fd3"
 }

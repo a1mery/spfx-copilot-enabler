@@ -1,0 +1,5 @@
+{
+  "status": "passed",
+  "exitCode": 0,
+  "output": "Final npm run build after declarative-agent generation passed. Production package generated; Jest passed 11 tests with 0 failures. Full output is in builds/attempt-2.log."
+}

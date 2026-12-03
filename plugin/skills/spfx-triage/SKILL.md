@@ -5,10 +5,16 @@ description: Score an SPFx webpart and review proposed Copilot tools and propert
 
 # Triage an SPFx webpart
 
+Resolve this skill directory from the active installation: the plugin host
+provides its installed `skills/spfx-triage` folder, or the fallback is
+`.github/skills/spfx-triage` in the user's repository. Set the command working
+directory to that folder; script paths below are relative to it, never to the
+target project.
+
 1. Run the deterministic rubric against the repository and artifact directory:
 
    ```sh
-   node plugin/skills/spfx-triage/scripts/triage.mjs --repo <repo-path> --out <artifact-dir>
+   node scripts/triage.mjs --repo <repo-path> --out <artifact-dir>
    ```
 
    This reads `analysis.json` from the artifact directory and writes the initial
@@ -24,7 +30,7 @@ description: Score an SPFx webpart and review proposed Copilot tools and propert
 4. Validate the reviewed artifact before proceeding:
 
    ```sh
-   node plugin/skills/spfx-triage/scripts/validate-triage.mjs --repo <repo-path> --out <artifact-dir>
+   node scripts/validate-triage.mjs --repo <repo-path> --out <artifact-dir>
    ```
 
    The validator checks the artifact schema, score adjustment, immutable rubric

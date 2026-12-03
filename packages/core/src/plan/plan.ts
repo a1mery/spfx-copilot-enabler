@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AnalysisArtifact } from "../artifact-types/analysis.js";
 import type { DetectArtifact } from "../artifact-types/detect.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
@@ -8,6 +9,29 @@ import {
   validatePlan,
   validateTriage,
 } from "../schemas.js";
+
+export interface AgentPublisher {
+  name: string;
+  websiteUrl: string;
+  privacyUrl: string;
+  termsOfUseUrl: string;
+}
+
+const emptyPublisher: AgentPublisher = {
+  name: "",
+  websiteUrl: "",
+  privacyUrl: "",
+  termsOfUseUrl: "",
+};
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function selectedTeamsHosts(
   detect: DetectArtifact,
@@ -34,6 +58,7 @@ export function initializePlan(
   triage: unknown,
   analysis: unknown,
   detect: unknown,
+  publisher: AgentPublisher = emptyPublisher,
 ): PlanArtifact {
   if (!validateTriage(triage)) {
     throw new Error("Input triage artifact does not match its schema.");
@@ -94,6 +119,7 @@ export function initializePlan(
         },
       ],
       contactEmail: "copilot-agent@invalid.invalid",
+      publisher: { ...publisher },
     },
     agentInstructions: [],
     teamsHostsToRemove,
@@ -126,6 +152,27 @@ export function assertValidPlan(
   analysis: unknown,
   detect: unknown,
 ): asserts plan is PlanArtifact {
+  if (
+    isRecord(plan) &&
+    isRecord(plan.agent) &&
+    isRecord(plan.agent.publisher)
+  ) {
+    const publisher = plan.agent.publisher;
+    if (
+      typeof publisher.name === "string" &&
+      typeof publisher.websiteUrl === "string" &&
+      typeof publisher.privacyUrl === "string" &&
+      typeof publisher.termsOfUseUrl === "string" &&
+      (!publisher.name.trim() ||
+        !isHttpsUrl(publisher.websiteUrl) ||
+        !isHttpsUrl(publisher.privacyUrl) ||
+        !isHttpsUrl(publisher.termsOfUseUrl))
+    ) {
+      throw new Error(
+        "Provide a non-empty agent.publisher.name and valid HTTPS websiteUrl, privacyUrl, and termsOfUseUrl before validating the plan.",
+      );
+    }
+  }
   if (!validatePlan(plan)) {
     throw new Error("Plan artifact does not match its schema.");
   }
@@ -178,7 +225,6 @@ export function assertValidPlan(
       "Provide a real contact email in agent.contactEmail before validating the plan.",
     );
   }
-
   const properties = analyzed.properties.map(({ name }) => name);
   const mappedProperties = artifact.propertyMapping.map(
     ({ property }) => property,
@@ -232,6 +278,42 @@ export function assertValidPlan(
   }
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+export function planApprovalHash(plan: PlanArtifact): string {
+  const content: Record<string, unknown> = { ...plan };
+  delete content.approved;
+  delete content.approvedBy;
+  delete content.approvedAt;
+  delete content.approvalHash;
+  return createHash("sha256").update(canonicalJson(content)).digest("hex");
+}
+
+export function isPlanApprovalHashValid(plan: PlanArtifact): boolean {
+  return (
+    Boolean(plan.approvalHash) && planApprovalHash(plan) === plan.approvalHash
+  );
+}
+
+export function assertPlanApprovalHash(plan: PlanArtifact): void {
+  if (!isPlanApprovalHashValid(plan)) {
+    throw new Error(
+      "Plan changed since approval. Review and approve the plan again.",
+    );
+  }
+}
+
 export function approvePlan(
   plan: unknown,
   triage: unknown,
@@ -244,11 +326,15 @@ export function approvePlan(
   if (!approvedBy.trim()) {
     throw new Error("Provide a non-empty approver identity.");
   }
-  const approved: PlanArtifact = {
+  const approval: PlanArtifact = {
     ...plan,
     approved: true,
     approvedBy: approvedBy.trim(),
     approvedAt: approvedAt.toISOString(),
+  };
+  const approved: PlanArtifact = {
+    ...approval,
+    approvalHash: planApprovalHash(approval),
   };
   if (!validatePlan(approved)) {
     throw new Error("Approved plan artifact does not match its schema.");

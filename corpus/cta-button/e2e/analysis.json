@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "LaunchButtonWebPart",
+  "properties": [],
+  "dataAccess": [],
+  "apiPermissions": [],
+  "interactivity": [],
+  "hostCoupling": [
+    {
+      "kind": "window",
+      "depth": 0,
+      "uxDepth": 1,
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 7,
+          "endLine": 7
+        },
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 6,
+          "endLine": 8
+        }
+      ]
+    }
+  ],
+  "uxFiles": [
+    {
+      "path": "src/webparts/launchButton/components/LaunchButton.tsx",
+      "role": "component",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/components/LaunchButton.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    }
+  ],
+  "hostFiles": [
+    {
+      "path": "src/webparts/launchButton/LaunchButtonWebPart.manifest.json",
+      "role": "manifest",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/LaunchButtonWebPart.manifest.json",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ]
+    },
+    {
+      "path": "src/webparts/launchButton/LaunchButtonWebPart.tsx",
+      "role": "webpart",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/LaunchButtonWebPart.tsx",
+          "startLine": 5,
+          "endLine": 9
+        }
+      ]
+    }
+  ],
+  "layeredComponents": [],
+  "metrics": {
+    "files": 3,
+    "lines": 36,
+    "components": 1,
+    "thirdPartyDependencies": [
+      "react"
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "status": "passed",
+  "exitCode": 0,
+  "output": "npm run build passed on generation attempt 1; full output is builds/attempt-1.log."
+}

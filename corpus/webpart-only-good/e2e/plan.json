@@ -1,0 +1,111 @@
+{
+  "schemaVersion": "1.0.0",
+  "webpart": "PersonalLinksWebPart",
+  "verdict": "Add Copilot UX",
+  "tools": [
+    {
+      "name": "showPersonalLinks",
+      "description": "Use when the signed-in user asks to see, open, or maintain their own reusable personal links or shortcuts, including requests to add, edit, delete, find, or reorder a saved link. Renders the interactive Personal Links experience; the user makes changes in the interface. Do not use for general web search, a one-time URL open, browser favorites, organization-managed bookmarks, SharePoint navigation, or another person's links.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "displayModes": [
+        "inline",
+        "fullscreen"
+      ]
+    }
+  ],
+  "propertyMapping": [
+    {
+      "property": "experienceMode",
+      "category": "hostDerived",
+      "mapping": "Derive presentation from the Copilot host display mode; do not expose the SharePoint experience-mode setting as a tool input.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 45,
+          "endLine": 45
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 58,
+          "endLine": 62
+        }
+      ]
+    },
+    {
+      "property": "demoMode",
+      "category": "webpartOnly",
+      "mapping": "Do not pass the SharePoint demo-mode setting; Copilot should use the authenticated Graph-backed service, not the webpart's in-memory demo service.",
+      "evidence": [
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 47,
+          "endLine": 48
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 61,
+          "endLine": 61
+        }
+      ]
+    },
+    {
+      "property": "linksPerPage",
+      "category": "sharedDefault",
+      "mapping": "Do not pass the SharePoint page-size override; the shared app defaults to 6 links per compact page.",
+      "evidence": [
+        {
+          "file": "src/shared/components/PersonalLinksApp.tsx",
+          "startLine": 81,
+          "endLine": 85
+        },
+        {
+          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
+          "startLine": 62,
+          "endLine": 62
+        }
+      ]
+    }
+  ],
+  "displayModeMapping": {
+    "Compact": "Inline Copilot and default webpart",
+    "Full": "Full screen Copilot and full-width webpart"
+  },
+  "agent": {
+    "displayName": "Personal Links",
+    "shortDescription": "Open and manage your personal links across Microsoft 365 and devices.",
+    "fullDescription": "Personal Links keeps one collection of your own shortcuts and lets you open, add, edit, reorder, or delete them in the same experience you use in SharePoint.",
+    "conversationStarters": [
+      {
+        "title": "Show my personal links",
+        "text": "Show my personal links."
+      },
+      {
+        "title": "Add a personal link",
+        "text": "Help me add a personal link."
+      },
+      {
+        "title": "Find a saved link",
+        "text": "Help me find a link I saved."
+      }
+    ],
+    "contactEmail": "7100077+a1mery@users.noreply.github.com",
+    "publisher": {
+      "name": "Microsoft 365 & Power Platform Community",
+      "websiteUrl": "https://aka.ms/community/home",
+      "privacyUrl": "https://aka.ms/community/home",
+      "termsOfUseUrl": "https://aka.ms/community/home"
+    }
+  },
+  "agentInstructions": [
+    "Use showPersonalLinks whenever the user wants to see, open, find, add, edit, reorder, or delete their own saved links.",
+    "Changes happen in the component's interface: show it and let the user act there. Never claim a link was added, changed, or deleted unless the component shows it.",
+    "Do not use this agent for web search, browser favorites, organization bookmarks, or another person's links."
+  ],
+  "teamsHostsToRemove": [],
+  "filesToMoveToShared": [],
+  "approved": false
+}

@@ -5,12 +5,17 @@ description: Generate the Copilot component and declarative agent from an approv
 
 # Generate the Copilot component and agent
 
+Resolve this skill directory from the active installation: the plugin host
+provides its installed `skills/spfx-copilot-adapter` folder, or the fallback is
+`.github/skills/spfx-copilot-adapter` in the user's repository. Set the command
+working directory to that folder; script paths below are relative to it, never
+to the target project.
+
 After a successful baseline on the current branch and shared UX extraction,
 generate the component scaffold:
 
 ```sh
-node plugin/skills/spfx-copilot-adapter/scripts/generate.mjs \
-  --repo <project-path> --out <artifact-dir>
+node scripts/generate.mjs --repo <project-path> --out <artifact-dir>
 ```
 
 The generator requires an approved plan and a shared `<Name>App`. It refuses
@@ -29,13 +34,16 @@ generator reports added dependencies, install them and update the lockfile.
 After completing the component, generate the declarative agent:
 
 ```sh
-node plugin/skills/spfx-copilot-adapter/scripts/declarative-agent.mjs \
-  --repo <project-path> --out <artifact-dir>
+node scripts/declarative-agent.mjs --repo <project-path> --out <artifact-dir>
 ```
 
 The declarative-agent step verifies that the plan is approved, its tool names
-match the component manifest, and `config/package-solution.json` contains
-complete `solution.developer` metadata. It generates `copilot/declarativeAgent.json`,
+match the component manifest, and the approved plan contains complete
+`agent.publisher` metadata. `plan init` pre-fills publisher values from
+`config/package-solution.json` when available; review and complete them in
+`plan.json` before validation. The generator reads publisher metadata only
+from the approved plan and does not modify `config/package-solution.json`. It
+generates `copilot/declarativeAgent.json`,
 `copilot/ai-plugin.json`, `copilot/instruction.txt`, `copilot/manifest.json`,
 and `config/copilot-agent.json`. It removes only the Teams hosts listed in
 `plan.json` from the selected webpart manifest.
@@ -46,4 +54,9 @@ created by `plan init` before validating the plan. Tool descriptions are used
 only in the plugin's `description_for_model`.
 
 After completing `createServices()` and generating the agent, build and test
-the project. Once the build passes, commit `feat: add Copilot UX component`.
+the project. Once the build passes, commit `feat: add Copilot UX component`
+without staging `.spfx-copilot/`:
+
+```sh
+git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "feat: add Copilot UX component"
+```

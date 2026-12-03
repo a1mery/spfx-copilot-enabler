@@ -13345,7 +13345,25 @@ var plan_schema_default = {
         properties: { approved: { const: true } },
         required: ["approved"]
       },
-      then: { required: ["approvedBy", "approvedAt"] }
+      then: {
+        required: ["approvedBy", "approvedAt", "approvalHash"],
+        properties: {
+          agent: {
+            type: "object",
+            properties: {
+              publisher: {
+                type: "object",
+                properties: {
+                  name: { type: "string", minLength: 1 },
+                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
+                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
+                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     {
       if: {
@@ -13396,6 +13414,7 @@ var plan_schema_default = {
     approved: { type: "boolean" },
     approvedBy: { type: "string", minLength: 1 },
     approvedAt: { type: "string", format: "date-time" },
+    approvalHash: { type: "string", pattern: "^[a-f0-9]{64}$" },
     override: { $ref: "#/definitions/override" }
   },
   definitions: {
@@ -13464,7 +13483,8 @@ var plan_schema_default = {
         "shortDescription",
         "fullDescription",
         "conversationStarters",
-        "contactEmail"
+        "contactEmail",
+        "publisher"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13488,8 +13508,28 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" }
+        contactEmail: { type: "string", format: "email" },
+        publisher: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
+          properties: {
+            name: { type: "string" },
+            websiteUrl: { $ref: "#/definitions/publisherUrl" },
+            privacyUrl: { $ref: "#/definitions/publisherUrl" },
+            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+          }
+        }
       }
+    },
+    publisherUrl: {
+      type: "string",
+      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
+    },
+    httpsUrl: {
+      type: "string",
+      format: "uri",
+      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -13696,6 +13736,7 @@ var report_schema_default = {
       required: ["status", "behaviorChanges"],
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
           items: { $ref: "#/definitions/reason" }
@@ -13883,6 +13924,29 @@ function validateReport(value) {
   return reportValidator(value);
 }
 
+// packages/core/src/plan/plan.ts
+import { createHash } from "node:crypto";
+function canonicalJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0).map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+function planApprovalHash(plan) {
+  const content = { ...plan };
+  delete content.approved;
+  delete content.approvedBy;
+  delete content.approvedAt;
+  delete content.approvalHash;
+  return createHash("sha256").update(canonicalJson(content)).digest("hex");
+}
+function isPlanApprovalHashValid(plan) {
+  return Boolean(plan.approvalHash) && planApprovalHash(plan) === plan.approvalHash;
+}
+
 // packages/core/src/report/report.ts
 var deploymentAndTestSteps = [
   "Upload the .sppkg package to the tenant App Catalog and deploy it.",
@@ -13896,7 +13960,8 @@ function failedStatus(input) {
   if (!input.triage) return "Failed at Triage";
   const verdict = input.plan?.verdict ?? input.triage.verdict;
   if (verdict === "Don't add" && !input.plan?.override) return "Not added";
-  if (!input.plan?.approved) return "Failed at Plan";
+  if (!input.plan?.approved || !isPlanApprovalHashValid(input.plan))
+    return "Failed at Plan";
   if (!input.baseline || !baselinePassed(input.baseline))
     return "Failed at Baseline";
   if (!hasCommit(input.commits, /extract shared ux/i))
@@ -14035,6 +14100,7 @@ ${commit.files.length ? commit.files.map((file) => `  - \`${file}\``).join("\n")
     "## Webpart regression check",
     "",
     `Status: **${report.webpartRegressionCheck.status}**`,
+    ...report.webpartRegressionCheck.scope ? [`Scope: **${report.webpartRegressionCheck.scope}**`] : [],
     lines(behaviorChanges),
     "",
     "## TODOs",
@@ -14145,11 +14211,24 @@ async function getGitContext(repo) {
     if (!hash || !/extract shared ux/i.test(message) && !/add copilot ux component/i.test(message)) {
       continue;
     }
-    const files = await git(repo, ["show", "--format=", "--name-only", hash]);
+    const changes = await git(repo, [
+      "diff",
+      "--name-status",
+      "-M",
+      `${hash}^`,
+      hash,
+      "--"
+    ]);
     commits.push({
       hash,
       message,
-      files: (files ?? "").split("\n").filter(Boolean)
+      files: (changes ?? "").split("\n").filter(Boolean).map((change) => {
+        const [status, ...paths] = change.split("	");
+        if (status?.startsWith("R") && paths.length === 2) {
+          return `${status} ${paths[0]} → ${paths[1]}`;
+        }
+        return `${status ?? "?"} ${paths[0] ?? change}`;
+      })
     });
   }
   return { commits, diffStat };
@@ -14175,7 +14254,7 @@ function regressionCheck(value) {
     throw new Error("Input regression.json must contain an object.");
   }
   const record = value;
-  if (!["Passed", "Failed", "Not run"].includes(String(record.status)) || !Array.isArray(record.behaviorChanges)) {
+  if (!["Passed", "Failed", "Not run"].includes(String(record.status)) || !Array.isArray(record.behaviorChanges) || record.scope !== void 0 && !["extraction", "full-branch"].includes(String(record.scope))) {
     throw new Error("Input regression.json has an invalid regression check.");
   }
   return value;

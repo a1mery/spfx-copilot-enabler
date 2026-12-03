@@ -1,0 +1,207 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "Ready",
+  "verdict": "Add Copilot UX",
+  "score": 75,
+  "effort": "Medium",
+  "reasons": [
+    {
+      "description": "The analysis found calls that read or write M365 or business data.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 42,
+          "endLine": 45
+        },
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 56,
+          "endLine": 60
+        },
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 76,
+          "endLine": 79
+        }
+      ]
+    },
+    {
+      "description": "The webpart exposes configurable properties that can become tool inputs.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 14,
+          "endLine": 14
+        },
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 15,
+          "endLine": 15
+        },
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 74,
+          "endLine": 85
+        },
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.manifest.json",
+          "startLine": 31,
+          "endLine": 31
+        }
+      ]
+    },
+    {
+      "description": "The final PascalCase or kebab-case name token indicates a data view that may answer a user question.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 18,
+          "endLine": 93
+        },
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 1,
+          "endLine": 1
+        }
+      ]
+    },
+    {
+      "description": "The analysis found dependencies on page display mode, dynamic data, page context, or sections.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/MyApprovalsWebPart.tsx",
+          "startLine": 28,
+          "endLine": 28
+        },
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 75,
+          "endLine": 75
+        },
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 28,
+          "endLine": 28
+        }
+      ]
+    },
+    {
+      "description": "LLM review (0): The component confirms that the webpart retrieves approval records for configured environments and presents their titles, dates, and requesters, supporting the existing score without a further adjustment.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 47,
+          "endLine": 60
+        },
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 94,
+          "endLine": 144
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "showMyApprovals",
+      "description": "Use when the signed-in user asks to see, review, or check the Power Automate approval requests waiting for them, such as pending approvals or what needs their sign-off. Renders the interactive My Approvals list. Do not use to approve, reject, reassign, or create approvals, for approvals sent by the user, or for another person's approvals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "displayModes": [
+        "inline",
+        "fullscreen"
+      ]
+    }
+  ],
+  "propertyMapping": [
+    {
+      "property": "title",
+      "category": "webpartOnly",
+      "mapping": "SharePoint-only heading edited inline with WebPartTitle; Copilot shows no webpart title.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 75,
+          "endLine": 79
+        }
+      ]
+    },
+    {
+      "property": "environments",
+      "category": "sharedDefault",
+      "mapping": "Not passed from Copilot. Users don't know Power Platform environment IDs, so the component lists approvals from all environments the user can access (the webpart's default when no subset is configured).",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 24,
+          "endLine": 24
+        },
+        {
+          "file": "src/webparts/myApprovals/components/MyApprovals.tsx",
+          "startLine": 45,
+          "endLine": 50
+        }
+      ]
+    }
+  ],
+  "agentInstructions": [
+    "Use showMyApprovals whenever the user asks what approvals, sign-offs, or approval requests are waiting for them.",
+    "This agent only shows approvals assigned to the signed-in user. It cannot approve, reject, or reassign a request: tell the user to open the request from the list to act on it in Power Automate.",
+    "Do not invent approval details. Describe only what the component shows."
+  ],
+  "commits": [
+    {
+      "hash": "25125b19cb7f28cceaa101cf0b047c77c60a0c15",
+      "message": "feat: add Copilot UX component",
+      "files": [
+        "M config/config.json",
+        "A config/copilot-agent.json",
+        "A copilot/ai-plugin.json",
+        "A copilot/color.png",
+        "A copilot/declarativeAgent.json",
+        "A copilot/instruction.txt",
+        "A copilot/manifest.json",
+        "A copilot/outline.png",
+        "M package-lock.json",
+        "M package.json",
+        "A src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.manifest.json",
+        "A src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx",
+        "A src/copilotComponents/myApprovals/MyApprovalsCopilotComponentProperties.ts",
+        "A src/copilotComponents/myApprovals/loc/en-us.js",
+        "A src/copilotComponents/myApprovals/loc/mystrings.d.ts",
+        "M src/shared/services/HttpClientService.ts"
+      ]
+    },
+    {
+      "hash": "0aa7680ede12ad8e24392ac2e5de27d2c5767877",
+      "message": "refactor: extract shared UX",
+      "files": [
+        "R100 src/webparts/myApprovals/components/IMyApprovalsProps.ts → src/shared/components/IMyApprovalsProps.ts",
+        "R100 src/webparts/myApprovals/components/IMyApprovalsState.ts → src/shared/components/IMyApprovalsState.ts",
+        "R100 src/webparts/myApprovals/components/MyApprovals.module.scss → src/shared/components/MyApprovals.module.scss",
+        "R100 src/webparts/myApprovals/components/MyApprovals.tsx → src/shared/components/MyApprovals.tsx",
+        "A src/shared/components/MyApprovalsApp.tsx",
+        "R100 src/webparts/myApprovals/services/HttpClientService.ts → src/shared/services/HttpClientService.ts",
+        "M src/webparts/myApprovals/MyApprovalsWebPart.tsx"
+      ]
+    }
+  ],
+  "branchDiffStat": " config/config.json                                 |  13 +++-\n config/copilot-agent.json                          |  16 +++++\n copilot/ai-plugin.json                             |   9 +++\n copilot/color.png                                  | Bin 0 -> 592 bytes\n copilot/declarativeAgent.json                      |  27 ++++++++\n copilot/instruction.txt                            |   7 +++\n copilot/manifest.json                              |  37 +++++++++++\n copilot/outline.png                                | Bin 0 -> 105 bytes\n package-lock.json                                  |  40 +++++++++++-\n package.json                                       |   5 +-\n .../MyApprovalsCopilotComponent.manifest.json      |  26 ++++++++\n .../myApprovals/MyApprovalsCopilotComponent.tsx    |  69 +++++++++++++++++++++\n .../MyApprovalsCopilotComponentProperties.ts       |   8 +++\n src/copilotComponents/myApprovals/loc/en-us.js     |   1 +\n .../myApprovals/loc/mystrings.d.ts                 |   2 +\n .../components/IMyApprovalsProps.ts                |   0\n .../components/IMyApprovalsState.ts                |   0\n .../components/MyApprovals.module.scss             |   0\n .../components/MyApprovals.tsx                     |   0\n src/shared/components/MyApprovalsApp.tsx           |  14 +++++\n .../services/HttpClientService.ts                  |   6 +-\n src/webparts/myApprovals/MyApprovalsWebPart.tsx    |   4 +-\n 22 files changed, 276 insertions(+), 8 deletions(-)",
+  "webpartRegressionCheck": {
+    "status": "Passed",
+    "behaviorChanges": [],
+    "scope": "full-branch"
+  },
+  "todos": [],
+  "buildStatus": "Passed",
+  "deploymentAndTestSteps": [
+    "Upload the .sppkg package to the tenant App Catalog and deploy it.",
+    "Have a tenant administrator approve the requested API access.",
+    "Install the Copilot agent in the tenant.",
+    "Test each Copilot tool and confirm the webpart still behaves as before."
+  ],
+  "overrides": []
+}

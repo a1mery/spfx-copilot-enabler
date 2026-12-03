@@ -26,11 +26,11 @@ test("writes reports for partial runs with commit and branch summaries", async (
       "report-test@example.invalid",
     ]);
     await writeFile(join(repo, "base.txt"), "base\n");
-    await execFile("git", ["-C", repo, "add", "base.txt"]);
+    await writeFile(join(repo, "old-shared.txt"), "shared\n");
+    await execFile("git", ["-C", repo, "add", "base.txt", "old-shared.txt"]);
     await execFile("git", ["-C", repo, "commit", "--quiet", "-m", "baseline"]);
     await execFile("git", ["-C", repo, "checkout", "-b", "copilot/sample"]);
-    await writeFile(join(repo, "shared.txt"), "shared\n");
-    await execFile("git", ["-C", repo, "add", "shared.txt"]);
+    await execFile("git", ["-C", repo, "mv", "old-shared.txt", "shared.txt"]);
     await execFile("git", [
       "-C",
       repo,
@@ -116,9 +116,12 @@ test("writes reports for partial runs with commit and branch summaries", async (
       commits: [
         {
           message: "feat: add Copilot UX component",
-          files: ["component.txt"],
+          files: ["A component.txt"],
         },
-        { message: "refactor: extract shared UX", files: ["shared.txt"] },
+        {
+          message: "refactor: extract shared UX",
+          files: ["R100 old-shared.txt → shared.txt"],
+        },
       ],
     });
     expect(markdown).toContain("docs.md");

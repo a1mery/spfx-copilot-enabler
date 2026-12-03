@@ -14,6 +14,7 @@ import { Ajv } from "ajv";
 import addFormatsModule from "ajv-formats";
 import copilotArtifactsSchema from "../../../../schemas/copilot-artifacts.schema.json" with { type: "json" };
 import type { PlanArtifact } from "../artifact-types/plan.js";
+import { assertPlanApprovalHash } from "../plan/plan.js";
 import { validatePlan } from "../schemas.js";
 
 type JsonRecord = Record<string, unknown>;
@@ -35,6 +36,7 @@ const ignoredDirectories = new Set([
   "sharepoint",
   "temp",
 ]);
+const teamsDeveloperNameMaxLength = 32;
 const copilotArtifactAjv = new Ajv({ allErrors: true });
 addFormatsModule.default(copilotArtifactAjv);
 const validateCopilotArtifact = copilotArtifactAjv.compile(
@@ -130,6 +132,10 @@ function camelCaseIdentifier(alias: string): string {
       index === 0 ? word : `${word[0]!.toUpperCase()}${word.slice(1)}`,
     )
     .join("");
+}
+
+function truncateCodePoints(value: string, maxLength: number): string {
+  return Array.from(value).slice(0, maxLength).join("");
 }
 
 function manifestTools(value: JsonRecord): {
@@ -407,6 +413,7 @@ export async function generateDeclarativeAgent(
   if (!plan.approved) {
     throw new Error("Approve plan.json before generating the Copilot agent.");
   }
+  assertPlanApprovalHash(plan);
   if (plan.verdict === "Don't add" && !plan.override?.reason.trim()) {
     throw new Error('A "Don\'t add" plan requires an approved override.');
   }
@@ -502,32 +509,7 @@ export async function generateDeclarativeAgent(
       .join(" "),
     contact_email: agent.contactEmail,
   };
-  let packageSolutionValue: unknown;
-  try {
-    packageSolutionValue = parseJsonWithComments(
-      await readFile(resolve(repo, "config/package-solution.json"), "utf8"),
-    );
-  } catch {
-    throw new Error(
-      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl.",
-    );
-  }
-  const solution = isRecord(packageSolutionValue)
-    ? packageSolutionValue.solution
-    : undefined;
-  const developer = isRecord(solution) ? solution.developer : undefined;
-  if (
-    !isRecord(developer) ||
-    !["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"].every(
-      (key) =>
-        typeof developer[key] === "string" &&
-        (developer[key] as string).trim().length > 0,
-    )
-  ) {
-    throw new Error(
-      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl.",
-    );
-  }
+  const publisher = plan.agent.publisher;
   const teamsManifest = {
     $schema:
       "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
@@ -535,10 +517,10 @@ export async function generateDeclarativeAgent(
     version: "1.0.0",
     id: appId,
     developer: {
-      name: developer.name,
-      websiteUrl: developer.websiteUrl,
-      privacyUrl: developer.privacyUrl,
-      termsOfUseUrl: developer.termsOfUseUrl,
+      name: truncateCodePoints(publisher.name, teamsDeveloperNameMaxLength),
+      websiteUrl: publisher.websiteUrl,
+      privacyUrl: publisher.privacyUrl,
+      termsOfUseUrl: publisher.termsOfUseUrl,
     },
     icons: { color: "color.png", outline: "outline.png" },
     name: {

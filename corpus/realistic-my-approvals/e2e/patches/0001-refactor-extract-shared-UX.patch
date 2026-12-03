@@ -1,0 +1,79 @@
+From 0aa7680ede12ad8e24392ac2e5de27d2c5767877 Mon Sep 17 00:00:00 2001
+From: Copilot E2E <copilot-e2e@example.invalid>
+Date: Thu, 3 Dec 2026 16:25:02 +0000
+Subject: [PATCH] refactor: extract shared UX
+
+---
+ .../components/IMyApprovalsProps.ts                |  0
+ .../components/IMyApprovalsState.ts                |  0
+ .../components/MyApprovals.module.scss             |  0
+ .../components/MyApprovals.tsx                     |  0
+ src/shared/components/MyApprovalsApp.tsx           | 14 ++++++++++++++
+ .../services/HttpClientService.ts                  |  0
+ src/webparts/myApprovals/MyApprovalsWebPart.tsx    |  4 ++--
+ 7 files changed, 16 insertions(+), 2 deletions(-)
+ rename src/{webparts/myApprovals => shared}/components/IMyApprovalsProps.ts (100%)
+ rename src/{webparts/myApprovals => shared}/components/IMyApprovalsState.ts (100%)
+ rename src/{webparts/myApprovals => shared}/components/MyApprovals.module.scss (100%)
+ rename src/{webparts/myApprovals => shared}/components/MyApprovals.tsx (100%)
+ create mode 100644 src/shared/components/MyApprovalsApp.tsx
+ rename src/{webparts/myApprovals => shared}/services/HttpClientService.ts (100%)
+
+diff --git a/src/webparts/myApprovals/components/IMyApprovalsProps.ts b/src/shared/components/IMyApprovalsProps.ts
+similarity index 100%
+rename from src/webparts/myApprovals/components/IMyApprovalsProps.ts
+rename to src/shared/components/IMyApprovalsProps.ts
+diff --git a/src/webparts/myApprovals/components/IMyApprovalsState.ts b/src/shared/components/IMyApprovalsState.ts
+similarity index 100%
+rename from src/webparts/myApprovals/components/IMyApprovalsState.ts
+rename to src/shared/components/IMyApprovalsState.ts
+diff --git a/src/webparts/myApprovals/components/MyApprovals.module.scss b/src/shared/components/MyApprovals.module.scss
+similarity index 100%
+rename from src/webparts/myApprovals/components/MyApprovals.module.scss
+rename to src/shared/components/MyApprovals.module.scss
+diff --git a/src/webparts/myApprovals/components/MyApprovals.tsx b/src/shared/components/MyApprovals.tsx
+similarity index 100%
+rename from src/webparts/myApprovals/components/MyApprovals.tsx
+rename to src/shared/components/MyApprovals.tsx
+diff --git a/src/shared/components/MyApprovalsApp.tsx b/src/shared/components/MyApprovalsApp.tsx
+new file mode 100644
+index 0000000..d0b215a
+--- /dev/null
++++ b/src/shared/components/MyApprovalsApp.tsx
+@@ -0,0 +1,14 @@
++import * as React from "react";
++import { default as SharedRoot } from "./MyApprovals";
++
++export interface IMyApprovalsAppProps extends Omit<React.ComponentProps<typeof SharedRoot>, "mode"> {
++  mode: "compact" | "full";
++}
++
++const SharedRootWithMode = SharedRoot as unknown as React.ComponentType<
++  React.ComponentProps<typeof SharedRoot> & { mode: "compact" | "full" }
++>;
++
++export function MyApprovalsApp({ mode, ...props }: IMyApprovalsAppProps): React.ReactElement {
++  return <SharedRootWithMode {...props} mode={mode} />;
++}
+diff --git a/src/webparts/myApprovals/services/HttpClientService.ts b/src/shared/services/HttpClientService.ts
+similarity index 100%
+rename from src/webparts/myApprovals/services/HttpClientService.ts
+rename to src/shared/services/HttpClientService.ts
+diff --git a/src/webparts/myApprovals/MyApprovalsWebPart.tsx b/src/webparts/myApprovals/MyApprovalsWebPart.tsx
+index cf73437..72396f1 100644
+--- a/src/webparts/myApprovals/MyApprovalsWebPart.tsx
++++ b/src/webparts/myApprovals/MyApprovalsWebPart.tsx
+@@ -7,8 +7,8 @@ import { BaseClientSideWebPart } from '@microsoft/sp-webpart-base';
+ import { PropertyFieldMultiSelect } from '@pnp/spfx-property-controls';
+ 
+ import * as strings from 'MyApprovalsWebPartStrings';
+-import MyApprovals from './components/MyApprovals';
+-import HttpClientService from './services/HttpClientService';
++import MyApprovals from '../../shared/components/MyApprovals';
++import HttpClientService from '../../shared/services/HttpClientService';
+ 
+ export interface IMyApprovalsWebPartProps {
+   title: string;
+-- 
+2.56.1
+

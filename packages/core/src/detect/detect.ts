@@ -1,7 +1,14 @@
 import { execFile as execFileCallback } from "node:child_process";
-import { access, readFile, readdir } from "node:fs/promises";
+import {
+  access,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  writeFile,
+} from "node:fs/promises";
 import { promisify } from "node:util";
-import { basename, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { MIN_SPFX_VERSION } from "../config.js";
 import type {
   Component,
@@ -125,9 +132,58 @@ async function assertCleanGitRepository(repo: string): Promise<void> {
     if (stdout.trim() !== "true") {
       throw new Error("The requested folder is not inside a git work tree.");
     }
+    const root = (
+      await execFile("git", ["-C", repo, "rev-parse", "--show-toplevel"], {
+        encoding: "utf8",
+      })
+    ).stdout.trim();
+    const trackedArtifacts = await execFile(
+      "git",
+      ["-C", root, "ls-files", "--", ".spfx-copilot"],
+      { encoding: "utf8" },
+    );
+    if (trackedArtifacts.stdout.trim()) {
+      throw new Error(
+        "The .spfx-copilot artifact directory must not contain tracked files or symbolic links.",
+      );
+    }
+    await assertArtifactDirectoryHasNoSymlinks(join(root, ".spfx-copilot"));
+    const excludePath = (
+      await execFile(
+        "git",
+        ["-C", root, "rev-parse", "--git-path", "info/exclude"],
+        {
+          encoding: "utf8",
+        },
+      )
+    ).stdout.trim();
+    const excludeFile = resolve(root, excludePath);
+    await mkdir(dirname(excludeFile), { recursive: true });
+    let excludes = "";
+    try {
+      excludes = await readFile(excludeFile, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    if (!excludes.split(/\r?\n/).includes(".spfx-copilot/")) {
+      await writeFile(
+        excludeFile,
+        `${excludes}${excludes && !excludes.endsWith("\n") ? "\n" : ""}.spfx-copilot/\n`,
+        "utf8",
+      );
+    }
     const status = await execFile(
       "git",
-      ["-C", repo, "status", "--porcelain", "--untracked-files=all", "--", "."],
+      [
+        "-C",
+        repo,
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+        "--",
+        ".",
+        ":(exclude).spfx-copilot/**",
+      ],
       { encoding: "utf8" },
     );
     if (status.stdout.trim().length > 0) {
@@ -138,12 +194,41 @@ async function assertCleanGitRepository(repo: string): Promise<void> {
   } catch (error) {
     if (
       error instanceof Error &&
-      error.message ===
-        "The git working tree is dirty. Commit or discard changes before continuing."
+      (error.message.startsWith("The git working tree is dirty.") ||
+        error.message.startsWith(
+          "The .spfx-copilot artifact directory must not",
+        ))
     ) {
       throw error;
     }
     throw new Error("The requested folder must be inside a git work tree.");
+  }
+}
+
+async function assertArtifactDirectoryHasNoSymlinks(
+  directory: string,
+): Promise<void> {
+  let entries;
+  try {
+    const info = await lstat(directory);
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      throw new Error(
+        "The .spfx-copilot artifact directory must not contain tracked files or symbolic links.",
+      );
+    }
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    if (entry.isSymbolicLink()) {
+      throw new Error(
+        "The .spfx-copilot artifact directory must not contain tracked files or symbolic links.",
+      );
+    }
+    if (entry.isDirectory()) await assertArtifactDirectoryHasNoSymlinks(path);
   }
 }
 

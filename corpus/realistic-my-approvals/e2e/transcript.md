@@ -1,0 +1,91 @@
+# Phase A E2E transcript
+
+- Target: an isolated temporary Git copy of `corpus/realistic-my-approvals`.
+- From the installed `spfx-analyze` skill folder, ran `node scripts/detect.mjs`, then `node scripts/analyze.mjs --webpart MyApprovalsWebPart`. From `spfx-triage`, ran `node scripts/triage.mjs` and `node scripts/validate-triage.mjs`.
+- Detect selected `MyApprovalsWebPart`. Analysis found five UX files, including its webpart-specific HTTP service.
+- The read-only triage reviewer returned score 75 (`Add Copilot UX`), no score adjustment, one read-only approvals tool, and mappings for both properties. `validate-triage.mjs` passed.
+- `plan.mjs init` created the plan. Initial validation requested non-empty agent instructions; those and a contact email from the existing corpus example were supplied, then `plan.mjs validate` passed.
+- The committed `plan.json` is not approved (`approved: false`). No approval command, baseline, extraction, or generation was run; Phase B awaits explicit approval.
+
+# Phase B E2E transcript
+
+- The user replaced the plan and commented: “I replaced both e2e plans. Run plan validate on each; if both pass, I approve the plans for webpart-only-good and realistic-my-approvals, approver: Aimery. Continue Phase B.”
+- In the isolated target copy, `plan.mjs validate` passed before `plan.mjs approve --by "Aimery"` ran. The approved plan hash remained unchanged through baseline, extraction, and generation.
+- `baseline.mjs` passed: production build passed; Heft reported 0 tests. Baseline created branch `copilot/my-approvals`.
+- `extract-shared-ux.mjs` moved the approved UX files and committed `refactor: extract shared UX`. The read-only regression reviewer compared the webpart before and after extraction and returned `Passed`.
+- `generate.mjs` and `declarative-agent.mjs` generated the component and agent. `createServices()` rebuilds `HttpClientService` from the Copilot context's `aadHttpClientFactory`, `spHttpClient`, and `pageContext`; the service reads all accessible environments.
+- The generation build loop needed four attempts: attempt 1 exposed the `WebPartContext` type mismatch, and attempt 2 failed Teams manifest developer-name validation. After narrowing the service context type and correcting generated manifest metadata, attempt 3 passed. Attempt 4, after removing the completed scaffold TODO, also passed. Production packaging succeeded; Heft reported 0 tests and 0 failures.
+- Committed `feat: add Copilot UX component`. The final report records `Ready`, a passed final build, a passed regression review, and no TODOs. The run stopped at the local build; tenant rendering was not attempted.
+
+# Review-request Phase B rerun
+
+- Target: fresh isolated Git copy at `/tmp/spfx-phase-b-review/realistic-my-approvals`.
+- Approval decision: the maintainer's earlier explicit approval for Aimery remained in the unchanged plan. `plan.mjs validate` passed (exit 0); the plan approval hash remained `a0374a2db9fcf97713e2526232a2b3dd50acbcba08a6bb93d82a270f1b3d1307`. No new approval command was run.
+- Each command below was run from the named installed skill folder; all `--out` paths pointed to the isolated target's `.spfx-copilot/` directory.
+
+| Command | Exit |
+| --- | ---: |
+| `npm ci` | 0 |
+| Initial detect invocations from the wrong working directory, and one attempt writing logs inside the target worktree | 1 |
+| `node scripts/detect.mjs --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /tmp/spfx-phase-b-review/realistic-my-approvals/.spfx-copilot` | 0 |
+| `node scripts/analyze.mjs --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /tmp/spfx-phase-b-review/realistic-my-approvals/.spfx-copilot --webpart MyApprovalsWebPart` | 0 |
+| `node scripts/plan.mjs validate --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /tmp/spfx-phase-b-review/realistic-my-approvals/.spfx-copilot` | 0 |
+| `node scripts/baseline.mjs --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /tmp/spfx-phase-b-review/realistic-my-approvals/.spfx-copilot --webpart MyApprovalsWebPart` | 0 |
+| `node scripts/extract-shared-ux.mjs --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /tmp/spfx-phase-b-review/realistic-my-approvals/.spfx-copilot --webpart MyApprovalsWebPart` | 1 (unsupported option) |
+| `node scripts/extract-shared-ux.mjs --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /tmp/spfx-phase-b-review/realistic-my-approvals/.spfx-copilot` | 0 |
+| `git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m 'refactor: extract shared UX'` | 2 (Git rejected the explicitly named ignored artifact directory; the shell wrapper also errored while printing its status) |
+| `git add -A -- src && git commit -m 'refactor: extract shared UX'` | 0 |
+| `node scripts/generate.mjs --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /tmp/spfx-phase-b-review/realistic-my-approvals/.spfx-copilot` | 0 |
+| Dependency advisory check for `@microsoft/sp-copilot-component@1.24.2`, `zod@4.6.6`, and `zod-to-json-schema@3.25.2` | No vulnerabilities |
+| `npm install --no-audit --no-fund` | 0 |
+| `npm run build` (attempt 1; available component source) | 0 |
+| `node scripts/declarative-agent.mjs --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /tmp/spfx-phase-b-review/realistic-my-approvals/.spfx-copilot` | 1 (`config/package-solution.json` has no developer name or required URLs) |
+| `npm run build` (attempt 2; available component source after the metadata blocker) | 0 |
+| `git diff --name-status -M HEAD^ HEAD` for the extraction commit | 0 |
+| `git -C /tmp/spfx-phase-b-review/realistic-my-approvals format-patch -1 5549417 --output-directory /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/corpus/realistic-my-approvals/e2e/patches` | 0 |
+| `git diff --exit-code -- config/package-solution.json` | 0 (unchanged) |
+| `node scripts/report.mjs --repo /tmp/spfx-phase-b-review/realistic-my-approvals --out /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/corpus/realistic-my-approvals/e2e` | 0 |
+
+- The read-only regression reviewer passed the extraction comparison (`scope: extraction`). Renamed UX and service files are unchanged; `MyApprovalsWebPart.tsx` only updates their import paths.
+- The first reviewer response could not establish status without the base-side diff; after providing the verified rename-aware extraction diff, the reviewer returned `Passed`.
+- `declarative-agent.mjs` stopped before generating an agent because `solution.developer.name`, `websiteUrl`, `privacyUrl`, and `termsOfUseUrl` are empty at lines 11–14 of `config/package-solution.json`. The approved plan does not authorize changing this file, so no values were invented and no package-solution edit was made.
+- The available component built and packaged successfully, but no feature commit or second patch was produced. The report was `Failed at Copilot component`; the missing publisher metadata was recorded as a TODO. The three build logs from this earlier blocked run were later preserved under `builds/prior-metadata-blocked-rerun/`; the extraction patch is in `patches/`.
+- Phase B is stopped pending exact valid developer metadata and an updated plan that explicitly authorizes any `config/package-solution.json` changes. No tenant rendering was attempted.
+
+# Final Phase B rerun after publisher update
+
+- The maintainer updated `agent.publisher` and commented: “I updated the realistic-my-approvals plan (publisher). I approve it, approver: Aimery. Re-run Phase B for that case.”
+- Decision: the updated plan was validated and explicitly approved as Aimery. Approval hash: `a8d03953dc7a1a84bc9c0d82f43bd4edd99461a9f7b3cec3e74ca7294606bf63`. Revalidation passed after generation; the hash did not change.
+- Target: fresh isolated Git project at `/tmp/spfx-phase-b2/realistic-my-approvals`, branch `copilot/my-approvals`. Artifacts were stored in the target's `.spfx-copilot/`, excluded locally via `.git/info/exclude`; no `.spfx-copilot/` files entered either commit.
+- The previous metadata-blocked rerun's complete build logs are preserved under `builds/prior-metadata-blocked-rerun/`. `builds/attempt-1.log` is the complete output of this successful final rerun's only generation build attempt.
+
+| Command or decision | Exit/result |
+| --- | ---: |
+| Copy the corpus project to `/tmp/spfx-phase-b2/realistic-my-approvals`, omit its prior `e2e/`, initialize Git on `main`, locally exclude `node_modules/` and `.spfx-copilot/`, and commit the unmodified source as `e2e baseline source` (`2b62879`) | 0 |
+| `npm ci` in the isolated target | 0 (the existing project dependency tree reported 41 audit findings; no dependency was added by this install) |
+| `node scripts/plan.mjs validate --repo /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/corpus/realistic-my-approvals --out /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/corpus/realistic-my-approvals/e2e` | 0 |
+| `node scripts/plan.mjs approve --repo /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/corpus/realistic-my-approvals --out /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/corpus/realistic-my-approvals/e2e --by 'Aimery'` | 0 |
+| Copy `detect.json`, `analysis.json`, `triage.json`, and the approved `plan.json` to the isolated target's `.spfx-copilot/` | 0 |
+| `node scripts/detect.mjs --repo /tmp/spfx-phase-b2/realistic-my-approvals --out /tmp/spfx-phase-b2/realistic-my-approvals/.spfx-copilot` | 0 |
+| `node scripts/analyze.mjs --repo /tmp/spfx-phase-b2/realistic-my-approvals --out /tmp/spfx-phase-b2/realistic-my-approvals/.spfx-copilot --webpart MyApprovalsWebPart` | 0 |
+| `node scripts/plan.mjs validate --repo /tmp/spfx-phase-b2/realistic-my-approvals --out /tmp/spfx-phase-b2/realistic-my-approvals/.spfx-copilot` | 0 |
+| `node scripts/baseline.mjs --repo /tmp/spfx-phase-b2/realistic-my-approvals --out /tmp/spfx-phase-b2/realistic-my-approvals/.spfx-copilot --webpart MyApprovalsWebPart` | 0 |
+| `npm run build` in the isolated target to preserve the full baseline build output at `builds/baseline-build.log` | 0 |
+| `node scripts/extract-shared-ux.mjs --repo /tmp/spfx-phase-b2/realistic-my-approvals --out /tmp/spfx-phase-b2/realistic-my-approvals/.spfx-copilot` | 0 |
+| `npm run build` after extraction | 0 |
+| `git add -A -- src && git commit -m 'refactor: extract shared UX'` | 0; commit `0aa7680` |
+| Read-only extraction regression reviewer comparing original commit `2b62879` with `0aa7680` | `Passed`, `scope: extraction`, no behavior changes |
+| `node scripts/generate.mjs --repo /tmp/spfx-phase-b2/realistic-my-approvals --out /tmp/spfx-phase-b2/realistic-my-approvals/.spfx-copilot` | 0 |
+| Advisory check for `@microsoft/sp-copilot-component@1.24.2`, `zod@4.6.6`, and `zod-to-json-schema@3.25.2` | No vulnerabilities found |
+| `npm install --no-audit --no-fund` in the isolated target | 0 |
+| `node scripts/declarative-agent.mjs --repo /tmp/spfx-phase-b2/realistic-my-approvals --out /tmp/spfx-phase-b2/realistic-my-approvals/.spfx-copilot` | 0 |
+| `npm run build` after generation, attempt 1; full output saved as `builds/attempt-1.log` | 0; build/package succeeded, Heft reported 0 tests and 0 failures; no retry was needed |
+| `git diff --exit-code HEAD^ HEAD -- config/package-solution.json` after the feature commit | 0; unchanged |
+| `git diff --name-status -M HEAD^ HEAD` for extraction and feature commits | 0; rename-aware summaries recorded in `report.md` and `report.json` |
+| `git format-patch -1 0aa7680` and `git format-patch -1 25125b1` | 0; patches saved as `patches/0001-refactor-extract-shared-UX.patch` and `patches/0002-feat-add-Copilot-UX-component.patch` |
+| `git add -- config/config.json config/copilot-agent.json copilot src/copilotComponents package.json package-lock.json src/shared/services/HttpClientService.ts && git commit -m 'feat: add Copilot UX component'` | 0; commit `25125b1` |
+| Read-only full-branch regression reviewer comparing `2b62879` with `25125b1` | `Passed`, `scope: full-branch`, no behavior changes |
+| `node scripts/report.mjs --repo /tmp/spfx-phase-b2/realistic-my-approvals --out /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/corpus/realistic-my-approvals/e2e` | 0; report status `Ready`, final build `Passed`, regression review `Passed`, no TODOs |
+
+- `createServices()` now rebuilds `HttpClientService` from the Copilot context's `aadHttpClientFactory`, `spHttpClient`, and `pageContext`, and loads approvals across all accessible environments. The Copilot view uses the existing localization provider and applies the host's light/dark theme.
+- The generated Teams manifest uses the approved plan publisher (`a1mery`, with its GitHub website/privacy/terms URLs). `config/package-solution.json` remained untouched. The report will reflect the passing final build, both commits and the full-branch regression result. This run stops at the local build; tenant rendering was not attempted.

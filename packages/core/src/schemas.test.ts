@@ -154,6 +154,12 @@ const examples: {
         fullDescription: "A sample agent for the selected webpart.",
         conversationStarters: [{ title: "Get started", text: "Help me." }],
         contactEmail: "maintainer@sample.test",
+        publisher: {
+          name: "Sample Publisher",
+          websiteUrl: "https://publisher.example",
+          privacyUrl: "https://publisher.example/privacy",
+          termsOfUseUrl: "https://publisher.example/terms",
+        },
       },
       agentInstructions: ["Use the selected tool to answer the user."],
       teamsHostsToRemove: ["TeamsTab"],
@@ -161,6 +167,7 @@ const examples: {
       approved: true,
       approvedBy: "reviewer@example.com",
       approvedAt: "2026-11-30T12:00:00Z",
+      approvalHash: "0".repeat(64),
       override: { reason: "User explicitly approved the plan." },
     },
   },
@@ -272,6 +279,14 @@ test("plan rejects approval without an approval timestamp", () => {
   expect(plan.validate(missingTimestamp)).toBe(false);
 });
 
+test("plan rejects approval without a content hash", () => {
+  const plan = examples.find((example) => example.name === "plan")!;
+  const missingHash = Object.fromEntries(
+    Object.entries(plan.valid).filter(([key]) => key !== "approvalHash"),
+  );
+  expect(plan.validate(missingHash)).toBe(false);
+});
+
 test("plan constrains agent descriptions, conversation starters, and email", () => {
   const plan = examples.find((example) => example.name === "plan")!;
   const agent = plan.valid.agent as Record<string, unknown>;
@@ -297,6 +312,18 @@ test("plan constrains agent descriptions, conversation starters, and email", () 
     plan.validate({
       ...plan.valid,
       agent: { ...agent, contactEmail: "not-an-email" },
+    }),
+  ).toBe(false);
+  expect(
+    plan.validate({
+      ...plan.valid,
+      agent: {
+        ...agent,
+        publisher: {
+          ...(agent.publisher as Record<string, unknown>),
+          privacyUrl: "http://publisher.example/privacy",
+        },
+      },
     }),
   ).toBe(false);
 });

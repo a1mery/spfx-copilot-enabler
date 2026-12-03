@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "cta-button",
+  "spfxVersion": "1.24.2",
+  "reactVersion": "18.3.1",
+  "fluentUiVersion": null,
+  "pnpjsVersion": null,
+  "selectedWebpart": "LaunchButtonWebPart",
+  "components": [
+    {
+      "alias": "LaunchButtonWebPart",
+      "name": "Launch",
+      "type": "WebPart",
+      "evidence": [
+        {
+          "file": "src/webparts/launchButton/LaunchButtonWebPart.manifest.json",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ]
+    }
+  ],
+  "teamsHosts": [],
+  "copilotComponents": []
+}
