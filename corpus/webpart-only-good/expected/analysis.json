@@ -458,17 +458,6 @@
           "endLine": 52
         }
       ]
-    },
-    {
-      "kind": "domManipulation",
-      "depth": 0,
-      "evidence": [
-        {
-          "file": "src/webparts/personalLinks/PersonalLinksWebPart.ts",
-          "startLine": 52,
-          "endLine": 52
-        }
-      ]
     }
   ],
   "uxFiles": [

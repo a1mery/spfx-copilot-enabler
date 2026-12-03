@@ -13347,23 +13347,7 @@ var plan_schema_default = {
         required: ["approved"]
       },
       then: {
-        required: ["approvedBy", "approvedAt", "approvalHash"],
-        properties: {
-          agent: {
-            type: "object",
-            properties: {
-              publisher: {
-                type: "object",
-                properties: {
-                  name: { type: "string", minLength: 1 },
-                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
-                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
-                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
-                }
-              }
-            }
-          }
-        }
+        required: ["approvedBy", "approvedAt", "approvalHash"]
       }
     },
     {
@@ -13483,9 +13467,7 @@ var plan_schema_default = {
         "displayName",
         "shortDescription",
         "fullDescription",
-        "conversationStarters",
-        "contactEmail",
-        "publisher"
+        "conversationStarters"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13509,28 +13491,18 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" },
+        contactEmail: { type: "string" },
         publisher: {
           type: "object",
           additionalProperties: false,
-          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
           properties: {
             name: { type: "string" },
-            websiteUrl: { $ref: "#/definitions/publisherUrl" },
-            privacyUrl: { $ref: "#/definitions/publisherUrl" },
-            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+            websiteUrl: { type: "string" },
+            privacyUrl: { type: "string" },
+            termsOfUseUrl: { type: "string" }
           }
         }
       }
-    },
-    publisherUrl: {
-      type: "string",
-      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
-    },
-    httpsUrl: {
-      type: "string",
-      format: "uri",
-      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -13639,6 +13611,10 @@ var report_schema_default = {
     },
     branchDiffStat: { type: "string" },
     webpartRegressionCheck: { $ref: "#/definitions/regressionCheck" },
+    warnings: {
+      type: "array",
+      items: { type: "string", minLength: 1 }
+    },
     todos: {
       type: "array",
       items: { $ref: "#/definitions/todo" }
@@ -13918,6 +13894,9 @@ function validateTriage(value) {
 function validatePlan(value) {
   return planValidator(value);
 }
+var reportWarningsValidator = ajv.getSchema(
+  `${report_schema_default.$id}#/properties/warnings`
+);
 
 // packages/core/src/plan/plan.ts
 var emptyPublisher = {
@@ -13926,14 +13905,6 @@ var emptyPublisher = {
   privacyUrl: "",
   termsOfUseUrl: ""
 };
-function isHttpsUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && Boolean(url.hostname);
-  } catch {
-    return false;
-  }
-}
 function selectedTeamsHosts(detect) {
   const selectedComponent = detect.components.find(
     ({ alias }) => alias === detect.selectedWebpart
@@ -14004,7 +13975,6 @@ function initializePlan(triage, analysis, detect, publisher = emptyPublisher) {
           text: `Help me use ${selectedComponent.name}.`
         }
       ],
-      contactEmail: "copilot-agent@invalid.invalid",
       publisher: { ...publisher }
     },
     agentInstructions: [],
@@ -14025,14 +13995,6 @@ function toolHasProperty(inputSchema, property) {
   return isRecord(properties) && Object.hasOwn(properties, property);
 }
 function assertValidPlan(plan, triage, analysis, detect) {
-  if (isRecord(plan) && isRecord(plan.agent) && isRecord(plan.agent.publisher)) {
-    const publisher = plan.agent.publisher;
-    if (typeof publisher.name === "string" && typeof publisher.websiteUrl === "string" && typeof publisher.privacyUrl === "string" && typeof publisher.termsOfUseUrl === "string" && (!publisher.name.trim() || !isHttpsUrl(publisher.websiteUrl) || !isHttpsUrl(publisher.privacyUrl) || !isHttpsUrl(publisher.termsOfUseUrl))) {
-      throw new Error(
-        "Provide a non-empty agent.publisher.name and valid HTTPS websiteUrl, privacyUrl, and termsOfUseUrl before validating the plan."
-      );
-    }
-  }
   if (!validatePlan(plan)) {
     throw new Error("Plan artifact does not match its schema.");
   }
@@ -14064,11 +14026,6 @@ function assertValidPlan(plan, triage, analysis, detect) {
   if ((artifact.verdict !== "Don't add" || artifact.override) && !artifact.agentInstructions.some((instruction) => instruction.trim())) {
     throw new Error(
       "Plans that generate code require at least one non-empty agent instruction."
-    );
-  }
-  if (!artifact.agent.contactEmail.trim() || artifact.agent.contactEmail.toLowerCase().endsWith(".invalid")) {
-    throw new Error(
-      "Provide a real contact email in agent.contactEmail before validating the plan."
     );
   }
   const properties = analyzed.properties.map(({ name }) => name);
@@ -14196,9 +14153,8 @@ async function publisherFromRepo(repo) {
     value = JSON.parse(
       await readFile(resolve(repo, "config/package-solution.json"), "utf8")
     );
-  } catch (error) {
-    if (error.code === "ENOENT") return publisher;
-    throw error;
+  } catch {
+    return publisher;
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return publisher;

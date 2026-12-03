@@ -202,34 +202,19 @@ test("initializes an unapproved plan from triage and selected artifacts", () => 
   expect(() => assertValidPlan(plan, triage(), analysis, detect)).not.toThrow();
 });
 
-test("requires replacing the generated agent contact placeholder", () => {
+test("validates without publisher metadata or contact email", () => {
   const plan = initializePlan(triage(), analysis, detect);
   plan.agentInstructions = ["Use the selected tool to answer the user."];
-  plan.agent.publisher = {
-    name: "Sample Publisher",
-    websiteUrl: "https://publisher.example",
-    privacyUrl: "https://publisher.example/privacy",
-    termsOfUseUrl: "https://publisher.example/terms",
-  };
-
-  expect(plan.agent.contactEmail).toBe("copilot-agent@invalid.invalid");
-  expect(validatePlan(plan)).toBe(true);
-  expect(() => assertValidPlan(plan, triage(), analysis, detect)).toThrow(
-    "Provide a real contact email in agent.contactEmail",
-  );
+  delete plan.agent.publisher;
+  expect(plan.agent.contactEmail).toBeUndefined();
+  expect(() => assertValidPlan(plan, triage(), analysis, detect)).not.toThrow();
 });
 
-test("requires publisher name and HTTPS URLs before validating or approving", () => {
+test("defers incomplete and invalid publisher metadata to generation", () => {
   const plan = createPlan();
-  plan.agent.publisher.websiteUrl = "http://publisher.example";
-  expect(() => assertValidPlan(plan, triage(), analysis, detect)).toThrow(
-    "valid HTTPS websiteUrl",
-  );
-  plan.agent.publisher.websiteUrl = "https://publisher.example";
-  plan.agent.publisher.name = "  ";
-  expect(() => assertValidPlan(plan, triage(), analysis, detect)).toThrow(
-    "agent.publisher.name",
-  );
+  plan.agent.publisher = { name: "  ", websiteUrl: "http://publisher.example" };
+  plan.agent.contactEmail = "not an email";
+  expect(() => assertValidPlan(plan, triage(), analysis, detect)).not.toThrow();
 });
 
 test("rejects a detected selection without a matching webpart component", () => {

@@ -13457,23 +13457,7 @@ var plan_schema_default = {
         required: ["approved"]
       },
       then: {
-        required: ["approvedBy", "approvedAt", "approvalHash"],
-        properties: {
-          agent: {
-            type: "object",
-            properties: {
-              publisher: {
-                type: "object",
-                properties: {
-                  name: { type: "string", minLength: 1 },
-                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
-                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
-                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
-                }
-              }
-            }
-          }
-        }
+        required: ["approvedBy", "approvedAt", "approvalHash"]
       }
     },
     {
@@ -13593,9 +13577,7 @@ var plan_schema_default = {
         "displayName",
         "shortDescription",
         "fullDescription",
-        "conversationStarters",
-        "contactEmail",
-        "publisher"
+        "conversationStarters"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13619,28 +13601,18 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" },
+        contactEmail: { type: "string" },
         publisher: {
           type: "object",
           additionalProperties: false,
-          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
           properties: {
             name: { type: "string" },
-            websiteUrl: { $ref: "#/definitions/publisherUrl" },
-            privacyUrl: { $ref: "#/definitions/publisherUrl" },
-            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+            websiteUrl: { type: "string" },
+            privacyUrl: { type: "string" },
+            termsOfUseUrl: { type: "string" }
           }
         }
       }
-    },
-    publisherUrl: {
-      type: "string",
-      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
-    },
-    httpsUrl: {
-      type: "string",
-      format: "uri",
-      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -13749,6 +13721,10 @@ var report_schema_default = {
     },
     branchDiffStat: { type: "string" },
     webpartRegressionCheck: { $ref: "#/definitions/regressionCheck" },
+    warnings: {
+      type: "array",
+      items: { type: "string", minLength: 1 }
+    },
     todos: {
       type: "array",
       items: { $ref: "#/definitions/todo" }
@@ -14019,6 +13995,9 @@ var reportValidator = ajv.compile(report_schema_default);
 function validatePlan(value) {
   return planValidator(value);
 }
+var reportWarningsValidator = ajv.getSchema(
+  `${report_schema_default.$id}#/properties/warnings`
+);
 
 // packages/core/src/plan/plan.ts
 function canonicalJson(value) {
@@ -14050,7 +14029,7 @@ function assertPlanApprovalHash(plan) {
 }
 
 // packages/core/src/generate/templates/adapter.ts
-function adapterSource(name, mappings, themeProvider) {
+function adapterSource(name, mappings, themeProvider, fluentV9) {
   const bindings = mappings.flatMap(({ property, category, mapping }) => {
     if (category === "toolInput")
       return [
@@ -14078,8 +14057,11 @@ function adapterSource(name, mappings, themeProvider) {
       ...mappings.map(({ property }) => property)
     ])
   ].map((property) => JSON.stringify(property)).join(" | ");
+  const errorMessage = `"Unable to load this Copilot component. " + this._serviceError`;
+  const errorBar = fluentV9 ? `React.createElement(MessageBar, { intent: "error" }, React.createElement(MessageBarBody, null, ${errorMessage}))` : `React.createElement(MessageBar, { messageBarType: MessageBarType.error }, ${errorMessage})`;
   return `import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
+${fluentV9 ? `import { MessageBar, MessageBarBody } from "@fluentui/react-components";` : `import { MessageBar, MessageBarType } from "@fluentui/react";`}
 import { BaseCopilotComponent } from "@microsoft/sp-copilot-component";
 import type { I${name}CopilotComponentProperties } from "./${name}CopilotComponentProperties";
 import { ${name}App } from "../../shared/components/${name}App";
@@ -14091,6 +14073,7 @@ type ServiceProps = Omit<AppProps, ${excluded}>;
 export default class ${name}CopilotComponent extends BaseCopilotComponent<I${name}CopilotComponentProperties> {
   private _root: Root | undefined;
   private _services: ServiceProps | undefined;
+  private _serviceError: string | undefined;
 
   // TODO: Construct the shared app's services and callbacks from the Copilot context.
   private async createServices(): Promise<ServiceProps> {
@@ -14098,16 +14081,29 @@ export default class ${name}CopilotComponent extends BaseCopilotComponent<I${nam
   }
 
   protected async onInit(): Promise<void> {
-    this._services = await this.createServices();
+    try {
+      this._services = await this.createServices();
+    } catch (error) {
+      this._serviceError = error instanceof Error ? error.message : String(error);
+    }
   }
 
   protected render(): void {
-    if (!this._services) return;
-    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
+    const content = this._serviceError !== undefined
+      ? ${errorBar}
+      : this._services ? this.renderApp(this._services) : undefined;
+    if (!content) return;
     const theme = this.hostContext.theme === "dark" ? "dark" : "light";
+    const element = ${themeProvider ? `React.createElement(${name}ThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, content)` : `React.createElement("div", { "data-theme": theme }, content)`};
+    if (!this._root) this._root = createRoot(this.context.domElement);
+    this._root.render(element);
+  }
+
+  private renderApp(services: ServiceProps): React.ReactElement {
+    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
     const canRequestFullScreen = mode === "compact" && (this.hostContext.availableDisplayModes || []).indexOf("fullscreen") >= 0;
     const props = {
-      ...this._services,
+      ...services,
       mode: mode as "full" | "compact",
       ${bindings.join("\n      ")}
       canRequestFullScreen,
@@ -14117,16 +14113,14 @@ export default class ${name}CopilotComponent extends BaseCopilotComponent<I${nam
         if (result.isError) throw new Error("Copilot could not open this link.");
       }
     };
-    const app = React.createElement(${name}App, props);
-    const element = ${themeProvider ? `React.createElement(${name}ThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, app)` : `React.createElement("div", { "data-theme": theme }, app)`};
-    if (!this._root) this._root = createRoot(this.context.domElement);
-    this._root.render(element);
+    return React.createElement(${name}App, props);
   }
 
   protected async onTeardown(reason?: string): Promise<void> {
     this._root?.unmount();
     this._root = undefined;
     this._services = undefined;
+    this._serviceError = undefined;
     await super.onTeardown(reason);
   }
 }
@@ -14326,6 +14320,11 @@ async function generateCopilotComponent(repoPath, outPath) {
     zod: "4.6.6",
     "zod-to-json-schema": "3.25.2"
   };
+  const fluentV9 = Object.hasOwn(
+    pkg.dependencies,
+    "@fluentui/react-components"
+  );
+  if (!fluentV9) versions["@fluentui/react"] = "8.122.6";
   const addedDependencies = {};
   for (const [dependency, version] of Object.entries(versions)) {
     const existing = pkg.dependencies[dependency];
@@ -14391,7 +14390,12 @@ async function generateCopilotComponent(repoPath, outPath) {
   ))
     throw new Error("Unsafe property name.");
   const properties = propertiesSource(name, plan.tools);
-  const adapter = adapterSource(name, plan.propertyMapping, hasProvider);
+  const adapter = adapterSource(
+    name,
+    plan.propertyMapping,
+    hasProvider,
+    fluentV9
+  );
   const manifest = {
     $schema: "https://developer.microsoft.com/json-schemas/spfx/client-side-component-manifest.schema.json",
     id: randomUUID(),

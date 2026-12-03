@@ -182,10 +182,48 @@ test("distinguishes webpart-only coupling from context passed to UX", async () =
   });
 });
 
+test("distinguishes a plain page-context value from passing page context", async () => {
+  const scalar = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { return <App name={this.context.pageContext.user.displayName} />; }
+    }
+    function App({ name }) { return <div>{name}</div>; }
+  `);
+  const context = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { return <App pageContext={this.context.pageContext} />; }
+    }
+    function App({ pageContext }) { return <div>{pageContext.user.displayName}</div>; }
+  `);
+  expect(
+    scalar.hostCoupling.find(({ kind }) => kind === "pageContext"),
+  ).toMatchObject({ uxDepth: 0 });
+  expect(
+    context.hostCoupling.find(({ kind }) => kind === "pageContext"),
+  ).toMatchObject({ uxDepth: 1 });
+});
+
+test("counts page context read by a UX component in the webpart file", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { return <App context={this.context} />; }
+    }
+    function App({ context }) { return <div>{context.pageContext.user.displayName}</div>; }
+  `);
+  expect(
+    analysis.hostCoupling.find(({ kind }) => kind === "pageContext"),
+  ).toMatchObject({ uxDepth: 1 });
+});
+
 test.each([
   "ReactDOM.render(element, this.domElement);",
   "createRoot(this.domElement);",
   "ReactDOM.unmountComponentAtNode(this.domElement);",
+  "const targetDocument = this.domElement.ownerDocument;",
+  "const targetDocument = this.context.domElement.ownerDocument;",
+  "new ThemeProvider({ root: this.domElement });",
+  "React.createElement(ThemeProvider, { root: this.domElement });",
+  "const theme = <ThemeProvider root={this.domElement} />;",
   "window.addEventListener('resize', handler); window.removeEventListener('resize', handler);",
 ])(
   "does not classify React mounting or window listeners as DOM manipulation: %s",
@@ -206,16 +244,79 @@ test.each([
   "this.domElement.appendChild(element);",
   "document.querySelector('.item');",
   "window.document.querySelector('.item');",
+  "this.domElement.ownerDocument.querySelector('.item');",
+  "this.domElement.ownerDocument.body.appendChild(element);",
+  "this.domElement.ownerDocument.body.classList.add('item');",
+  "const doc = this.domElement.ownerDocument; doc.body.appendChild(element);",
   "document.getElementById('item');",
   "document.createElement('iframe');",
   "element.outerHTML = html;",
   "const frame = <iframe />;",
   "React.createElement('iframe', {});",
   "someObject.render(element, this.domElement);",
+  "new OtherProvider({ root: this.domElement });",
 ])("identifies DOM manipulation: %s", async (statement) => {
   const analysis = await analyzeSource(`
     class FlowWebPart extends BaseClientSideWebPart {
       render() { ${statement} }
+    }
+  `);
+  expect(
+    analysis.hostCoupling.some(({ kind }) => kind === "domManipulation"),
+  ).toBe(true);
+});
+
+test("ownerDocument access in a UX component is not DOM manipulation", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { return <App context={this.context} />; }
+    }
+    function App({ context }) {
+      const targetDocument = context.domElement.ownerDocument;
+      return <div />;
+    }
+  `);
+  expect(
+    analysis.hostCoupling.some(({ kind }) => kind === "domManipulation"),
+  ).toBe(false);
+});
+
+test("does not mistake a shadowed document alias for a DOM operation", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() {
+        const doc = this.domElement.ownerDocument;
+        function helper(doc) { doc.body.appendChild(element); }
+      }
+    }
+  `);
+  expect(
+    analysis.hostCoupling.some(({ kind }) => kind === "domManipulation"),
+  ).toBe(false);
+});
+
+test("DOM manipulation in a UX component is still detected", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { return <App context={this.context} />; }
+    }
+    function App({ context }) {
+      context.domElement.innerHTML = "content";
+      return <div />;
+    }
+  `);
+  expect(
+    analysis.hostCoupling.some(({ kind }) => kind === "domManipulation"),
+  ).toBe(true);
+});
+
+test("theme roots in a UX class are not mistaken for webpart adapter use", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { return <App />; }
+    }
+    class App extends React.Component {
+      render() { return <ThemeProvider root={this.domElement} />; }
     }
   `);
   expect(

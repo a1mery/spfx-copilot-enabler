@@ -312,10 +312,67 @@ test("webpart-only-good has an Add verdict and Low effort", async () => {
     ),
   ) as AnalysisArtifact;
   const triage = triageAnalysis(input);
-  expect(triage.score).toBeGreaterThanOrEqual(65);
+  expect(triage.score).toBe(90);
   expect(triage.verdict).toBe("Add Copilot UX");
   expect(triage.effort).toBe("Low");
 });
+
+test.each(["pageContext", "displayMode", "dynamicData", "section"])(
+  "page coupling ignores adapter-only %s but counts UX use and propagation",
+  (kind) => {
+    const adapterEvidence: [Evidence, ...Evidence[]] = [
+      {
+        file: "src/webparts/sample/SampleWebPart.ts",
+        startLine: 10,
+        endLine: 10,
+      },
+    ];
+    const hasPageCoupling = (input: AnalysisArtifact) =>
+      triageAnalysis(input).reasons.some(
+        ({ signal }) => signal === "Coupled to the page",
+      );
+    expect(
+      hasPageCoupling(
+        analysis({
+          hostCoupling: [
+            { kind, depth: 2, uxDepth: 0, evidence: adapterEvidence },
+          ],
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      hasPageCoupling(
+        analysis({ hostCoupling: [{ kind, depth: 0, uxDepth: 0, evidence }] }),
+      ),
+    ).toBe(true);
+    expect(
+      hasPageCoupling(
+        analysis({
+          hostCoupling: [
+            { kind, depth: 1, uxDepth: 1, evidence: adapterEvidence },
+          ],
+        }),
+      ),
+    ).toBe(true);
+  },
+);
+
+test.each(["component", "hook", "service"] as const)(
+  "page coupling counts %s evidence even without propagated UX depth",
+  (role) => {
+    const triage = triageAnalysis(
+      analysis({
+        uxFiles: [{ path: evidence[0].file, role, evidence }],
+        hostCoupling: [{ kind: "pageContext", depth: 0, uxDepth: 0, evidence }],
+      }),
+    );
+    expect(triage.reasons).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ signal: "Coupled to the page" }),
+      ]),
+    );
+  },
+);
 
 test("effort excludes adapter-only depth but counts context-dependent UX services", () => {
   const adapter = {

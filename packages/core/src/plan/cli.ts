@@ -68,9 +68,8 @@ async function publisherFromRepo(repo?: string): Promise<AgentPublisher> {
     value = JSON.parse(
       await readFile(resolve(repo, "config/package-solution.json"), "utf8"),
     ) as unknown;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return publisher;
-    throw error;
+  } catch {
+    return publisher;
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return publisher;

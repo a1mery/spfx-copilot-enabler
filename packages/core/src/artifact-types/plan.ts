@@ -21,9 +21,6 @@ export type PlanArtifact = {
   approvalHash?: string;
   override?: Override;
 };
-export type PublisherUrl = "" | HttpsUrl;
-export type HttpsUrl = string;
-export type PublisherUrl1 = string;
 
 export interface Tool {
   name: string;
@@ -159,12 +156,12 @@ export interface Agent {
           text: string;
         },
       ];
-  contactEmail: string;
-  publisher: {
-    name: string;
-    websiteUrl: PublisherUrl & PublisherUrl1;
-    privacyUrl: PublisherUrl & PublisherUrl1;
-    termsOfUseUrl: PublisherUrl & PublisherUrl1;
+  contactEmail?: string;
+  publisher?: {
+    name?: string;
+    websiteUrl?: string;
+    privacyUrl?: string;
+    termsOfUseUrl?: string;
   };
 }
 export interface Override {
