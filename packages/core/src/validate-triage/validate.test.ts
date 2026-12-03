@@ -177,28 +177,17 @@ test("requires at least one proposed tool", () => {
   );
 });
 
-test("rejects multiple mutation tools", () => {
-  const reviewed = reviewedTriage();
-  reviewed.tools = [
-    reviewed.tools![0]!,
-    {
-      name: "createSample",
-      description: "Use when asked to create a sample.",
-      inputSchema: { type: "object", properties: {} },
-      displayModes: ["inline"],
-    },
-    {
-      name: "deleteSample",
-      description: "Use when asked to delete a sample.",
-      inputSchema: { type: "object", properties: {} },
-      displayModes: ["inline"],
-    },
-  ];
+test.each(["create", "save", "update", "delete", "remove"])(
+  "rejects a tool whose name starts with %s",
+  (prefix) => {
+    const reviewed = reviewedTriage();
+    reviewed.tools![0]!.name = `${prefix}Sample`;
 
-  expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
-    "Review must not propose multiple create, save, update, delete, or remove tools.",
-  );
-});
+    expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
+      "Review must not propose create, save, update, delete, or remove tools.",
+    );
+  },
+);
 
 test("Don't add reviews pass without tools", () => {
   const input = nonAddAnalysis();

@@ -14228,12 +14228,9 @@ function assertReviewedTriage(analysis, reviewed) {
   if (artifact.verdict !== "Don't add" && tools.length === 0) {
     throw new Error("Review must propose between one and three tools.");
   }
-  const mutationTools = tools.filter(
-    ({ name }) => /^(create|save|update|delete|remove)/i.test(name)
-  );
-  if (mutationTools.length > 1) {
+  if (tools.some(({ name }) => /^(create|save|update|delete|remove)/i.test(name))) {
     throw new Error(
-      "Review must not propose multiple create, save, update, delete, or remove tools."
+      "Review must not propose create, save, update, delete, or remove tools."
     );
   }
   for (const mapping of artifact.propertyMapping ?? []) {

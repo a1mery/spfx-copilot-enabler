@@ -20,10 +20,12 @@ target project.
 2. Review and edit `plan.json`. Complete the tool descriptions and schemas,
    property mappings, display-mode mapping, agent metadata and instructions,
    and files to move. Set `agent.displayName`, `shortDescription` (up to 100
-   characters), `fullDescription`, and one to six `conversationStarters`.
+   characters), `fullDescription`, and 2–4 `conversationStarters` phrased as
+   real user requests. State in `agentInstructions` what the agent cannot do.
    Publisher metadata (`agent.publisher` and `agent.contactEmail`) is optional.
    Ask the user for publisher metadata and contact email; if they do not
-   provide them, leave those fields empty. Never invent them. Tool descriptions
+   provide them, leave those fields empty. The generator uses placeholders and
+   warns when they are missing. Never invent these details. Tool descriptions
    are used only for
    `description_for_model`. Keep every selected Teams host in
    `teamsHostsToRemove`; the final approval confirms those removals. For a

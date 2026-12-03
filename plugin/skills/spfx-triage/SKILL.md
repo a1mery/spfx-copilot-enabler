@@ -58,12 +58,111 @@ inputs. Otherwise use `hostDerived`, `sharedDefault`, or `webpartOnly`.
 
 ## Reference plans
 
-Use these approved end-to-end plans as reference examples:
+Use these approved end-to-end plan excerpts as reference examples. Evidence
+arrays and user-specific publisher/contact fields are omitted.
 
-- [Personal Links](../../../corpus/webpart-only-good/e2e/plan.json): one
-  no-input UX tool and UI-mediated mutations.
-- [My Approvals](../../../corpus/realistic-my-approvals/e2e/plan.json):
-  environment selection stays out of tool inputs.
+### Personal Links
+
+```json
+{
+  "tools": [
+    {
+      "name": "showPersonalLinks",
+      "description": "Use when the signed-in user asks to see, open, or maintain their own reusable personal links or shortcuts. Renders the interactive Personal Links experience; the user makes changes in the interface.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "propertyMapping": [
+    {
+      "property": "experienceMode",
+      "category": "hostDerived",
+      "mapping": "Derive presentation from the Copilot host display mode."
+    },
+    {
+      "property": "demoMode",
+      "category": "webpartOnly",
+      "mapping": "Do not pass the SharePoint demo-mode setting; Copilot uses the authenticated Graph-backed service."
+    },
+    {
+      "property": "linksPerPage",
+      "category": "sharedDefault",
+      "mapping": "Do not pass the SharePoint page-size override; the shared app defaults to 6 links per compact page."
+    }
+  ],
+  "agent": {
+    "displayName": "Personal Links",
+    "shortDescription": "Open and manage your personal links across Microsoft 365 and devices.",
+    "fullDescription": "Personal Links keeps one collection of your own shortcuts and lets you open, add, edit, reorder, or delete them in the same experience you use in SharePoint.",
+    "conversationStarters": [
+      { "title": "Show my personal links", "text": "Show my personal links." },
+      {
+        "title": "Add a personal link",
+        "text": "Help me add a personal link."
+      },
+      { "title": "Find a saved link", "text": "Help me find a link I saved." }
+    ]
+  }
+}
+```
+
+The instructions keep mutations in the rendered interface and prohibit
+claiming a link changed unless the component shows the change.
+
+### My Approvals
+
+```json
+{
+  "tools": [
+    {
+      "name": "showMyApprovals",
+      "description": "Use when the signed-in user asks to see, review, or check the Power Automate approval requests waiting for them. Renders the interactive My Approvals list. Do not use to approve, reject, reassign, or create approvals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "propertyMapping": [
+    {
+      "property": "title",
+      "category": "webpartOnly",
+      "mapping": "SharePoint-only heading; Copilot shows no webpart title."
+    },
+    {
+      "property": "environments",
+      "category": "sharedDefault",
+      "mapping": "Users don't know Power Platform environment IDs; show approvals from all environments they can access."
+    }
+  ],
+  "agent": {
+    "displayName": "My Approvals",
+    "shortDescription": "See the Power Automate approval requests waiting for you.",
+    "fullDescription": "My Approvals shows the Power Automate approval requests assigned to you, across your environments. Open a request to act on it in Power Automate.",
+    "conversationStarters": [
+      {
+        "title": "Pending approvals",
+        "text": "What approvals are waiting for me?"
+      },
+      {
+        "title": "Review requests",
+        "text": "Show my pending approval requests."
+      },
+      {
+        "title": "Anything to sign off?",
+        "text": "Do I have anything to approve today?"
+      }
+    ]
+  }
+}
+```
+
+The instructions clarify that the agent cannot approve, reject, or reassign
+requests; users open a request in Power Automate to act on it.
 
 ## Agent text
 
