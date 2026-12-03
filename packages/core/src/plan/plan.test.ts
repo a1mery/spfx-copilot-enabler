@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -161,6 +161,12 @@ function createPlan(verdict?: TriageArtifact["verdict"]): PlanArtifact {
     agentInstructions: ["Use the tool to answer the user's request."],
   };
   plan.agent.contactEmail = "maintainer@sample.test";
+  plan.agent.publisher = {
+    name: "Sample Publisher",
+    websiteUrl: "https://publisher.example",
+    privacyUrl: "https://publisher.example/privacy",
+    termsOfUseUrl: "https://publisher.example/terms",
+  };
   return plan;
 }
 
@@ -175,6 +181,12 @@ test("initializes an unapproved plan from triage and selected artifacts", () => 
       { title: expect.any(String), text: expect.any(String) },
     ],
     contactEmail: "maintainer@sample.test",
+    publisher: {
+      name: "Sample Publisher",
+      websiteUrl: "https://publisher.example",
+      privacyUrl: "https://publisher.example/privacy",
+      termsOfUseUrl: "https://publisher.example/terms",
+    },
   });
   expect(plan).toMatchObject({
     webpart: "SampleWebPart",
@@ -193,11 +205,30 @@ test("initializes an unapproved plan from triage and selected artifacts", () => 
 test("requires replacing the generated agent contact placeholder", () => {
   const plan = initializePlan(triage(), analysis, detect);
   plan.agentInstructions = ["Use the selected tool to answer the user."];
+  plan.agent.publisher = {
+    name: "Sample Publisher",
+    websiteUrl: "https://publisher.example",
+    privacyUrl: "https://publisher.example/privacy",
+    termsOfUseUrl: "https://publisher.example/terms",
+  };
 
   expect(plan.agent.contactEmail).toBe("copilot-agent@invalid.invalid");
   expect(validatePlan(plan)).toBe(true);
   expect(() => assertValidPlan(plan, triage(), analysis, detect)).toThrow(
     "Provide a real contact email in agent.contactEmail",
+  );
+});
+
+test("requires publisher name and HTTPS URLs before validating or approving", () => {
+  const plan = createPlan();
+  plan.agent.publisher.websiteUrl = "http://publisher.example";
+  expect(() => assertValidPlan(plan, triage(), analysis, detect)).toThrow(
+    "valid HTTPS websiteUrl",
+  );
+  plan.agent.publisher.websiteUrl = "https://publisher.example";
+  plan.agent.publisher.name = "  ";
+  expect(() => assertValidPlan(plan, triage(), analysis, detect)).toThrow(
+    "agent.publisher.name",
   );
 });
 
@@ -343,18 +374,39 @@ test("requires non-empty agent instructions for plans that generate code", () =>
 
 test("CLI initializes, validates, and approves plan.json", async () => {
   const output = await mkdtemp(join(tmpdir(), "spfx-plan-"));
+  const repo = await mkdtemp(join(tmpdir(), "spfx-plan-repo-"));
   try {
+    await mkdir(join(repo, "config"), { recursive: true });
+    await writeFile(
+      join(repo, "config/package-solution.json"),
+      JSON.stringify({
+        solution: {
+          developer: {
+            name: "Configured Publisher",
+            websiteUrl: "https://publisher.example",
+            privacyUrl: "https://publisher.example/privacy",
+            termsOfUseUrl: "https://publisher.example/terms",
+          },
+        },
+      }),
+    );
     await Promise.all([
       writeFile(join(output, "triage.json"), JSON.stringify(triage())),
       writeFile(join(output, "analysis.json"), JSON.stringify(analysis)),
       writeFile(join(output, "detect.json"), JSON.stringify(detect)),
     ]);
 
-    await runPlanCommand(["init", "--repo", "/unused", "--out", output]);
+    await runPlanCommand(["init", "--repo", repo, "--out", output]);
     const initialized = JSON.parse(
       await readFile(join(output, "plan.json"), "utf8"),
     ) as PlanArtifact;
     expect(initialized.approved).toBe(false);
+    expect(initialized.agent.publisher).toEqual({
+      name: "Configured Publisher",
+      websiteUrl: "https://publisher.example",
+      privacyUrl: "https://publisher.example/privacy",
+      termsOfUseUrl: "https://publisher.example/terms",
+    });
     initialized.agent.contactEmail = "maintainer@sample.test";
     initialized.agentInstructions = [
       "Use the tool to answer the user's request.",
@@ -371,6 +423,31 @@ test("CLI initializes, validates, and approves plan.json", async () => {
       approvedBy: "Reviewer",
     });
     expect(Number.isNaN(Date.parse(approved.approvedAt!))).toBe(false);
+  } finally {
+    await rm(output, { recursive: true, force: true });
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
+test("CLI initializes empty publisher fields when package developer metadata is absent", async () => {
+  const output = await mkdtemp(join(tmpdir(), "spfx-plan-empty-publisher-"));
+  try {
+    await Promise.all([
+      writeFile(join(output, "triage.json"), JSON.stringify(triage())),
+      writeFile(join(output, "analysis.json"), JSON.stringify(analysis)),
+      writeFile(join(output, "detect.json"), JSON.stringify(detect)),
+    ]);
+
+    await runPlanCommand(["init", "--repo", "/unused", "--out", output]);
+    const initialized = JSON.parse(
+      await readFile(join(output, "plan.json"), "utf8"),
+    ) as PlanArtifact;
+    expect(initialized.agent.publisher).toEqual({
+      name: "",
+      websiteUrl: "",
+      privacyUrl: "",
+      termsOfUseUrl: "",
+    });
   } finally {
     await rm(output, { recursive: true, force: true });
   }

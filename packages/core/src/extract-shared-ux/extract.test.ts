@@ -100,6 +100,12 @@ function artifacts(): { analysis: AnalysisArtifact; plan: PlanArtifact } {
         { title: "Show sample", text: "Show the sample information." },
       ],
       contactEmail: "owner@contoso.com",
+      publisher: {
+        name: "Contoso",
+        websiteUrl: "https://contoso.com",
+        privacyUrl: "https://contoso.com/privacy",
+        termsOfUseUrl: "https://contoso.com/terms",
+      },
     },
     agentInstructions: ["Preserve the current UX."],
     teamsHostsToRemove: [],

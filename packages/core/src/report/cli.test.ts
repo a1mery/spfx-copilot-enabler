@@ -30,13 +30,7 @@ test("writes reports for partial runs with commit and branch summaries", async (
     await execFile("git", ["-C", repo, "add", "base.txt", "old-shared.txt"]);
     await execFile("git", ["-C", repo, "commit", "--quiet", "-m", "baseline"]);
     await execFile("git", ["-C", repo, "checkout", "-b", "copilot/sample"]);
-    await execFile("git", [
-      "-C",
-      repo,
-      "mv",
-      "old-shared.txt",
-      "shared.txt",
-    ]);
+    await execFile("git", ["-C", repo, "mv", "old-shared.txt", "shared.txt"]);
     await execFile("git", [
       "-C",
       repo,

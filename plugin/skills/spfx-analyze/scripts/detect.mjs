@@ -13359,7 +13359,23 @@ var plan_schema_default = {
         required: ["approved"]
       },
       then: {
-        required: ["approvedBy", "approvedAt", "approvalHash"]
+        required: ["approvedBy", "approvedAt", "approvalHash"],
+        properties: {
+          agent: {
+            type: "object",
+            properties: {
+              publisher: {
+                type: "object",
+                properties: {
+                  name: { type: "string", minLength: 1 },
+                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
+                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
+                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
+                }
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -13480,7 +13496,8 @@ var plan_schema_default = {
         "shortDescription",
         "fullDescription",
         "conversationStarters",
-        "contactEmail"
+        "contactEmail",
+        "publisher"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13504,8 +13521,28 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" }
+        contactEmail: { type: "string", format: "email" },
+        publisher: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
+          properties: {
+            name: { type: "string" },
+            websiteUrl: { $ref: "#/definitions/publisherUrl" },
+            privacyUrl: { $ref: "#/definitions/publisherUrl" },
+            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+          }
+        }
       }
+    },
+    publisherUrl: {
+      type: "string",
+      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
+    },
+    httpsUrl: {
+      type: "string",
+      format: "uri",
+      pattern: "^https://"
     },
     override: {
       type: "object",

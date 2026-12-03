@@ -102,6 +102,12 @@ const plan: PlanArtifact = {
     fullDescription: "A personal links agent for the selected webpart.",
     conversationStarters: [{ title: "Get started", text: "Help me." }],
     contactEmail: "maintainer@sample.test",
+    publisher: {
+      name: "Sample Publisher",
+      websiteUrl: "https://publisher.example",
+      privacyUrl: "https://publisher.example/privacy",
+      termsOfUseUrl: "https://publisher.example/terms",
+    },
   },
   agentInstructions: ["Use getItems to answer the user."],
   teamsHostsToRemove: [],

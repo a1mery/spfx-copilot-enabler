@@ -13569,7 +13569,23 @@ var plan_schema_default = {
         required: ["approved"]
       },
       then: {
-        required: ["approvedBy", "approvedAt", "approvalHash"]
+        required: ["approvedBy", "approvedAt", "approvalHash"],
+        properties: {
+          agent: {
+            type: "object",
+            properties: {
+              publisher: {
+                type: "object",
+                properties: {
+                  name: { type: "string", minLength: 1 },
+                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
+                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
+                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
+                }
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -13690,7 +13706,8 @@ var plan_schema_default = {
         "shortDescription",
         "fullDescription",
         "conversationStarters",
-        "contactEmail"
+        "contactEmail",
+        "publisher"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13714,8 +13731,28 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" }
+        contactEmail: { type: "string", format: "email" },
+        publisher: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
+          properties: {
+            name: { type: "string" },
+            websiteUrl: { $ref: "#/definitions/publisherUrl" },
+            privacyUrl: { $ref: "#/definitions/publisherUrl" },
+            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+          }
+        }
       }
+    },
+    publisherUrl: {
+      type: "string",
+      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
+    },
+    httpsUrl: {
+      type: "string",
+      format: "uri",
+      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -14515,38 +14552,17 @@ async function generateDeclarativeAgent(repoPath, outputPath) {
     ).join(" "),
     contact_email: agent.contactEmail
   };
-  let packageSolutionValue;
-  try {
-    packageSolutionValue = parseJsonWithComments(
-      await readFile(resolve(repo, "config/package-solution.json"), "utf8")
-    );
-  } catch {
-    throw new Error(
-      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl."
-    );
-  }
-  const solution = isRecord(packageSolutionValue) ? packageSolutionValue.solution : void 0;
-  const developer = isRecord(solution) ? solution.developer : void 0;
-  if (!isRecord(developer) || !["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"].every(
-    (key) => typeof developer[key] === "string" && developer[key].trim().length > 0
-  )) {
-    throw new Error(
-      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl."
-    );
-  }
+  const publisher = plan.agent.publisher;
   const teamsManifest = {
     $schema: "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
     manifestVersion: "1.29",
     version: "1.0.0",
     id: appId,
     developer: {
-      name: truncateCodePoints(
-        developer.name,
-        teamsDeveloperNameMaxLength
-      ),
-      websiteUrl: developer.websiteUrl,
-      privacyUrl: developer.privacyUrl,
-      termsOfUseUrl: developer.termsOfUseUrl
+      name: truncateCodePoints(publisher.name, teamsDeveloperNameMaxLength),
+      websiteUrl: publisher.websiteUrl,
+      privacyUrl: publisher.privacyUrl,
+      termsOfUseUrl: publisher.termsOfUseUrl
     },
     icons: { color: "color.png", outline: "outline.png" },
     name: {

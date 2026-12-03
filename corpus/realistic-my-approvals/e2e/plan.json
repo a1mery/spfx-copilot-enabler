@@ -70,7 +70,13 @@
         "text": "Do I have anything to approve today?"
       }
     ],
-    "contactEmail": "7100077+a1mery@users.noreply.github.com"
+    "contactEmail": "7100077+a1mery@users.noreply.github.com",
+    "publisher": {
+      "name": "",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": ""
+    }
   },
   "agentInstructions": [
     "Use showMyApprovals whenever the user asks what approvals, sign-offs, or approval requests are waiting for them.",
@@ -85,8 +91,5 @@
     "src/webparts/myApprovals/components/MyApprovals.tsx",
     "src/webparts/myApprovals/services/HttpClientService.ts"
   ],
-  "approved": true,
-  "approvedBy": "Aimery",
-  "approvedAt": "2026-12-02T23:17:23.689Z",
-  "approvalHash": "a0374a2db9fcf97713e2526232a2b3dd50acbcba08a6bb93d82a270f1b3d1307"
+  "approved": false
 }

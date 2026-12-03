@@ -86,6 +86,12 @@ async function fixture(toolName = "getItems"): Promise<{
         { title: "Get started", text: "Help me with sample items." },
       ],
       contactEmail: "maintainer@sample.test",
+      publisher: {
+        name: "Sample Developer",
+        websiteUrl: "https://sample.invalid",
+        privacyUrl: "https://sample.invalid/privacy",
+        termsOfUseUrl: "https://sample.invalid/terms",
+      },
     },
     agentInstructions: ["Use the sample tool to retrieve the items."],
     teamsHostsToRemove: ["TeamsTab"],
@@ -208,16 +214,14 @@ test("generates reference-format agent files and removes only approved hosts", a
   expect(webpart).toContain("// Keep unrelated manifest content intact.");
 });
 
-test("truncates the Teams developer name to its schema limit without changing solution metadata", async () => {
+test("truncates the plan publisher name to its Teams schema limit", async () => {
   const { repo, output } = await fixture();
-  const packageSolutionPath = join(repo, "config/package-solution.json");
-  const packageSolution = JSON.parse(
-    await readFile(packageSolutionPath, "utf8"),
-  ) as { solution: { developer: { name: string } } };
-  packageSolution.solution.developer.name =
+  const planPath = join(output, "plan.json");
+  const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
+  plan.agent.publisher.name =
     "A developer name longer than thirty-two characters";
-  const original = `${JSON.stringify(packageSolution, null, 2)}\n`;
-  await writeFile(packageSolutionPath, original);
+  plan.approvalHash = planApprovalHash(plan);
+  await writeFile(planPath, JSON.stringify(plan));
 
   await generateDeclarativeAgent(repo, output);
 
@@ -225,10 +229,14 @@ test("truncates the Teams developer name to its schema limit without changing so
     await readFile(join(repo, "copilot/manifest.json"), "utf8"),
   ) as { developer: { name: string } };
   expect(Array.from(teamsManifest.developer.name)).toHaveLength(32);
-  expect(teamsManifest.developer.name).toBe(
-    "A developer name longer than thi",
-  );
-  expect(await readFile(packageSolutionPath, "utf8")).toBe(original);
+  expect(teamsManifest.developer.name).toBe("A developer name longer than thi");
+  expect(
+    JSON.parse(
+      await readFile(join(repo, "config/package-solution.json"), "utf8"),
+    ),
+  ).toMatchObject({
+    solution: { developer: { name: "Sample Developer" } },
+  });
 });
 
 test("rejects tool names absent from the component manifest", async () => {
@@ -253,16 +261,20 @@ test("requires explicit plan approval before generating files", async () => {
   );
 });
 
-test("requires complete solution developer metadata", async () => {
+test("uses publisher metadata from the plan rather than package-solution", async () => {
   const { repo, output } = await fixture();
-  await writeFile(
-    join(repo, "config/package-solution.json"),
-    JSON.stringify({ solution: { developer: { name: "Sample Developer" } } }),
-  );
+  await rm(join(repo, "config/package-solution.json"));
 
-  await expect(generateDeclarativeAgent(repo, output)).rejects.toThrow(
-    "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl.",
-  );
+  await expect(generateDeclarativeAgent(repo, output)).resolves.toBeUndefined();
+  const manifest = JSON.parse(
+    await readFile(join(repo, "copilot/manifest.json"), "utf8"),
+  ) as { developer: Record<string, string> };
+  expect(manifest.developer).toEqual({
+    name: "Sample Developer",
+    websiteUrl: "https://sample.invalid",
+    privacyUrl: "https://sample.invalid/privacy",
+    termsOfUseUrl: "https://sample.invalid/terms",
+  });
 });
 
 test("rejects a changed plan before modifying Teams hosts", async () => {
@@ -335,6 +347,14 @@ test("generates Personal Links artifacts matching the corpus reference structure
   const plan = JSON.parse(
     await readFile(join(output, "plan.json"), "utf8"),
   ) as PlanArtifact;
+  plan.agent.publisher = {
+    name: "Microsoft 365 & Power Platform Community",
+    websiteUrl: "https://aka.ms/community/home",
+    privacyUrl: "https://aka.ms/community/home",
+    termsOfUseUrl: "https://aka.ms/community/home",
+  };
+  plan.approvalHash = planApprovalHash(plan);
+  await writeFile(join(output, "plan.json"), JSON.stringify(plan));
 
   await generateDeclarativeAgent(repo, output);
 

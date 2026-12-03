@@ -509,32 +509,7 @@ export async function generateDeclarativeAgent(
       .join(" "),
     contact_email: agent.contactEmail,
   };
-  let packageSolutionValue: unknown;
-  try {
-    packageSolutionValue = parseJsonWithComments(
-      await readFile(resolve(repo, "config/package-solution.json"), "utf8"),
-    );
-  } catch {
-    throw new Error(
-      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl.",
-    );
-  }
-  const solution = isRecord(packageSolutionValue)
-    ? packageSolutionValue.solution
-    : undefined;
-  const developer = isRecord(solution) ? solution.developer : undefined;
-  if (
-    !isRecord(developer) ||
-    !["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"].every(
-      (key) =>
-        typeof developer[key] === "string" &&
-        (developer[key] as string).trim().length > 0,
-    )
-  ) {
-    throw new Error(
-      "config/package-solution.json must define solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl.",
-    );
-  }
+  const publisher = plan.agent.publisher;
   const teamsManifest = {
     $schema:
       "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
@@ -542,13 +517,10 @@ export async function generateDeclarativeAgent(
     version: "1.0.0",
     id: appId,
     developer: {
-      name: truncateCodePoints(
-        developer.name as string,
-        teamsDeveloperNameMaxLength,
-      ),
-      websiteUrl: developer.websiteUrl,
-      privacyUrl: developer.privacyUrl,
-      termsOfUseUrl: developer.termsOfUseUrl,
+      name: truncateCodePoints(publisher.name, teamsDeveloperNameMaxLength),
+      websiteUrl: publisher.websiteUrl,
+      privacyUrl: publisher.privacyUrl,
+      termsOfUseUrl: publisher.termsOfUseUrl,
     },
     icons: { color: "color.png", outline: "outline.png" },
     name: {

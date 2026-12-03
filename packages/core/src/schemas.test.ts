@@ -154,6 +154,12 @@ const examples: {
         fullDescription: "A sample agent for the selected webpart.",
         conversationStarters: [{ title: "Get started", text: "Help me." }],
         contactEmail: "maintainer@sample.test",
+        publisher: {
+          name: "Sample Publisher",
+          websiteUrl: "https://publisher.example",
+          privacyUrl: "https://publisher.example/privacy",
+          termsOfUseUrl: "https://publisher.example/terms",
+        },
       },
       agentInstructions: ["Use the selected tool to answer the user."],
       teamsHostsToRemove: ["TeamsTab"],
@@ -306,6 +312,18 @@ test("plan constrains agent descriptions, conversation starters, and email", () 
     plan.validate({
       ...plan.valid,
       agent: { ...agent, contactEmail: "not-an-email" },
+    }),
+  ).toBe(false);
+  expect(
+    plan.validate({
+      ...plan.valid,
+      agent: {
+        ...agent,
+        publisher: {
+          ...(agent.publisher as Record<string, unknown>),
+          privacyUrl: "http://publisher.example/privacy",
+        },
+      },
     }),
   ).toBe(false);
 });

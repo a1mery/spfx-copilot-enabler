@@ -92,7 +92,13 @@
         "text": "Help me find a link I saved."
       }
     ],
-    "contactEmail": "7100077+a1mery@users.noreply.github.com"
+    "contactEmail": "7100077+a1mery@users.noreply.github.com",
+    "publisher": {
+      "name": "Microsoft 365 & Power Platform Community",
+      "websiteUrl": "https://aka.ms/community/home",
+      "privacyUrl": "https://aka.ms/community/home",
+      "termsOfUseUrl": "https://aka.ms/community/home"
+    }
   },
   "agentInstructions": [
     "Use showPersonalLinks whenever the user wants to see, open, find, add, edit, reorder, or delete their own saved links.",
@@ -101,8 +107,5 @@
   ],
   "teamsHostsToRemove": [],
   "filesToMoveToShared": [],
-  "approved": true,
-  "approvedBy": "Aimery",
-  "approvedAt": "2026-12-02T23:17:23.260Z",
-  "approvalHash": "fdb198e3076e6b79fef90e6782c3df39d2e173a2c10c3e88d1badd39afdf84bc"
+  "approved": false
 }

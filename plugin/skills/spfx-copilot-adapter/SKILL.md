@@ -38,8 +38,12 @@ node scripts/declarative-agent.mjs --repo <project-path> --out <artifact-dir>
 ```
 
 The declarative-agent step verifies that the plan is approved, its tool names
-match the component manifest, and `config/package-solution.json` contains
-complete `solution.developer` metadata. It generates `copilot/declarativeAgent.json`,
+match the component manifest, and the approved plan contains complete
+`agent.publisher` metadata. `plan init` pre-fills publisher values from
+`config/package-solution.json` when available; review and complete them in
+`plan.json` before validation. The generator reads publisher metadata only
+from the approved plan and does not modify `config/package-solution.json`. It
+generates `copilot/declarativeAgent.json`,
 `copilot/ai-plugin.json`, `copilot/instruction.txt`, `copilot/manifest.json`,
 and `config/copilot-agent.json`. It removes only the Teams hosts listed in
 `plan.json` from the selected webpart manifest.

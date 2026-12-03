@@ -10,6 +10,29 @@ import {
   validateTriage,
 } from "../schemas.js";
 
+export interface AgentPublisher {
+  name: string;
+  websiteUrl: string;
+  privacyUrl: string;
+  termsOfUseUrl: string;
+}
+
+const emptyPublisher: AgentPublisher = {
+  name: "",
+  websiteUrl: "",
+  privacyUrl: "",
+  termsOfUseUrl: "",
+};
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function selectedTeamsHosts(
   detect: DetectArtifact,
 ): DetectArtifact["teamsHosts"] {
@@ -35,6 +58,7 @@ export function initializePlan(
   triage: unknown,
   analysis: unknown,
   detect: unknown,
+  publisher: AgentPublisher = emptyPublisher,
 ): PlanArtifact {
   if (!validateTriage(triage)) {
     throw new Error("Input triage artifact does not match its schema.");
@@ -95,6 +119,7 @@ export function initializePlan(
         },
       ],
       contactEmail: "copilot-agent@invalid.invalid",
+      publisher: { ...publisher },
     },
     agentInstructions: [],
     teamsHostsToRemove,
@@ -127,6 +152,27 @@ export function assertValidPlan(
   analysis: unknown,
   detect: unknown,
 ): asserts plan is PlanArtifact {
+  if (
+    isRecord(plan) &&
+    isRecord(plan.agent) &&
+    isRecord(plan.agent.publisher)
+  ) {
+    const publisher = plan.agent.publisher;
+    if (
+      typeof publisher.name === "string" &&
+      typeof publisher.websiteUrl === "string" &&
+      typeof publisher.privacyUrl === "string" &&
+      typeof publisher.termsOfUseUrl === "string" &&
+      (!publisher.name.trim() ||
+        !isHttpsUrl(publisher.websiteUrl) ||
+        !isHttpsUrl(publisher.privacyUrl) ||
+        !isHttpsUrl(publisher.termsOfUseUrl))
+    ) {
+      throw new Error(
+        "Provide a non-empty agent.publisher.name and valid HTTPS websiteUrl, privacyUrl, and termsOfUseUrl before validating the plan.",
+      );
+    }
+  }
   if (!validatePlan(plan)) {
     throw new Error("Plan artifact does not match its schema.");
   }
@@ -179,7 +225,6 @@ export function assertValidPlan(
       "Provide a real contact email in agent.contactEmail before validating the plan.",
     );
   }
-
   const properties = analyzed.properties.map(({ name }) => name);
   const mappedProperties = artifact.propertyMapping.map(
     ({ property }) => property,

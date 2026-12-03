@@ -10,7 +10,10 @@
         "type": "object",
         "properties": {}
       },
-      "displayModes": ["inline", "fullscreen"]
+      "displayModes": [
+        "inline",
+        "fullscreen"
+      ]
     }
   ],
   "propertyMapping": [],
@@ -36,7 +39,13 @@
         "text": "Help me find a link I saved."
       }
     ],
-    "contactEmail": "pnp@microsoft.com"
+    "contactEmail": "pnp@microsoft.com",
+    "publisher": {
+      "name": "Microsoft 365 & Power Platform Community",
+      "websiteUrl": "https://aka.ms/community/home",
+      "privacyUrl": "https://aka.ms/community/home",
+      "termsOfUseUrl": "https://aka.ms/community/home"
+    }
   },
   "agentInstructions": [
     "You are the Personal Links agent, backed by an interactive SPFx Copilot Component. Use PersonalLinksTool to help the signed-in user manage their own reusable personal links."
@@ -46,5 +55,5 @@
   "approved": true,
   "approvedBy": "corpus-ci",
   "approvedAt": "2026-12-01T00:00:00Z",
-  "approvalHash": "3b16d9fe69fa6ea628a545e5ef8a32e21ad29fc513f697f6e9f74d765cf517ae"
+  "approvalHash": "b6286646a9b7d2f5fe382b76d1c7b74ea5bb467db917e264e2fa32f1bbb159c0"
 }
