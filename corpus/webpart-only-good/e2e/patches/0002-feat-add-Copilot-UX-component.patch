@@ -1,0 +1,347 @@
+From 3696b430b7094fe60c56bd8ac64ff315df4f3ca2 Mon Sep 17 00:00:00 2001
+From: E2E Fixture <e2e-fixture@example.invalid>
+Date: Thu, 3 Dec 2026 06:00:35 +0000
+Subject: [PATCH] feat: add Copilot UX component
+
+---
+ config/config.json                            |  11 +++-
+ config/copilot-agent.json                     |  16 +++++
+ copilot/ai-plugin.json                        |   9 +++
+ copilot/color.png                             | Bin 0 -> 592 bytes
+ copilot/declarativeAgent.json                 |  27 +++++++++
+ copilot/instruction.txt                       |   7 +++
+ copilot/manifest.json                         |  37 ++++++++++++
+ copilot/outline.png                           | Bin 0 -> 105 bytes
+ ...ersonalLinksCopilotComponent.manifest.json |  26 ++++++++
+ .../PersonalLinksCopilotComponent.tsx         |  57 ++++++++++++++++++
+ ...PersonalLinksCopilotComponentProperties.ts |   8 +++
+ .../personalLinks/loc/en-us.js                |   1 +
+ .../personalLinks/loc/mystrings.d.ts          |   2 +
+ teams/.copilot-agent-hotfix.json              |   4 +-
+ 14 files changed, 202 insertions(+), 3 deletions(-)
+ create mode 100644 config/copilot-agent.json
+ create mode 100644 copilot/ai-plugin.json
+ create mode 100644 copilot/color.png
+ create mode 100644 copilot/declarativeAgent.json
+ create mode 100644 copilot/instruction.txt
+ create mode 100644 copilot/manifest.json
+ create mode 100644 copilot/outline.png
+ create mode 100644 src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json
+ create mode 100644 src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx
+ create mode 100644 src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts
+ create mode 100644 src/copilotComponents/personalLinks/loc/en-us.js
+ create mode 100644 src/copilotComponents/personalLinks/loc/mystrings.d.ts
+
+diff --git a/config/config.json b/config/config.json
+index 473f45a..85c3bf3 100644
+--- a/config/config.json
++++ b/config/config.json
+@@ -9,10 +9,19 @@
+           "manifest": "./src/webparts/personalLinks/PersonalLinksWebPart.manifest.json"
+         }
+       ]
++    },
++    "personal-links-copilot-component": {
++      "components": [
++        {
++          "entrypoint": "./lib/copilotComponents/personalLinks/PersonalLinksCopilotComponent.js",
++          "manifest": "./src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json"
++        }
++      ]
+     }
+   },
+   "externals": {},
+   "localizedResources": {
+-    "PersonalLinksWebPartStrings": "lib/webparts/personalLinks/loc/{locale}.js"
++    "PersonalLinksWebPartStrings": "lib/webparts/personalLinks/loc/{locale}.js",
++    "PersonalLinksCopilotComponentStrings": "lib/copilotComponents/personalLinks/loc/{locale}.js"
+   }
+ }
+diff --git a/config/copilot-agent.json b/config/copilot-agent.json
+new file mode 100644
+index 0000000..2531e79
+--- /dev/null
++++ b/config/copilot-agent.json
+@@ -0,0 +1,16 @@
++{
++  "$schema": "../node_modules/@microsoft/spfx-heft-plugins/lib-commonjs/plugins/copilotAgentPlugin/copilot-agent.schema.json",
++  "agents": [
++    {
++      "name": {
++        "default": "Personal Links"
++      },
++      "description": {
++        "default": "Personal Links keeps one collection of your own shortcuts and lets you open, add, edit, reorder, or delete them in the same experience you use in SharePoint."
++      },
++      "components": [
++        "7d44d76a-8524-469c-b00e-8e4d9905d121"
++      ]
++    }
++  ]
++}
+diff --git a/copilot/ai-plugin.json b/copilot/ai-plugin.json
+new file mode 100644
+index 0000000..c26acea
+--- /dev/null
++++ b/copilot/ai-plugin.json
+@@ -0,0 +1,9 @@
++{
++  "$schema": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
++  "schema_version": "v2.4",
++  "namespace": "personalLinks",
++  "name_for_human": "Personal Links",
++  "description_for_human": "Open and manage your personal links across Microsoft 365 and devices.",
++  "description_for_model": "showPersonalLinks: Use when the signed-in user asks to see, open, or maintain their own reusable personal links or shortcuts, including requests to add, edit, delete, find, or reorder a saved link. Renders the interactive Personal Links experience; the user makes changes in the interface. Do not use for general web search, a one-time URL open, browser favorites, organization-managed bookmarks, SharePoint navigation, or another person's links.",
++  "contact_email": "7100077+a1mery@users.noreply.github.com"
++}
+diff --git a/copilot/color.png b/copilot/color.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c7031c01af95f1ab6431946fed5680f0bd3dc3c7
+GIT binary patch
+literal 592
+zcmeAS@N?(olHy`uVBq!ia0vp^2SAvE4M+yv$zf+;U=sIqaSW-L^Y*eLBZGp#fdl17
+zmKaV|U`tXzcRuHuo%pI}<qUsP7%uTR%wqH~X2@hyILoj^vcZITLfWX{Fb)t~<|Bt%
+U?<YpF08<Ksr>mdKI;Vst0FEuHVgLXD
+
+literal 0
+HcmV?d00001
+
+diff --git a/copilot/declarativeAgent.json b/copilot/declarativeAgent.json
+new file mode 100644
+index 0000000..64c8cb7
+--- /dev/null
++++ b/copilot/declarativeAgent.json
+@@ -0,0 +1,27 @@
++{
++  "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.8/schema.json",
++  "version": "v1.8",
++  "name": "Personal Links",
++  "description": "Personal Links keeps one collection of your own shortcuts and lets you open, add, edit, reorder, or delete them in the same experience you use in SharePoint.",
++  "instructions": "$[file('instruction.txt')]",
++  "conversation_starters": [
++    {
++      "title": "Show my personal links",
++      "text": "Show my personal links."
++    },
++    {
++      "title": "Add a personal link",
++      "text": "Help me add a personal link."
++    },
++    {
++      "title": "Find a saved link",
++      "text": "Help me find a link I saved."
++    }
++  ],
++  "actions": [
++    {
++      "id": "personalLinksAction",
++      "file": "ai-plugin.json"
++    }
++  ]
++}
+diff --git a/copilot/instruction.txt b/copilot/instruction.txt
+new file mode 100644
+index 0000000..c48b319
+--- /dev/null
++++ b/copilot/instruction.txt
+@@ -0,0 +1,7 @@
++You are the Personal Links agent, backed by an interactive SPFx Copilot Component.
++
++Use showPersonalLinks whenever the user wants to see, open, find, add, edit, reorder, or delete their own saved links.
++
++Changes happen in the component's interface: show it and let the user act there. Never claim a link was added, changed, or deleted unless the component shows it.
++
++Do not use this agent for web search, browser favorites, organization bookmarks, or another person's links.
+diff --git a/copilot/manifest.json b/copilot/manifest.json
+new file mode 100644
+index 0000000..75fe829
+--- /dev/null
++++ b/copilot/manifest.json
+@@ -0,0 +1,37 @@
++{
++  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
++  "manifestVersion": "1.29",
++  "version": "1.0.0",
++  "id": "a1a345de-07ac-5e89-a39c-e4e3c1991953",
++  "developer": {
++    "name": "Microsoft 365 & Power Platform C",
++    "websiteUrl": "https://aka.ms/community/home",
++    "privacyUrl": "https://aka.ms/community/home",
++    "termsOfUseUrl": "https://aka.ms/community/home"
++  },
++  "icons": {
++    "color": "color.png",
++    "outline": "outline.png"
++  },
++  "name": {
++    "short": "Personal Links",
++    "full": "Personal Links"
++  },
++  "description": {
++    "short": "Open and manage your personal links across Microsoft 365 and devices.",
++    "full": "Personal Links keeps one collection of your own shortcuts and lets you open, add, edit, reorder, or delete them in the same experience you use in SharePoint."
++  },
++  "accentColor": "#075FCE",
++  "copilotAgents": {
++    "declarativeAgents": [
++      {
++        "id": "personalLinksAgent",
++        "file": "declarativeAgent.json"
++      }
++    ]
++  },
++  "permissions": [
++    "identity"
++  ],
++  "validDomains": []
++}
+diff --git a/copilot/outline.png b/copilot/outline.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f8bde5db5face8107f8574547ec94a721b5a891
+GIT binary patch
+literal 105
+zcmeAS@N?(olHy`uVBq!ia0vp^3LwnE1|*BCs=fdz15X#nkcv5P&n;wRVBk2s;qQNw
+u3^@juSFa{n=`kcvV*)CHfgjvEI2JITaL&5(?98f{AW=_OKbLh*2~7Y!ogH)l
+
+literal 0
+HcmV?d00001
+
+diff --git a/src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json b/src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json
+new file mode 100644
+index 0000000..60eb19a
+--- /dev/null
++++ b/src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.manifest.json
+@@ -0,0 +1,26 @@
++{
++  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-component-manifest.schema.json",
++  "id": "7d44d76a-8524-469c-b00e-8e4d9905d121",
++  "alias": "PersonalLinksCopilotComponent",
++  "componentType": "CopilotComponent",
++  "copilotType": "Ux",
++  "version": "*",
++  "manifestVersion": 2,
++  "capabilities": {
++    "availableDisplayModes": [
++      "inline",
++      "fullscreen"
++    ]
++  },
++  "tools": [
++    {
++      "name": "showPersonalLinks",
++      "description": {
++        "default": "Use when the signed-in user asks to see, open, or maintain their own reusable personal links or shortcuts, including requests to add, edit, delete, find, or reorder a saved link. Renders the interactive Personal Links experience; the user makes changes in the interface. Do not use for general web search, a one-time URL open, browser favorites, organization-managed bookmarks, SharePoint navigation, or another person's links."
++      },
++      "propertiesSchema": {
++        "id": "$../../../lib/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.js:default;"
++      }
++    }
++  ]
++}
+diff --git a/src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx b/src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx
+new file mode 100644
+index 0000000..0267189
+--- /dev/null
++++ b/src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx
+@@ -0,0 +1,57 @@
++import * as React from "react";
++import { createRoot, type Root } from "react-dom/client";
++import { BaseCopilotComponent } from "@microsoft/sp-copilot-component";
++import type { MSGraphClientV3 } from "@microsoft/sp-http";
++import type { IPersonalLinksCopilotComponentProperties } from "./PersonalLinksCopilotComponentProperties";
++import { PersonalLinksApp } from "../../shared/components/PersonalLinksApp";
++import { PersonalLinksThemeProvider } from "../../shared/components/PersonalLinksThemeProvider";
++import { GraphPersonalLinksService } from "../../shared/services/GraphPersonalLinksService";
++
++type AppProps = React.ComponentProps<typeof PersonalLinksApp>;
++type ServiceProps = Omit<AppProps, "mode" | "onOpenLink" | "onRequestFullScreen" | "canRequestFullScreen" | "experienceMode" | "demoMode" | "linksPerPage">;
++
++export default class PersonalLinksCopilotComponent extends BaseCopilotComponent<IPersonalLinksCopilotComponentProperties> {
++  private _root: Root | undefined;
++  private _services: ServiceProps | undefined;
++
++  private async createServices(): Promise<ServiceProps> {
++    const graphClient: MSGraphClientV3 = await this.context.msGraphClientFactory.getClient("3");
++    return {
++      service: new GraphPersonalLinksService(graphClient),
++      userDisplayName: this.context.pageContext.user?.displayName || "Microsoft 365 user"
++    };
++  }
++
++  protected async onInit(): Promise<void> {
++    this._services = await this.createServices();
++  }
++
++  protected render(): void {
++    if (!this._services) return;
++    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
++    const theme = this.hostContext.theme === "dark" ? "dark" : "light";
++    const canRequestFullScreen = mode === "compact" && (this.hostContext.availableDisplayModes || []).indexOf("fullscreen") >= 0;
++    const props = {
++      ...this._services,
++      mode: mode as "full" | "compact",
++      
++      canRequestFullScreen,
++      onRequestFullScreen: canRequestFullScreen ? async (): Promise<void> => { await this.requestDisplayModeAsync("fullscreen"); } : undefined,
++      onOpenLink: async (url: string): Promise<void> => {
++        const result = await this.context.copilotBridge.openLinkAsync(url);
++        if (result.isError) throw new Error("Copilot could not open this link.");
++      }
++    };
++    const app = React.createElement(PersonalLinksApp, props);
++    const element = React.createElement(PersonalLinksThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, app);
++    if (!this._root) this._root = createRoot(this.context.domElement);
++    this._root.render(element);
++  }
++
++  protected async onTeardown(reason?: string): Promise<void> {
++    this._root?.unmount();
++    this._root = undefined;
++    this._services = undefined;
++    await super.onTeardown(reason);
++  }
++}
+diff --git a/src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts b/src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts
+new file mode 100644
+index 0000000..1325b9c
+--- /dev/null
++++ b/src/copilotComponents/personalLinks/PersonalLinksCopilotComponentProperties.ts
+@@ -0,0 +1,8 @@
++import { z } from "zod/v3";
++import zodToJsonSchema from "zod-to-json-schema";
++
++const propertiesSchema0 = z.object({}).strict();
++
++export type IPersonalLinksCopilotComponentProperties = z.infer<typeof propertiesSchema0>;
++export const toolSchema0 = zodToJsonSchema(propertiesSchema0);
++export default toolSchema0;
+diff --git a/src/copilotComponents/personalLinks/loc/en-us.js b/src/copilotComponents/personalLinks/loc/en-us.js
+new file mode 100644
+index 0000000..78af432
+--- /dev/null
++++ b/src/copilotComponents/personalLinks/loc/en-us.js
+@@ -0,0 +1 @@
++define([], function() { return { "ExpandToFullscreenTitle": "Expand to fullscreen" }; });
+diff --git a/src/copilotComponents/personalLinks/loc/mystrings.d.ts b/src/copilotComponents/personalLinks/loc/mystrings.d.ts
+new file mode 100644
+index 0000000..3cbfa85
+--- /dev/null
++++ b/src/copilotComponents/personalLinks/loc/mystrings.d.ts
+@@ -0,0 +1,2 @@
++declare interface IPersonalLinksCopilotComponentStrings { ExpandToFullscreenTitle: string; }
++declare module "PersonalLinksCopilotComponentStrings" { const strings: IPersonalLinksCopilotComponentStrings; export = strings; }
+diff --git a/teams/.copilot-agent-hotfix.json b/teams/.copilot-agent-hotfix.json
+index 3424a6d..116bd6b 100644
+--- a/teams/.copilot-agent-hotfix.json
++++ b/teams/.copilot-agent-hotfix.json
+@@ -1,5 +1,5 @@
+ {
+   "lastAuthoredVersion": "1.0.0",
+-  "lastShippedVersion": "1.0.0.6",
+-  "lastContentHash": "sha256:2da262e2537ee86325a0d0684f349faedb8a71620ea0cff2c4b47c8a3adb4d35"
++  "lastShippedVersion": "1.0.0.7",
++  "lastContentHash": "sha256:898751e4103b32f607790ea1aa97ceb9b67ca9686f385ceacf25c73923cb6c55"
+ }
+-- 
+2.56.1
+

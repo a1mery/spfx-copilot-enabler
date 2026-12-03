@@ -1,0 +1,90 @@
+
+> personal-links@0.0.1 build
+> heft test --clean --production && heft package-solution --production
+
+ ---- build started ---- 
+[build:clean] Deleted 0 files and 5 folders
+[build:set-browserslist-ignore-old-data-env-var] Setting environment variable BROWSERSLIST_IGNORE_OLD_DATA=1
+[build:sass] Starting...
+[build:static-asset-typings] Processing static assets...
+[build:static-asset-typings] Finished processing static assets.
+[build:copy-javascript] Copied 4 files and linked 0 files
+[build:sass] No SCSS files to process.
+[build:typescript] Using TypeScript version 5.8.3
+[build:typescript] Copied 6 files and linked 0 files
+[build:lint] Using ESLint version 9.37.0
+[build:webpack] Using Webpack version 5.105.4
+[build:webpack] Running Webpack compilation
+ ---- build finished (31.359s) ---- 
+ ---- test started ---- 
+[test:clean] Deleted 25 files and 14 folders
+[test:jest] Using Jest version 30.2.0
+[test:jest] 
+[test:jest] Run start. 3 test suites
+[test:jest] START lib-commonjs/shared/services/GraphPersonalLinksService.test.js
+[test:jest] START lib-commonjs/shared/services/MemoryPersonalLinksService.test.js
+[test:jest] START lib-commonjs/shared/models/personalLinks.test.js
+[test:jest] PASS lib-commonjs/shared/services/MemoryPersonalLinksService.test.js (duration: 0.663s, 2 passed, 0 failed)
+[test:jest] PASS lib-commonjs/shared/services/GraphPersonalLinksService.test.js (duration: 0.648s, 5 passed, 0 failed)
+[test:jest] PASS lib-commonjs/shared/models/personalLinks.test.js (duration: 0.710s, 4 passed, 0 failed)
+[test:jest] 
+[test:jest] Tests finished:
+[test:jest]   Successes: 11
+[test:jest]   Failures: 0
+[test:jest]   Total: 11
+ ---- test finished (2.213s) ---- 
+-------------------- Finished (33.576s) --------------------
+ ---- package-solution started ---- 
+Found manifest: a90f8981-60cd-4b2f-a5cf-985475e943ac.manifest.json
+Found manifest: 7d44d76a-8524-469c-b00e-8e4d9905d121.manifest.json
+Found client-side build resource: PersonalLinksWebPartStrings_en-us_0b4a18aa09c89a0466e8ff4cf13a6c7b.js
+Found client-side build resource: personal-links-components_0d66940f87a43f442342.js
+Found client-side build resource: personal-links-components_0d66940f87a43f442342.js.LICENSE.txt
+Found client-side build resource: personal-links-copilot-component_1bd0b39a105afdd172d1.js
+Found client-side build resource: personal-links-copilot-component_1bd0b39a105afdd172d1.js.LICENSE.txt
+Verifying configuration...
+Done!
+
+Normalizing solution information...
+Attempting creating component definitions for {2} manifests
+Created component definitions for {2} manifests
+feature.componentIds not set! Adding 2 components to feature { Personal Links Feature }.
+Done!
+
+Reading custom Feature XML...
+Done!
+
+Validating App Package...
+Done!
+
+Reading resources...
+Done!
+
+Reading Sharepoint Assets & Creating XML...
+Done!
+
+Writing solution XML to /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug...
+Cleaned /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/AppManifest.xml
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/_rels/AppManifest.xml.rels
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/_rels/.rels
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/[Content_Types].xml
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/feature_1dabdbb8-cf60-46df-895b-d66d7df4877e.xml
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/_rels/feature_1dabdbb8-cf60-46df-895b-d66d7df4877e.xml.rels
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/feature_1dabdbb8-cf60-46df-895b-d66d7df4877e.xml.config.xml
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/1dabdbb8-cf60-46df-895b-d66d7df4877e/WebPart_a90f8981-60cd-4b2f-a5cf-985475e943ac.xml
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/1dabdbb8-cf60-46df-895b-d66d7df4877e/CopilotComponent_7d44d76a-8524-469c-b00e-8e4d9905d121.xml
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/ClientSideAssets.xml
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/_rels/ClientSideAssets.xml.rels
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/ClientSideAssets.xml.config.xml
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/ClientSideAssets/PersonalLinksWebPartStrings_en-us_0b4a18aa09c89a0466e8ff4cf13a6c7b.js
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/ClientSideAssets/personal-links-components_0d66940f87a43f442342.js
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/ClientSideAssets/personal-links-components_0d66940f87a43f442342.js.LICENSE.txt
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/ClientSideAssets/personal-links-copilot-component_1bd0b39a105afdd172d1.js
+Created file: /tmp/spfx-phase-b-review/webpart-only-good/sharepoint/solution/debug/ClientSideAssets/personal-links-copilot-component_1bd0b39a105afdd172d1.js.LICENSE.txt
+Done!
+
+ALL DONE!
+
+ ---- package-solution finished (0.404s) ---- 
+-------------------- Finished (0.407s) --------------------
