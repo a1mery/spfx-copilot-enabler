@@ -358,6 +358,7 @@ function hostFindings(
   repo: string,
   reachable: Source[],
   webpart: Source,
+  webpartClass: ts.ClassDeclaration | undefined,
 ): HostCouplingFinding[] {
   const components = new Map<string, Component>();
   const flows: Flow[] = [];
@@ -444,8 +445,13 @@ function hostFindings(
           const index = ts.isCallExpression(parent)
             ? parent.arguments.indexOf(node)
             : -1;
-          const mount =
+          const inWebpartClass =
             source.path === webpart.path &&
+            webpartClass !== undefined &&
+            node.pos >= webpartClass.pos &&
+            node.end <= webpartClass.end;
+          const mount =
+            inWebpartClass &&
             ((index === 0 &&
               /(?:^|\.)(?:createRoot|unmountComponentAtNode)$/.test(
                 method || "",
@@ -461,7 +467,7 @@ function hostFindings(
           if (
             !mount &&
             !ownerDocument &&
-            !(source.path === webpart.path && isThemeRoot(node, source))
+            !(inWebpartClass && isThemeRoot(node, source))
           )
             addHost("domManipulation", evidenceFor(repo, source, node));
         }
@@ -1339,7 +1345,7 @@ export async function analyzeHostCoupling(
     visit(source.node);
   }
   return {
-    hostCoupling: hostFindings(root, reachable, webpart),
+    hostCoupling: hostFindings(root, reachable, webpart, webpartClass),
     uxFiles: uxFiles.sort((a, b) => a.path.localeCompare(b.path)),
     hostFiles: hostFiles.sort((a, b) => a.path.localeCompare(b.path)),
     layeredComponents: layeredComponents(root, reachable),

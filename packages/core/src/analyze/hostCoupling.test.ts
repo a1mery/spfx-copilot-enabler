@@ -282,6 +282,20 @@ test("DOM manipulation in a UX component is still detected", async () => {
   ).toBe(true);
 });
 
+test("theme roots in a UX class are not mistaken for webpart adapter use", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { return <App />; }
+    }
+    class App extends React.Component {
+      render() { return <ThemeProvider root={this.domElement} />; }
+    }
+  `);
+  expect(
+    analysis.hostCoupling.some(({ kind }) => kind === "domManipulation"),
+  ).toBe(true);
+});
+
 test("maps imported shared UX separately from webpart, manifest, and loc files", async () => {
   const analysis = await analyzeProject({
     repo: `${corpusRoot}/webpart-only-good`,
