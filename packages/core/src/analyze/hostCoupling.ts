@@ -402,6 +402,17 @@ function hostFindings(
     };
     collect(source.node);
 
+    const markSameFileUx = (node: ts.Node, signal: HostSignal): void => {
+      if (source.path !== webpart.path) return;
+      for (let parent = node.parent; parent; parent = parent.parent) {
+        if (parent === webpartClass) return;
+        const name = componentName(parent);
+        if (name && components.has(name)) {
+          uxDepths.set(signal, Math.max(uxDepths.get(signal) ?? 0, 1));
+          return;
+        }
+      }
+    };
     const visitSignals = (node: ts.Node): void => {
       if (
         ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
@@ -474,14 +485,20 @@ function hostFindings(
         if (
           member === "displayMode" &&
           node.expression.kind === ts.SyntaxKind.ThisKeyword
-        )
+        ) {
           addHost("displayMode", evidenceFor(repo, source, node));
-        if (member === "pageContext")
+          markSameFileUx(node, "displayMode");
+        }
+        if (member === "pageContext") {
           addHost("pageContext", evidenceFor(repo, source, node));
+          markSameFileUx(node, "pageContext");
+        }
         if (member === "ownerDocument")
           addHost("document", evidenceFor(repo, source, node));
-        if (/dynamicData/i.test(node.getText(source.node)))
+        if (/dynamicData/i.test(node.getText(source.node))) {
           addHost("dynamicData", evidenceFor(repo, source, node));
+          markSameFileUx(node, "dynamicData");
+        }
         if (
           ((member === "innerHTML" || member === "outerHTML") &&
             ts.isBinaryExpression(node.parent) &&
@@ -517,8 +534,10 @@ function hostFindings(
           addHost("window", evidenceFor(repo, source, node));
         if (node.text === "document")
           addHost("document", evidenceFor(repo, source, node));
-        if (/dynamicData/i.test(node.text))
+        if (/dynamicData/i.test(node.text)) {
           addHost("dynamicData", evidenceFor(repo, source, node));
+          markSameFileUx(node, "dynamicData");
+        }
         if (
           (node.text === "$" || node.text === "jQuery") &&
           ts.isCallExpression(node.parent) &&

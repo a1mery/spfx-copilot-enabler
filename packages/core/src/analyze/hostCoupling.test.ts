@@ -203,6 +203,18 @@ test("distinguishes a plain page-context value from passing page context", async
   ).toMatchObject({ uxDepth: 1 });
 });
 
+test("counts page context read by a UX component in the webpart file", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() { return <App context={this.context} />; }
+    }
+    function App({ context }) { return <div>{context.pageContext.user.displayName}</div>; }
+  `);
+  expect(
+    analysis.hostCoupling.find(({ kind }) => kind === "pageContext"),
+  ).toMatchObject({ uxDepth: 1 });
+});
+
 test.each([
   "ReactDOM.render(element, this.domElement);",
   "createRoot(this.domElement);",
