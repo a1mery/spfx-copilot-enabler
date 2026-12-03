@@ -13346,23 +13346,7 @@ var plan_schema_default = {
         required: ["approved"]
       },
       then: {
-        required: ["approvedBy", "approvedAt", "approvalHash"],
-        properties: {
-          agent: {
-            type: "object",
-            properties: {
-              publisher: {
-                type: "object",
-                properties: {
-                  name: { type: "string", minLength: 1 },
-                  websiteUrl: { $ref: "#/definitions/httpsUrl" },
-                  privacyUrl: { $ref: "#/definitions/httpsUrl" },
-                  termsOfUseUrl: { $ref: "#/definitions/httpsUrl" }
-                }
-              }
-            }
-          }
-        }
+        required: ["approvedBy", "approvedAt", "approvalHash"]
       }
     },
     {
@@ -13482,9 +13466,7 @@ var plan_schema_default = {
         "displayName",
         "shortDescription",
         "fullDescription",
-        "conversationStarters",
-        "contactEmail",
-        "publisher"
+        "conversationStarters"
       ],
       properties: {
         displayName: { type: "string", minLength: 1 },
@@ -13508,28 +13490,18 @@ var plan_schema_default = {
             }
           }
         },
-        contactEmail: { type: "string", format: "email" },
+        contactEmail: { type: "string" },
         publisher: {
           type: "object",
           additionalProperties: false,
-          required: ["name", "websiteUrl", "privacyUrl", "termsOfUseUrl"],
           properties: {
             name: { type: "string" },
-            websiteUrl: { $ref: "#/definitions/publisherUrl" },
-            privacyUrl: { $ref: "#/definitions/publisherUrl" },
-            termsOfUseUrl: { $ref: "#/definitions/publisherUrl" }
+            websiteUrl: { type: "string" },
+            privacyUrl: { type: "string" },
+            termsOfUseUrl: { type: "string" }
           }
         }
       }
-    },
-    publisherUrl: {
-      type: "string",
-      anyOf: [{ const: "" }, { $ref: "#/definitions/httpsUrl" }]
-    },
-    httpsUrl: {
-      type: "string",
-      format: "uri",
-      pattern: "^https://"
     },
     override: {
       type: "object",
@@ -13638,6 +13610,10 @@ var report_schema_default = {
     },
     branchDiffStat: { type: "string" },
     webpartRegressionCheck: { $ref: "#/definitions/regressionCheck" },
+    warnings: {
+      type: "array",
+      items: { type: "string", minLength: 1 }
+    },
     todos: {
       type: "array",
       items: { $ref: "#/definitions/todo" }
@@ -13923,6 +13899,12 @@ function validatePlan(value) {
 function validateReport(value) {
   return reportValidator(value);
 }
+var reportWarningsValidator = ajv.getSchema(
+  `${report_schema_default.$id}#/properties/warnings`
+);
+function validateReportWarnings(value) {
+  return reportWarningsValidator(value) === true;
+}
 
 // packages/core/src/plan/plan.ts
 import { createHash } from "node:crypto";
@@ -14023,6 +14005,7 @@ function createReport(input) {
       behaviorChanges: []
     },
     todos: input.todos ?? [],
+    ...input.warnings?.length ? { warnings: input.warnings } : {},
     buildStatus: input.finalBuild ? commandPassed(input.finalBuild) ? "Passed" : "Failed" : input.baseline ? commandPassed(input.baseline.build) ? "Passed" : "Failed" : "Not run",
     deploymentAndTestSteps,
     overrides: reportOverrides(input)
@@ -14103,6 +14086,7 @@ ${commit.files.length ? commit.files.map((file) => `  - \`${file}\``).join("\n")
     ...report.webpartRegressionCheck.scope ? [`Scope: **${report.webpartRegressionCheck.scope}**`] : [],
     lines(behaviorChanges),
     "",
+    ...report.warnings?.length ? ["## Warnings", "", lines(report.warnings), ""] : [],
     "## TODOs",
     "",
     lines(todos),
@@ -14270,7 +14254,8 @@ async function generateReport(repoPath, outputPath) {
     baseline,
     regressionInput,
     todos,
-    finalBuildInput
+    finalBuildInput,
+    warnings
   ] = await Promise.all([
     requiredArtifact(
       resolve(output, "detect.json"),
@@ -14291,10 +14276,16 @@ async function generateReport(repoPath, outputPath) {
     ),
     optionalJson(resolve(output, "regression.json")),
     optionalJson(resolve(output, "todos.json")),
-    optionalJson(resolve(output, "final-build.json"))
+    optionalJson(resolve(output, "final-build.json")),
+    optionalJson(resolve(output, "publisher-warnings.json"))
   ]);
   if (todos !== void 0 && !Array.isArray(todos)) {
     throw new Error("Input todos.json must contain an array.");
+  }
+  if (warnings !== void 0 && !validateReportWarnings(warnings)) {
+    throw new Error(
+      "Input publisher-warnings.json does not match the report schema."
+    );
   }
   const gitContext = await getGitContext(repo);
   const finalBuild = finalBuildInput !== void 0 ? finalBuildResult(finalBuildInput) : void 0;
@@ -14308,6 +14299,7 @@ async function generateReport(repoPath, outputPath) {
     ...finalBuild ? { finalBuild } : {},
     ...regression ? { regressionCheck: regression } : {},
     ...todos ? { todos } : {},
+    ...warnings ? { warnings } : {},
     commits: gitContext.commits,
     branchDiffStat: gitContext.diffStat
   };

@@ -25,6 +25,10 @@ intentionally throws until completed. Read the selected webpart adapter in
 `src/webparts/<name>/<Name>WebPart.ts` and reproduce its shared app service and
 callback construction using the Copilot component's context. Follow
 `corpus/already-dual/src/copilotComponents/personalLinks/` as a reference.
+Keep the generated `onInit()` error handling and render the Fluent error
+`MessageBar` inside the same theme provider as the app. A service failure
+must show the error text instead of rejecting initialization or leaving an
+empty card.
 Check the generated prop mappings against the shared app, supply any
 project-specific size and model-context callbacks, and ensure the host theme
 is applied using the app's theme provider. Bind any new tool inputs not covered
@@ -38,20 +42,20 @@ node scripts/declarative-agent.mjs --repo <project-path> --out <artifact-dir>
 ```
 
 The declarative-agent step verifies that the plan is approved, its tool names
-match the component manifest, and the approved plan contains complete
-`agent.publisher` metadata. `plan init` pre-fills publisher values from
-`config/package-solution.json` when available; review and complete them in
-`plan.json` before validation. The generator reads publisher metadata only
-from the approved plan and does not modify `config/package-solution.json`. It
+match the component manifest, and publisher details do not block generation.
+For each publisher field, the generator prefers the approved plan, then
+`solution.developer` in `config/package-solution.json`, then a fallback.
+Placeholders and an omitted contact email appear as report warnings, not
+TODOs. Replace placeholders before publishing to your org app catalog.
+The generator does not modify `config/package-solution.json`. It
 generates `copilot/declarativeAgent.json`,
 `copilot/ai-plugin.json`, `copilot/instruction.txt`, `copilot/manifest.json`,
 and `config/copilot-agent.json`. It removes only the Teams hosts listed in
 `plan.json` from the selected webpart manifest.
 
 The approved plan's `agent` object supplies the display name, descriptions,
-conversation starters, and contact email. Replace the `contactEmail` placeholder
-created by `plan init` before validating the plan. Tool descriptions are used
-only in the plugin's `description_for_model`.
+and conversation starters. Tool descriptions are used only in the plugin's
+`description_for_model`.
 
 After completing `createServices()` and generating the agent, build and test
 the project. Once the build passes, commit `feat: add Copilot UX component`

@@ -117,6 +117,11 @@ export async function generateCopilotComponent(
     zod: "4.6.6",
     "zod-to-json-schema": "3.25.2",
   };
+  const fluentV9 = Object.hasOwn(
+    pkg.dependencies,
+    "@fluentui/react-components",
+  );
+  if (!fluentV9) versions["@fluentui/react"] = "8.122.6";
   const addedDependencies: Record<string, string> = {};
   for (const [dependency, version] of Object.entries(versions)) {
     const existing = pkg.dependencies[dependency];
@@ -203,7 +208,12 @@ export async function generateCopilotComponent(
   )
     throw new Error("Unsafe property name.");
   const properties = propertiesSource(name, plan.tools);
-  const adapter = adapterSource(name, plan.propertyMapping, hasProvider);
+  const adapter = adapterSource(
+    name,
+    plan.propertyMapping,
+    hasProvider,
+    fluentV9,
+  );
   const manifest = {
     $schema:
       "https://developer.microsoft.com/json-schemas/spfx/client-side-component-manifest.schema.json",

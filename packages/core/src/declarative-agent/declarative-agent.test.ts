@@ -218,7 +218,7 @@ test("truncates the plan publisher name to its Teams schema limit", async () => 
   const { repo, output } = await fixture();
   const planPath = join(output, "plan.json");
   const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
-  plan.agent.publisher.name =
+  plan.agent.publisher!.name =
     "A developer name longer than thirty-two characters";
   plan.approvalHash = planApprovalHash(plan);
   await writeFile(planPath, JSON.stringify(plan));
@@ -263,7 +263,19 @@ test("requires explicit plan approval before generating files", async () => {
 
 test("uses publisher metadata from the plan rather than package-solution", async () => {
   const { repo, output } = await fixture();
-  await rm(join(repo, "config/package-solution.json"));
+  const packageSolution = JSON.stringify({
+    solution: {
+      developer: {
+        name: "Other Developer",
+        websiteUrl: "https://other.example",
+        privacyUrl: "https://other.example/privacy",
+        termsOfUseUrl: "https://other.example/terms",
+        contactEmail: "other@example.com",
+      },
+    },
+  });
+  const packagePath = join(repo, "config/package-solution.json");
+  await writeFile(packagePath, packageSolution);
 
   await expect(generateDeclarativeAgent(repo, output)).resolves.toBeUndefined();
   const manifest = JSON.parse(
@@ -275,7 +287,88 @@ test("uses publisher metadata from the plan rather than package-solution", async
     privacyUrl: "https://sample.invalid/privacy",
     termsOfUseUrl: "https://sample.invalid/terms",
   });
+  expect(
+    JSON.parse(await readFile(join(repo, "copilot/ai-plugin.json"), "utf8")),
+  ).toMatchObject({
+    contact_email: "maintainer@sample.test",
+  });
+  expect(await readFile(packagePath, "utf8")).toBe(packageSolution);
+  expect(
+    JSON.parse(await readFile(join(output, "publisher-warnings.json"), "utf8")),
+  ).toEqual([]);
 });
+
+test.each(["package-solution", "mixed", "fallbacks"])(
+  "resolves publisher metadata from %s",
+  async (source) => {
+    const { repo, output } = await fixture();
+    const planPath = join(output, "plan.json");
+    const plan = JSON.parse(await readFile(planPath, "utf8")) as PlanArtifact;
+    delete plan.agent.publisher;
+    delete plan.agent.contactEmail;
+    const developer = {
+      name: "Package Developer",
+      websiteUrl: "https://developer.example",
+      privacyUrl: "https://developer.example/privacy",
+      termsOfUseUrl: "https://developer.example/terms",
+    };
+    if (source === "mixed") {
+      plan.agent.publisher = {
+        name: "Plan Developer",
+        websiteUrl: `https://developer.example/${"a".repeat(2048)}`,
+        privacyUrl: "not a URL",
+      };
+      plan.agent.contactEmail = "copilot-agent@invalid.invalid";
+    }
+    plan.approvalHash = planApprovalHash(plan);
+    await writeFile(planPath, JSON.stringify(plan));
+    const packagePath = join(repo, "config/package-solution.json");
+    const packageSolution = `// Package configuration\n${JSON.stringify({
+      solution: {
+        name: "Sample Solution",
+        ...(source !== "fallbacks"
+          ? { developer: { ...developer, contactEmail: "package@example.com" } }
+          : {}),
+      },
+    })}`;
+    await writeFile(packagePath, packageSolution);
+
+    await generateDeclarativeAgent(repo, output);
+
+    expect(
+      JSON.parse(await readFile(join(repo, "copilot/manifest.json"), "utf8"))
+        .developer,
+    ).toEqual(
+      source === "fallbacks"
+        ? {
+            name: "Sample Solution",
+            websiteUrl: "https://www.example.com",
+            privacyUrl: "https://www.example.com",
+            termsOfUseUrl: "https://www.example.com",
+          }
+        : {
+            ...developer,
+            ...(source === "mixed" ? { name: "Plan Developer" } : {}),
+          },
+    );
+    const plugin = JSON.parse(
+      await readFile(join(repo, "copilot/ai-plugin.json"), "utf8"),
+    );
+    const warnings = JSON.parse(
+      await readFile(join(output, "publisher-warnings.json"), "utf8"),
+    );
+    if (source === "fallbacks") {
+      expect(plugin).not.toHaveProperty("contact_email");
+      expect(warnings).toEqual([
+        "Publisher metadata uses placeholders — replace before publishing to your org app catalog. Affected fields: name, websiteUrl, privacyUrl, termsOfUseUrl, contactEmail. Contact email was omitted.",
+      ]);
+    } else {
+      expect(plugin.contact_email).toBe("package@example.com");
+      expect(warnings).toEqual([]);
+    }
+    expect(await readFile(packagePath, "utf8")).toBe(packageSolution);
+  },
+);
 
 test("rejects a changed plan before modifying Teams hosts", async () => {
   const { repo, output } = await fixture();

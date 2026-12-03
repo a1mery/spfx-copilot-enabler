@@ -23,6 +23,7 @@ export interface ReportInput {
   finalBuild?: BaselineArtifact["build"];
   regressionCheck?: RegressionCheck;
   todos?: Todo[];
+  warnings?: string[];
   commits?: Commit[];
   branchDiffStat?: string;
 }
@@ -126,6 +127,7 @@ export function createReport(input: ReportInput): ReportArtifact {
       behaviorChanges: [],
     },
     todos: input.todos ?? [],
+    ...(input.warnings?.length ? { warnings: input.warnings } : {}),
     buildStatus: input.finalBuild
       ? commandPassed(input.finalBuild)
         ? "Passed"
@@ -244,6 +246,9 @@ export function renderReport(
       : []),
     lines(behaviorChanges),
     "",
+    ...(report.warnings?.length
+      ? ["## Warnings", "", lines(report.warnings), ""]
+      : []),
     "## TODOs",
     "",
     lines(todos),

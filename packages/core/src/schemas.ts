@@ -53,6 +53,14 @@ export function validateReport(value: unknown): value is ReportArtifact {
   return reportValidator(value);
 }
 
+const reportWarningsValidator = ajv.getSchema<string[]>(
+  `${reportSchema.$id}#/properties/warnings`,
+)!;
+
+export function validateReportWarnings(value: unknown): value is string[] {
+  return reportWarningsValidator(value) === true;
+}
+
 export type {
   AnalysisArtifact,
   BaselineArtifact,

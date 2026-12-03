@@ -4,6 +4,7 @@ export function adapterSource(
   name: string,
   mappings: PropertyMapping[],
   themeProvider: boolean,
+  fluentV9: boolean,
 ): string {
   const bindings = mappings.flatMap(({ property, category, mapping }) => {
     if (category === "toolInput")
@@ -37,8 +38,13 @@ export function adapterSource(
   ]
     .map((property) => JSON.stringify(property))
     .join(" | ");
+  const errorMessage = `"Unable to load this Copilot component. " + this._serviceError`;
+  const errorBar = fluentV9
+    ? `React.createElement(MessageBar, { intent: "error" }, React.createElement(MessageBarBody, null, ${errorMessage}))`
+    : `React.createElement(MessageBar, { messageBarType: MessageBarType.error }, ${errorMessage})`;
   return `import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
+${fluentV9 ? `import { MessageBar, MessageBarBody } from "@fluentui/react-components";` : `import { MessageBar, MessageBarType } from "@fluentui/react";`}
 import { BaseCopilotComponent } from "@microsoft/sp-copilot-component";
 import type { I${name}CopilotComponentProperties } from "./${name}CopilotComponentProperties";
 import { ${name}App } from "../../shared/components/${name}App";
@@ -50,6 +56,7 @@ type ServiceProps = Omit<AppProps, ${excluded}>;
 export default class ${name}CopilotComponent extends BaseCopilotComponent<I${name}CopilotComponentProperties> {
   private _root: Root | undefined;
   private _services: ServiceProps | undefined;
+  private _serviceError: string | undefined;
 
   // TODO: Construct the shared app's services and callbacks from the Copilot context.
   private async createServices(): Promise<ServiceProps> {
@@ -57,16 +64,29 @@ export default class ${name}CopilotComponent extends BaseCopilotComponent<I${nam
   }
 
   protected async onInit(): Promise<void> {
-    this._services = await this.createServices();
+    try {
+      this._services = await this.createServices();
+    } catch (error) {
+      this._serviceError = error instanceof Error ? error.message : String(error);
+    }
   }
 
   protected render(): void {
-    if (!this._services) return;
-    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
+    const content = this._serviceError !== undefined
+      ? ${errorBar}
+      : this._services ? this.renderApp(this._services) : undefined;
+    if (!content) return;
     const theme = this.hostContext.theme === "dark" ? "dark" : "light";
+    const element = ${themeProvider ? `React.createElement(${name}ThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, content)` : `React.createElement("div", { "data-theme": theme }, content)`};
+    if (!this._root) this._root = createRoot(this.context.domElement);
+    this._root.render(element);
+  }
+
+  private renderApp(services: ServiceProps): React.ReactElement {
+    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
     const canRequestFullScreen = mode === "compact" && (this.hostContext.availableDisplayModes || []).indexOf("fullscreen") >= 0;
     const props = {
-      ...this._services,
+      ...services,
       mode: mode as "full" | "compact",
       ${bindings.join("\n      ")}
       canRequestFullScreen,
@@ -76,16 +96,14 @@ export default class ${name}CopilotComponent extends BaseCopilotComponent<I${nam
         if (result.isError) throw new Error("Copilot could not open this link.");
       }
     };
-    const app = React.createElement(${name}App, props);
-    const element = ${themeProvider ? `React.createElement(${name}ThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, app)` : `React.createElement("div", { "data-theme": theme }, app)`};
-    if (!this._root) this._root = createRoot(this.context.domElement);
-    this._root.render(element);
+    return React.createElement(${name}App, props);
   }
 
   protected async onTeardown(reason?: string): Promise<void> {
     this._root?.unmount();
     this._root = undefined;
     this._services = undefined;
+    this._serviceError = undefined;
     await super.onTeardown(reason);
   }
 }
