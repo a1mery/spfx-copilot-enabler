@@ -315,10 +315,51 @@ function signalInExpression(expression: ts.Expression): HostSignal[] {
   return found;
 }
 
+function isThemeRoot(
+  node: ts.PropertyAccessExpression,
+  source: Source,
+): boolean {
+  const parent = node.parent;
+  if (
+    ts.isPropertyAssignment(parent) &&
+    /^(?:root|rootElement|container)$/i.test(
+      parent.name.getText(source.node),
+    ) &&
+    ts.isObjectLiteralExpression(parent.parent)
+  ) {
+    const call = parent.parent.parent;
+    return (
+      (ts.isCallExpression(call) || ts.isNewExpression(call)) &&
+      (/theme/i.test(call.expression.getText(source.node)) ||
+        (ts.isCallExpression(call) &&
+          /(?:^|\.)createElement$/.test(call.expression.getText(source.node)) &&
+          !!call.arguments[0] &&
+          /theme/i.test(call.arguments[0].getText(source.node))))
+    );
+  }
+  if (
+    ts.isJsxExpression(parent) &&
+    ts.isJsxAttribute(parent.parent) &&
+    /^(?:root|rootElement|container)$/i.test(
+      parent.parent.name.getText(source.node),
+    )
+  ) {
+    const element = parent.parent.parent.parent;
+    return (
+      (ts.isJsxOpeningElement(element) ||
+        ts.isJsxSelfClosingElement(element)) &&
+      /theme/i.test(element.tagName.getText(source.node))
+    );
+  }
+  return false;
+}
+
 function hostFindings(
   repo: string,
   reachable: Source[],
   webpart: Source,
+  webpartClass: ts.ClassDeclaration | undefined,
+  checker: ts.TypeChecker,
 ): HostCouplingFinding[] {
   const components = new Map<string, Component>();
   const flows: Flow[] = [];
@@ -334,6 +375,24 @@ function hostFindings(
     hosts.set(signal, findings);
   };
   for (const source of reachable) {
+    const documentAliases = new Set<ts.Symbol>();
+    const isDocumentReceiver = (expression: ts.Expression): boolean => {
+      if (ts.isIdentifier(expression)) {
+        const symbol = checker.getSymbolAtLocation(expression);
+        return (
+          expression.text === "document" ||
+          (symbol !== undefined && documentAliases.has(symbol))
+        );
+      }
+      if (ts.isPropertyAccessExpression(expression)) {
+        return (
+          expression.name.text === "ownerDocument" ||
+          expression.getText(source.node) === "window.document" ||
+          isDocumentReceiver(expression.expression)
+        );
+      }
+      return false;
+    };
     const aliases = new Map<string, ts.Expression>();
     const aliasScopes = new Map<string, string>();
     const aliasKey = (
@@ -362,7 +421,27 @@ function hostFindings(
     };
     collect(source.node);
 
+    const markSameFileUx = (node: ts.Node, signal: HostSignal): void => {
+      if (source.path !== webpart.path) return;
+      for (let parent = node.parent; parent; parent = parent.parent) {
+        if (parent === webpartClass) return;
+        const name = componentName(parent);
+        if (name && components.has(name)) {
+          uxDepths.set(signal, Math.max(uxDepths.get(signal) ?? 0, 1));
+          return;
+        }
+      }
+    };
     const visitSignals = (node: ts.Node): void => {
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer &&
+        isDocumentReceiver(node.initializer)
+      ) {
+        const symbol = checker.getSymbolAtLocation(node.name);
+        if (symbol) documentAliases.add(symbol);
+      }
       if (
         ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
           node.tagName.getText(source.node).toLowerCase() === "iframe") ||
@@ -405,8 +484,13 @@ function hostFindings(
           const index = ts.isCallExpression(parent)
             ? parent.arguments.indexOf(node)
             : -1;
-          const mount =
+          const inWebpartClass =
             source.path === webpart.path &&
+            webpartClass !== undefined &&
+            node.pos >= webpartClass.pos &&
+            node.end <= webpartClass.end;
+          const mount =
+            inWebpartClass &&
             ((index === 0 &&
               /(?:^|\.)(?:createRoot|unmountComponentAtNode)$/.test(
                 method || "",
@@ -415,35 +499,56 @@ function hostFindings(
                 /^(?:render|ReactDOM\.render|ReactDom\.render)$/.test(
                   method || "",
                 )));
-          if (!mount)
+          const ownerDocument =
+            ts.isPropertyAccessExpression(parent) &&
+            parent.expression === node &&
+            parent.name.text === "ownerDocument";
+          if (
+            !mount &&
+            !ownerDocument &&
+            !(inWebpartClass && isThemeRoot(node, source))
+          )
             addHost("domManipulation", evidenceFor(repo, source, node));
         }
         if (
           member === "displayMode" &&
           node.expression.kind === ts.SyntaxKind.ThisKeyword
-        )
+        ) {
           addHost("displayMode", evidenceFor(repo, source, node));
-        if (member === "pageContext")
+          markSameFileUx(node, "displayMode");
+        }
+        if (member === "pageContext") {
           addHost("pageContext", evidenceFor(repo, source, node));
+          markSameFileUx(node, "pageContext");
+        }
         if (member === "ownerDocument")
           addHost("document", evidenceFor(repo, source, node));
-        if (/dynamicData/i.test(node.getText(source.node)))
+        if (/dynamicData/i.test(node.getText(source.node))) {
           addHost("dynamicData", evidenceFor(repo, source, node));
+          markSameFileUx(node, "dynamicData");
+        }
         if (
           ((member === "innerHTML" || member === "outerHTML") &&
             ts.isBinaryExpression(node.parent) &&
             node.parent.left === node &&
             node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) ||
-          ([
+          (([
             "querySelector",
             "querySelectorAll",
             "getElementById",
             "createElement",
-          ].includes(member) &&
-            ((ts.isIdentifier(node.expression) &&
-              node.expression.text === "document") ||
-              (ts.isPropertyAccessExpression(node.expression) &&
-                node.expression.getText(source.node) === "window.document")) &&
+            "appendChild",
+            "removeChild",
+            "replaceChild",
+            "insertBefore",
+            "append",
+            "prepend",
+            "replaceChildren",
+          ].includes(member) ||
+            (["add", "remove", "toggle", "replace"].includes(member) &&
+              ts.isPropertyAccessExpression(node.expression) &&
+              node.expression.name.text === "classList")) &&
+            isDocumentReceiver(node.expression) &&
             ts.isCallExpression(node.parent) &&
             node.parent.expression === node)
         )
@@ -454,8 +559,10 @@ function hostFindings(
           addHost("window", evidenceFor(repo, source, node));
         if (node.text === "document")
           addHost("document", evidenceFor(repo, source, node));
-        if (/dynamicData/i.test(node.text))
+        if (/dynamicData/i.test(node.text)) {
           addHost("dynamicData", evidenceFor(repo, source, node));
+          markSameFileUx(node, "dynamicData");
+        }
         if (
           (node.text === "$" || node.text === "jQuery") &&
           ts.isCallExpression(node.parent) &&
@@ -1282,7 +1389,13 @@ export async function analyzeHostCoupling(
     visit(source.node);
   }
   return {
-    hostCoupling: hostFindings(root, reachable, webpart),
+    hostCoupling: hostFindings(
+      root,
+      reachable,
+      webpart,
+      webpartClass,
+      project.getTypeChecker().compilerObject as unknown as ts.TypeChecker,
+    ),
     uxFiles: uxFiles.sort((a, b) => a.path.localeCompare(b.path)),
     hostFiles: hostFiles.sort((a, b) => a.path.localeCompare(b.path)),
     layeredComponents: layeredComponents(root, reachable),
