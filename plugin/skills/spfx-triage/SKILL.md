@@ -37,28 +37,38 @@ target project.
    signals, verdict consistency, the verdict-specific tool proposal rules, and
    complete property mapping. Do not proceed if validation fails.
 
-## Tool descriptions
+## Copilot UX tools
 
-Write each model-facing tool description with clear **Use when** and **Don't
-use when** guidance. Explain the user intent that should select the tool and
-when another tool or a normal response is preferable. Keep descriptions
-specific to the component's data and actions.
+A Copilot UX component tool renders the shared UI; it is not an action or API
+call. Prefer one tool per webpart. Never propose create, save, update, delete,
+or remove tools: mutations happen in the UI when the user clicks. The tool
+description must say when to render the component and when not to use it.
 
-## Property mapping reference: personal-links
+Example: the upstream personal-links proposal is one `showPersonalLinks` tool
+with an empty input schema. The user searches, adds, edits, reorders, and
+deletes links in the rendered UI; there are no separate action tools.
 
-Use the four categories below, following the personal-links example. Map every
-property found in `analysis.json` exactly once and cite evidence from the
-component or webpart source.
+## Property mapping
 
-| Category        | Copilot treatment                                                 | personal-links example                                    |
-| --------------- | ----------------------------------------------------------------- | --------------------------------------------------------- |
-| `toolInput`     | Copilot fills it from the conversation through the tool schema    | None: its schema is empty                                 |
-| `hostDerived`   | Read from host context; never configured by the user              | `experienceMode` → `hostContext.displayMode`              |
-| `sharedDefault` | Do not pass it; the shared component's default applies            | `linksPerPage` → not passed; the shared app defaults to 6 |
-| `webpartOnly`   | SharePoint-only behavior; do not pass it to the Copilot component | `demoMode` → not passed; Copilot always uses Graph        |
+Map every property from `analysis.json` exactly once and cite evidence from the
+component or webpart source. A property may be `toolInput` only when the shared
+app already has a matching prop and a user could plausibly say its value in
+conversation. Do not expose internal IDs, GUIDs, or environment names as tool
+inputs. Otherwise use `hostDerived`, `sharedDefault`, or `webpartOnly`.
 
-Use `toolInput` only when the property is needed to fulfill a user request and
-belongs in the tool's input schema. Use `hostDerived` for display mode, theme,
-or other host-provided values; use `sharedDefault` when the shared UX already
-has the appropriate default; use `webpartOnly` for property-pane behavior that
-does not apply in Copilot.
+## Reference plans
+
+Use these approved end-to-end plans as reference examples:
+
+- [Personal Links](../../../corpus/webpart-only-good/e2e/plan.json): one
+  no-input UX tool and UI-mediated mutations.
+- [My Approvals](../../../corpus/realistic-my-approvals/e2e/plan.json):
+  environment selection stays out of tool inputs.
+
+## Agent text
+
+Write user-facing, component-specific metadata: a `displayName` with spaces, a
+`shortDescription` that states the user benefit (at most 100 characters), and
+2–4 conversation starters phrased as real user requests. Instructions must
+state what the agent cannot do. Never invent contact email or publisher
+details, or use a third party's details; leave those fields for the user.
