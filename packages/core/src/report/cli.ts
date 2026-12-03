@@ -138,11 +138,27 @@ async function getGitContext(repo: string): Promise<GitContext> {
     ) {
       continue;
     }
-    const files = await git(repo, ["show", "--format=", "--name-only", hash]);
+    const changes = await git(repo, [
+      "diff",
+      "--name-status",
+      "-M",
+      `${hash}^`,
+      hash,
+      "--",
+    ]);
     commits.push({
       hash,
       message,
-      files: (files ?? "").split("\n").filter(Boolean),
+      files: (changes ?? "")
+        .split("\n")
+        .filter(Boolean)
+        .map((change) => {
+          const [status, ...paths] = change.split("\t");
+          if (status?.startsWith("R") && paths.length === 2) {
+            return `${status} ${paths[0]} → ${paths[1]}`;
+          }
+          return `${status ?? "?"} ${paths[0] ?? change}`;
+        }),
     });
   }
   return { commits, diffStat };
@@ -178,7 +194,9 @@ function regressionCheck(value: unknown): RegressionCheck {
   const record = value as Record<string, unknown>;
   if (
     !["Passed", "Failed", "Not run"].includes(String(record.status)) ||
-    !Array.isArray(record.behaviorChanges)
+    !Array.isArray(record.behaviorChanges) ||
+    (record.scope !== undefined &&
+      !["extraction", "full-branch"].includes(String(record.scope)))
   ) {
     throw new Error("Input regression.json has an invalid regression check.");
   }

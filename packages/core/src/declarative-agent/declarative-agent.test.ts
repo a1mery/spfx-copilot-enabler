@@ -109,6 +109,8 @@ afterEach(async () => {
 
 test("generates reference-format agent files and removes only approved hosts", async () => {
   const { repo, output } = await fixture();
+  const packageSolutionPath = join(repo, "config/package-solution.json");
+  const packageSolutionBefore = await readFile(packageSolutionPath, "utf8");
   await generateDeclarativeAgent(repo, output);
 
   const agent = JSON.parse(
@@ -177,6 +179,9 @@ test("generates reference-format agent files and removes only approved hosts", a
     privacyUrl: "https://sample.invalid/privacy",
     termsOfUseUrl: "https://sample.invalid/terms",
   });
+  expect(await readFile(packageSolutionPath, "utf8")).toBe(
+    packageSolutionBefore,
+  );
   expect(teamsManifest.description).toEqual({
     short: "A sample agent to help with sample items.",
     full: "Help the user retrieve and review sample items.",
@@ -201,6 +206,29 @@ test("generates reference-format agent files and removes only approved hosts", a
     "TeamsPersonalApp",
   ]);
   expect(webpart).toContain("// Keep unrelated manifest content intact.");
+});
+
+test("truncates the Teams developer name to its schema limit without changing solution metadata", async () => {
+  const { repo, output } = await fixture();
+  const packageSolutionPath = join(repo, "config/package-solution.json");
+  const packageSolution = JSON.parse(
+    await readFile(packageSolutionPath, "utf8"),
+  ) as { solution: { developer: { name: string } } };
+  packageSolution.solution.developer.name =
+    "A developer name longer than thirty-two characters";
+  const original = `${JSON.stringify(packageSolution, null, 2)}\n`;
+  await writeFile(packageSolutionPath, original);
+
+  await generateDeclarativeAgent(repo, output);
+
+  const teamsManifest = JSON.parse(
+    await readFile(join(repo, "copilot/manifest.json"), "utf8"),
+  ) as { developer: { name: string } };
+  expect(Array.from(teamsManifest.developer.name)).toHaveLength(32);
+  expect(teamsManifest.developer.name).toBe(
+    "A developer name longer than thi",
+  );
+  expect(await readFile(packageSolutionPath, "utf8")).toBe(original);
 });
 
 test("rejects tool names absent from the component manifest", async () => {

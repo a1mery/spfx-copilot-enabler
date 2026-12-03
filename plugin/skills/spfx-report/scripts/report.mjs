@@ -13699,6 +13699,7 @@ var report_schema_default = {
       required: ["status", "behaviorChanges"],
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
           items: { $ref: "#/definitions/reason" }
@@ -14062,6 +14063,7 @@ ${commit.files.length ? commit.files.map((file) => `  - \`${file}\``).join("\n")
     "## Webpart regression check",
     "",
     `Status: **${report.webpartRegressionCheck.status}**`,
+    ...report.webpartRegressionCheck.scope ? [`Scope: **${report.webpartRegressionCheck.scope}**`] : [],
     lines(behaviorChanges),
     "",
     "## TODOs",
@@ -14172,11 +14174,24 @@ async function getGitContext(repo) {
     if (!hash || !/extract shared ux/i.test(message) && !/add copilot ux component/i.test(message)) {
       continue;
     }
-    const files = await git(repo, ["show", "--format=", "--name-only", hash]);
+    const changes = await git(repo, [
+      "diff",
+      "--name-status",
+      "-M",
+      `${hash}^`,
+      hash,
+      "--"
+    ]);
     commits.push({
       hash,
       message,
-      files: (files ?? "").split("\n").filter(Boolean)
+      files: (changes ?? "").split("\n").filter(Boolean).map((change) => {
+        const [status, ...paths] = change.split("	");
+        if (status?.startsWith("R") && paths.length === 2) {
+          return `${status} ${paths[0]} → ${paths[1]}`;
+        }
+        return `${status ?? "?"} ${paths[0] ?? change}`;
+      })
     });
   }
   return { commits, diffStat };
@@ -14202,7 +14217,7 @@ function regressionCheck(value) {
     throw new Error("Input regression.json must contain an object.");
   }
   const record = value;
-  if (!["Passed", "Failed", "Not run"].includes(String(record.status)) || !Array.isArray(record.behaviorChanges)) {
+  if (!["Passed", "Failed", "Not run"].includes(String(record.status)) || !Array.isArray(record.behaviorChanges) || record.scope !== void 0 && !["extraction", "full-branch"].includes(String(record.scope))) {
     throw new Error("Input regression.json has an invalid regression check.");
   }
   return value;

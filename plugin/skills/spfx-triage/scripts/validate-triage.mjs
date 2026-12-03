@@ -13699,6 +13699,7 @@ var report_schema_default = {
       required: ["status", "behaviorChanges"],
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
           items: { $ref: "#/definitions/reason" }

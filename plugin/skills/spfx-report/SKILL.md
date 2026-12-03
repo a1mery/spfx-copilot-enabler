@@ -26,3 +26,11 @@ final build must produce a failed status rather than `Ready`. Never report a
 passed regression review unless the read-only reviewer completed its
 comparison. This workflow stops at the local build; tenant rendering is out
 of scope.
+
+List every file changed by each workflow commit with its `git diff
+--name-status -M` status, preserving both old and new paths for renames (for
+example, `R100 old/path → new/path`). If a stage changed
+`config/package-solution.json`, call out that exact change in the report.
+When the feature commit changes `src/shared/` or `src/webparts/`, report the
+read-only regression review of the full baseline-to-final branch diff, not
+only the extraction-stage review.

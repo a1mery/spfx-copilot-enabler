@@ -13922,6 +13922,7 @@ var report_schema_default = {
       required: ["status", "behaviorChanges"],
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
           items: { $ref: "#/definitions/reason" }
@@ -14135,6 +14136,7 @@ var ignoredDirectories = /* @__PURE__ */ new Set([
   "sharepoint",
   "temp"
 ]);
+var teamsDeveloperNameMaxLength = 32;
 var copilotArtifactAjv = new import_ajv2.Ajv({ allErrors: true });
 import_ajv_formats2.default.default(copilotArtifactAjv);
 var validateCopilotArtifact = copilotArtifactAjv.compile(
@@ -14213,6 +14215,9 @@ function camelCaseIdentifier(alias) {
   return words.map(
     (word, index) => index === 0 ? word : `${word[0].toUpperCase()}${word.slice(1)}`
   ).join("");
+}
+function truncateCodePoints(value, maxLength) {
+  return Array.from(value).slice(0, maxLength).join("");
 }
 function manifestTools(value) {
   if (!Array.isArray(value.tools) || value.tools.length === 0) {
@@ -14535,7 +14540,10 @@ async function generateDeclarativeAgent(repoPath, outputPath) {
     version: "1.0.0",
     id: appId,
     developer: {
-      name: developer.name,
+      name: truncateCodePoints(
+        developer.name,
+        teamsDeveloperNameMaxLength
+      ),
       websiteUrl: developer.websiteUrl,
       privacyUrl: developer.privacyUrl,
       termsOfUseUrl: developer.termsOfUseUrl

@@ -232,6 +232,25 @@ test("regression failure is named and prevents a Ready status", () => {
   expect(validateReport(report)).toBe(true);
 });
 
+test("reports the scope of a full-branch regression review", () => {
+  const report = createReport({
+    detect,
+    analysis,
+    triage: triage("Add Copilot UX"),
+    plan,
+    baseline: passedBaseline,
+    regressionCheck: {
+      status: "Passed",
+      behaviorChanges: [],
+      scope: "full-branch",
+    },
+    commits: generatedCommits(),
+    finalBuild: { status: "passed", exitCode: 0, output: "Build passed." },
+  });
+
+  expect(renderReport(report)).toContain("Scope: **full-branch**");
+});
+
 test("final build failure is Failed at Generate report snapshot", () => {
   const report = createReport({
     detect,

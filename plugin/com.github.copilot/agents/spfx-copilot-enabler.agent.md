@@ -169,6 +169,14 @@ git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "feat: add Copilot
 Both commits must be on the branch created by baseline. Do not amend or
 substitute commit messages.
 
+After the feature commit, inspect its changed paths with
+`git diff --name-status -M <feature-commit>^ <feature-commit>`. If it changes
+anything under `src/shared/` or `src/webparts/`, rerun
+`@regression-reviewer` on the complete branch diff from the original baseline
+commit through the feature commit. Give it the original and final webpart
+implementations, the full diff, and build/test results. Use this final review
+in the report; do not rely only on the extraction-stage review.
+
 ## 8. Report
 
 Write `.spfx-copilot/todos.json` (an empty array if there are no leftovers)
@@ -182,3 +190,11 @@ failure instead of proceeding to later stages.
 The end-to-end workflow ends after the local build and report. Do not attempt
 to render or install the component in a real Copilot tenant; tenant validation
 is performed manually by the maintainer.
+
+Record each command and exit code, including every build-loop attempt, and
+preserve the complete output of each build attempt. For each completed
+extraction and feature commit, save its `git format-patch` output under
+`corpus/<case>/e2e/patches/`. Reports must list every commit file with its
+`git diff --name-status -M` status, formatting renames as `old → new`. Never
+change `config/package-solution.json` unless that exact change is in the
+approved plan; if it is changed, identify it explicitly in the report.

@@ -36,6 +36,7 @@ const ignoredDirectories = new Set([
   "sharepoint",
   "temp",
 ]);
+const teamsDeveloperNameMaxLength = 32;
 const copilotArtifactAjv = new Ajv({ allErrors: true });
 addFormatsModule.default(copilotArtifactAjv);
 const validateCopilotArtifact = copilotArtifactAjv.compile(
@@ -131,6 +132,10 @@ function camelCaseIdentifier(alias: string): string {
       index === 0 ? word : `${word[0]!.toUpperCase()}${word.slice(1)}`,
     )
     .join("");
+}
+
+function truncateCodePoints(value: string, maxLength: number): string {
+  return Array.from(value).slice(0, maxLength).join("");
 }
 
 function manifestTools(value: JsonRecord): {
@@ -537,7 +542,10 @@ export async function generateDeclarativeAgent(
     version: "1.0.0",
     id: appId,
     developer: {
-      name: developer.name,
+      name: truncateCodePoints(
+        developer.name as string,
+        teamsDeveloperNameMaxLength,
+      ),
       websiteUrl: developer.websiteUrl,
       privacyUrl: developer.privacyUrl,
       termsOfUseUrl: developer.termsOfUseUrl,

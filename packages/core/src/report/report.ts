@@ -239,6 +239,9 @@ export function renderReport(
     "## Webpart regression check",
     "",
     `Status: **${report.webpartRegressionCheck.status}**`,
+    ...(report.webpartRegressionCheck.scope
+      ? [`Scope: **${report.webpartRegressionCheck.scope}**`]
+      : []),
     lines(behaviorChanges),
     "",
     "## TODOs",
