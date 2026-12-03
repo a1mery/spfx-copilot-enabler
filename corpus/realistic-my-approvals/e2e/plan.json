@@ -91,5 +91,8 @@
     "src/webparts/myApprovals/components/MyApprovals.tsx",
     "src/webparts/myApprovals/services/HttpClientService.ts"
   ],
-  "approved": false
+  "approved": true,
+  "approvedBy": "Aimery",
+  "approvedAt": "2026-12-03T16:20:19.380Z",
+  "approvalHash": "a8d03953dc7a1a84bc9c0d82f43bd4edd99461a9f7b3cec3e74ca7294606bf63"
 }
