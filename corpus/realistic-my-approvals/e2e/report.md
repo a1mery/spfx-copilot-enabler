@@ -2,7 +2,7 @@
 
 ## Verdict
 
-**Add Copilot UX** — Failed at Copilot component
+**Add Copilot UX** — Ready
 
 ## Score and effort
 
@@ -35,7 +35,24 @@
 
 ## Commits
 
-- `5549417` refactor: extract shared UX
+- `25125b1` feat: add Copilot UX component
+  - `M config/config.json`
+  - `A config/copilot-agent.json`
+  - `A copilot/ai-plugin.json`
+  - `A copilot/color.png`
+  - `A copilot/declarativeAgent.json`
+  - `A copilot/instruction.txt`
+  - `A copilot/manifest.json`
+  - `A copilot/outline.png`
+  - `M package-lock.json`
+  - `M package.json`
+  - `A src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.manifest.json`
+  - `A src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx`
+  - `A src/copilotComponents/myApprovals/MyApprovalsCopilotComponentProperties.ts`
+  - `A src/copilotComponents/myApprovals/loc/en-us.js`
+  - `A src/copilotComponents/myApprovals/loc/mystrings.d.ts`
+  - `M src/shared/services/HttpClientService.ts`
+- `0aa7680` refactor: extract shared UX
   - `R100 src/webparts/myApprovals/components/IMyApprovalsProps.ts → src/shared/components/IMyApprovalsProps.ts`
   - `R100 src/webparts/myApprovals/components/IMyApprovalsState.ts → src/shared/components/IMyApprovalsState.ts`
   - `R100 src/webparts/myApprovals/components/MyApprovals.module.scss → src/shared/components/MyApprovals.module.scss`
@@ -46,29 +63,44 @@
 
 ### Branch diff stat
 
-.../myApprovals => shared}/components/IMyApprovalsProps.ts |  0
- .../myApprovals => shared}/components/IMyApprovalsState.ts |  0
- .../components/MyApprovals.module.scss                     |  0
- .../myApprovals => shared}/components/MyApprovals.tsx      |  0
- src/shared/components/MyApprovalsApp.tsx                   | 14 ++++++++++++++
- .../myApprovals => shared}/services/HttpClientService.ts   |  0
- src/webparts/myApprovals/MyApprovalsWebPart.tsx            |  4 ++--
- 7 files changed, 16 insertions(+), 2 deletions(-)
+config/config.json                                 |  13 +++-
+ config/copilot-agent.json                          |  16 +++++
+ copilot/ai-plugin.json                             |   9 +++
+ copilot/color.png                                  | Bin 0 -> 592 bytes
+ copilot/declarativeAgent.json                      |  27 ++++++++
+ copilot/instruction.txt                            |   7 +++
+ copilot/manifest.json                              |  37 +++++++++++
+ copilot/outline.png                                | Bin 0 -> 105 bytes
+ package-lock.json                                  |  40 +++++++++++-
+ package.json                                       |   5 +-
+ .../MyApprovalsCopilotComponent.manifest.json      |  26 ++++++++
+ .../myApprovals/MyApprovalsCopilotComponent.tsx    |  69 +++++++++++++++++++++
+ .../MyApprovalsCopilotComponentProperties.ts       |   8 +++
+ src/copilotComponents/myApprovals/loc/en-us.js     |   1 +
+ .../myApprovals/loc/mystrings.d.ts                 |   2 +
+ .../components/IMyApprovalsProps.ts                |   0
+ .../components/IMyApprovalsState.ts                |   0
+ .../components/MyApprovals.module.scss             |   0
+ .../components/MyApprovals.tsx                     |   0
+ src/shared/components/MyApprovalsApp.tsx           |  14 +++++
+ .../services/HttpClientService.ts                  |   6 +-
+ src/webparts/myApprovals/MyApprovalsWebPart.tsx    |   4 +-
+ 22 files changed, 276 insertions(+), 8 deletions(-)
 
 ## Webpart regression check
 
 Status: **Passed**
-Scope: **extraction**
+Scope: **full-branch**
 - None recorded.
 
 ## TODOs
 
-- **config/package-solution.json** — Declarative-agent generation is blocked because solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl are blank. The approved plan does not authorize changing this file; supply exact metadata and an updated approved plan before continuing. (config/package-solution.json:11-14)
+- None recorded.
 
 ## Build status
 
 **Passed**
-- The available Copilot component source built and packaged successfully; Heft found no tests. The full output is in builds/attempt-2.log. Declarative-agent generation was blocked, so no complete feature commit was produced.
+- npm run build passed on generation attempt 1; full output is builds/attempt-1.log.
 
 ## Deployment and test steps
 

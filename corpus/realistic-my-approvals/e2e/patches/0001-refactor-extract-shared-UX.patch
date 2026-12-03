@@ -1,6 +1,6 @@
-From 5549417354ec81d3cdbcf45664f6c282870a87b6 Mon Sep 17 00:00:00 2001
-From: E2E Fixture <e2e-fixture@example.invalid>
-Date: Thu, 3 Dec 2026 05:56:59 +0000
+From 0aa7680ede12ad8e24392ac2e5de27d2c5767877 Mon Sep 17 00:00:00 2001
+From: Copilot E2E <copilot-e2e@example.invalid>
+Date: Thu, 3 Dec 2026 16:25:02 +0000
 Subject: [PATCH] refactor: extract shared UX
 
 ---

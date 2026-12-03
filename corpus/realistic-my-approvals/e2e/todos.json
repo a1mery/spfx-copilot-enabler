@@ -1,13 +1,1 @@
-[
-  {
-    "file": "config/package-solution.json",
-    "reason": "Declarative-agent generation is blocked because solution.developer.name, websiteUrl, privacyUrl, and termsOfUseUrl are blank. The approved plan does not authorize changing this file; supply exact metadata and an updated approved plan before continuing.",
-    "evidence": [
-      {
-        "file": "config/package-solution.json",
-        "startLine": 11,
-        "endLine": 14
-      }
-    ]
-  }
-]
+[]
