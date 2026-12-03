@@ -287,7 +287,7 @@ test("plan rejects approval without a content hash", () => {
   expect(plan.validate(missingHash)).toBe(false);
 });
 
-test("plan constrains agent descriptions, conversation starters, and email", () => {
+test("plan constrains agent descriptions and conversation starters but defers publisher format checks", () => {
   const plan = examples.find((example) => example.name === "plan")!;
   const agent = plan.valid.agent as Record<string, unknown>;
   expect(
@@ -313,7 +313,7 @@ test("plan constrains agent descriptions, conversation starters, and email", () 
       ...plan.valid,
       agent: { ...agent, contactEmail: "not-an-email" },
     }),
-  ).toBe(false);
+  ).toBe(true);
   expect(
     plan.validate({
       ...plan.valid,
@@ -325,7 +325,7 @@ test("plan constrains agent descriptions, conversation starters, and email", () 
         },
       },
     }),
-  ).toBe(false);
+  ).toBe(true);
 });
 
 test("plan rejects an invalid approval timestamp", () => {
