@@ -246,6 +246,8 @@ test.each([
   "window.document.querySelector('.item');",
   "this.domElement.ownerDocument.querySelector('.item');",
   "this.domElement.ownerDocument.body.appendChild(element);",
+  "this.domElement.ownerDocument.body.classList.add('item');",
+  "const doc = this.domElement.ownerDocument; doc.body.appendChild(element);",
   "document.getElementById('item');",
   "document.createElement('iframe');",
   "element.outerHTML = html;",
@@ -272,6 +274,20 @@ test("ownerDocument access in a UX component is not DOM manipulation", async () 
     function App({ context }) {
       const targetDocument = context.domElement.ownerDocument;
       return <div />;
+    }
+  `);
+  expect(
+    analysis.hostCoupling.some(({ kind }) => kind === "domManipulation"),
+  ).toBe(false);
+});
+
+test("does not mistake a shadowed document alias for a DOM operation", async () => {
+  const analysis = await analyzeSource(`
+    class FlowWebPart extends BaseClientSideWebPart {
+      render() {
+        const doc = this.domElement.ownerDocument;
+        function helper(doc) { doc.body.appendChild(element); }
+      }
     }
   `);
   expect(

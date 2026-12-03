@@ -359,6 +359,7 @@ function hostFindings(
   reachable: Source[],
   webpart: Source,
   webpartClass: ts.ClassDeclaration | undefined,
+  checker: ts.TypeChecker,
 ): HostCouplingFinding[] {
   const components = new Map<string, Component>();
   const flows: Flow[] = [];
@@ -374,6 +375,24 @@ function hostFindings(
     hosts.set(signal, findings);
   };
   for (const source of reachable) {
+    const documentAliases = new Set<ts.Symbol>();
+    const isDocumentReceiver = (expression: ts.Expression): boolean => {
+      if (ts.isIdentifier(expression)) {
+        const symbol = checker.getSymbolAtLocation(expression);
+        return (
+          expression.text === "document" ||
+          (symbol !== undefined && documentAliases.has(symbol))
+        );
+      }
+      if (ts.isPropertyAccessExpression(expression)) {
+        return (
+          expression.name.text === "ownerDocument" ||
+          expression.getText(source.node) === "window.document" ||
+          isDocumentReceiver(expression.expression)
+        );
+      }
+      return false;
+    };
     const aliases = new Map<string, ts.Expression>();
     const aliasScopes = new Map<string, string>();
     const aliasKey = (
@@ -414,6 +433,15 @@ function hostFindings(
       }
     };
     const visitSignals = (node: ts.Node): void => {
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer &&
+        isDocumentReceiver(node.initializer)
+      ) {
+        const symbol = checker.getSymbolAtLocation(node.name);
+        if (symbol) documentAliases.add(symbol);
+      }
       if (
         ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
           node.tagName.getText(source.node).toLowerCase() === "iframe") ||
@@ -504,7 +532,7 @@ function hostFindings(
             ts.isBinaryExpression(node.parent) &&
             node.parent.left === node &&
             node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) ||
-          ([
+          (([
             "querySelector",
             "querySelectorAll",
             "getElementById",
@@ -516,14 +544,11 @@ function hostFindings(
             "append",
             "prepend",
             "replaceChildren",
-          ].includes(member) &&
-            ((ts.isIdentifier(node.expression) &&
-              node.expression.text === "document") ||
-              (ts.isPropertyAccessExpression(node.expression) &&
-                (node.expression.getText(source.node) === "window.document" ||
-                  /\bownerDocument\b/.test(
-                    node.expression.getText(source.node),
-                  )))) &&
+          ].includes(member) ||
+            (["add", "remove", "toggle", "replace"].includes(member) &&
+              ts.isPropertyAccessExpression(node.expression) &&
+              node.expression.name.text === "classList")) &&
+            isDocumentReceiver(node.expression) &&
             ts.isCallExpression(node.parent) &&
             node.parent.expression === node)
         )
@@ -1364,7 +1389,13 @@ export async function analyzeHostCoupling(
     visit(source.node);
   }
   return {
-    hostCoupling: hostFindings(root, reachable, webpart, webpartClass),
+    hostCoupling: hostFindings(
+      root,
+      reachable,
+      webpart,
+      webpartClass,
+      project.getTypeChecker().compilerObject as unknown as ts.TypeChecker,
+    ),
     uxFiles: uxFiles.sort((a, b) => a.path.localeCompare(b.path)),
     hostFiles: hostFiles.sort((a, b) => a.path.localeCompare(b.path)),
     layeredComponents: layeredComponents(root, reachable),
