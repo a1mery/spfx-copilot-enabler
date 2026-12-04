@@ -37,28 +37,137 @@ target project.
    signals, verdict consistency, the verdict-specific tool proposal rules, and
    complete property mapping. Do not proceed if validation fails.
 
-## Tool descriptions
+## Copilot UX tools
 
-Write each model-facing tool description with clear **Use when** and **Don't
-use when** guidance. Explain the user intent that should select the tool and
-when another tool or a normal response is preferable. Keep descriptions
-specific to the component's data and actions.
+A Copilot UX component tool renders the shared UI; it is not an action or API
+call. Prefer one tool per webpart. Never propose create, save, update, delete,
+or remove tools: mutations happen in the UI when the user clicks. The tool
+description must say when to render the component and when not to use it.
 
-## Property mapping reference: personal-links
+Example: the upstream personal-links proposal is one `showPersonalLinks` tool
+with an empty input schema. The user searches, adds, edits, reorders, and
+deletes links in the rendered UI; there are no separate action tools.
 
-Use the four categories below, following the personal-links example. Map every
-property found in `analysis.json` exactly once and cite evidence from the
-component or webpart source.
+## Property mapping
 
-| Category        | Copilot treatment                                                 | personal-links example                                    |
-| --------------- | ----------------------------------------------------------------- | --------------------------------------------------------- |
-| `toolInput`     | Copilot fills it from the conversation through the tool schema    | None: its schema is empty                                 |
-| `hostDerived`   | Read from host context; never configured by the user              | `experienceMode` → `hostContext.displayMode`              |
-| `sharedDefault` | Do not pass it; the shared component's default applies            | `linksPerPage` → not passed; the shared app defaults to 6 |
-| `webpartOnly`   | SharePoint-only behavior; do not pass it to the Copilot component | `demoMode` → not passed; Copilot always uses Graph        |
+Map every property from `analysis.json` exactly once and cite evidence from the
+component or webpart source. A property may be `toolInput` only when the shared
+app already has a matching prop and a user could plausibly say its value in
+conversation. Do not expose internal IDs, GUIDs, or environment names as tool
+inputs. Otherwise use `hostDerived`, `sharedDefault`, or `webpartOnly`.
 
-Use `toolInput` only when the property is needed to fulfill a user request and
-belongs in the tool's input schema. Use `hostDerived` for display mode, theme,
-or other host-provided values; use `sharedDefault` when the shared UX already
-has the appropriate default; use `webpartOnly` for property-pane behavior that
-does not apply in Copilot.
+## Reference plans
+
+Use these approved end-to-end plan excerpts as reference examples. Evidence
+arrays and user-specific publisher/contact fields are omitted.
+
+### Personal Links
+
+```json
+{
+  "tools": [
+    {
+      "name": "showPersonalLinks",
+      "description": "Use when the signed-in user asks to see, open, or maintain their own reusable personal links or shortcuts. Renders the interactive Personal Links experience; the user makes changes in the interface.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "propertyMapping": [
+    {
+      "property": "experienceMode",
+      "category": "hostDerived",
+      "mapping": "Derive presentation from the Copilot host display mode."
+    },
+    {
+      "property": "demoMode",
+      "category": "webpartOnly",
+      "mapping": "Do not pass the SharePoint demo-mode setting; Copilot uses the authenticated Graph-backed service."
+    },
+    {
+      "property": "linksPerPage",
+      "category": "sharedDefault",
+      "mapping": "Do not pass the SharePoint page-size override; the shared app defaults to 6 links per compact page."
+    }
+  ],
+  "agent": {
+    "displayName": "Personal Links",
+    "shortDescription": "Open and manage your personal links across Microsoft 365 and devices.",
+    "fullDescription": "Personal Links keeps one collection of your own shortcuts and lets you open, add, edit, reorder, or delete them in the same experience you use in SharePoint.",
+    "conversationStarters": [
+      { "title": "Show my personal links", "text": "Show my personal links." },
+      {
+        "title": "Add a personal link",
+        "text": "Help me add a personal link."
+      },
+      { "title": "Find a saved link", "text": "Help me find a link I saved." }
+    ]
+  }
+}
+```
+
+The instructions keep mutations in the rendered interface and prohibit
+claiming a link changed unless the component shows the change.
+
+### My Approvals
+
+```json
+{
+  "tools": [
+    {
+      "name": "showMyApprovals",
+      "description": "Use when the signed-in user asks to see, review, or check the Power Automate approval requests waiting for them. Renders the interactive My Approvals list. Do not use to approve, reject, reassign, or create approvals.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "propertyMapping": [
+    {
+      "property": "title",
+      "category": "webpartOnly",
+      "mapping": "SharePoint-only heading; Copilot shows no webpart title."
+    },
+    {
+      "property": "environments",
+      "category": "sharedDefault",
+      "mapping": "Users don't know Power Platform environment IDs; show approvals from all environments they can access."
+    }
+  ],
+  "agent": {
+    "displayName": "My Approvals",
+    "shortDescription": "See the Power Automate approval requests waiting for you.",
+    "fullDescription": "My Approvals shows the Power Automate approval requests assigned to you, across your environments. Open a request to act on it in Power Automate.",
+    "conversationStarters": [
+      {
+        "title": "Pending approvals",
+        "text": "What approvals are waiting for me?"
+      },
+      {
+        "title": "Review requests",
+        "text": "Show my pending approval requests."
+      },
+      {
+        "title": "Anything to sign off?",
+        "text": "Do I have anything to approve today?"
+      }
+    ]
+  }
+}
+```
+
+The instructions clarify that the agent cannot approve, reject, or reassign
+requests; users open a request in Power Automate to act on it.
+
+## Agent text
+
+Write user-facing, component-specific metadata: a `displayName` with spaces, a
+`shortDescription` that states the user benefit (at most 100 characters), and
+2–4 conversation starters phrased as real user requests. Instructions must
+state what the agent cannot do. Never invent contact email or publisher
+details, or use a third party's details; leave those fields for the user.

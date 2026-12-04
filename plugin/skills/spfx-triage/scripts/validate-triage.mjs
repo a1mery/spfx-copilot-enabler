@@ -14209,6 +14209,13 @@ function assertReviewedTriage(analysis, reviewed) {
   }
   const properties = analysis.properties.map(({ name }) => name);
   const mappings = artifact.propertyMapping ?? [];
+  for (const mapping of mappings) {
+    if (mapping.category === "toolInput" && !properties.includes(mapping.property)) {
+      throw new Error(
+        `Tool input property "${mapping.property}" has no matching property in the analysis.`
+      );
+    }
+  }
   if (mappings.length !== properties.length || mappings.some(({ property }, index) => property !== properties[index])) {
     throw new Error(
       "Review must map every webpart property exactly once, in analysis order."
@@ -14221,14 +14228,21 @@ function assertReviewedTriage(analysis, reviewed) {
   if (artifact.verdict !== "Don't add" && tools.length === 0) {
     throw new Error("Review must propose between one and three tools.");
   }
+  if (tools.some(({ name }) => /^(create|save|update|delete|remove)/i.test(name))) {
+    throw new Error(
+      "Review must not propose create, save, update, delete, or remove tools."
+    );
+  }
   for (const mapping of artifact.propertyMapping ?? []) {
-    if (mapping.category === "toolInput" && !tools.some(({ inputSchema }) => {
-      const properties2 = inputSchema.properties;
-      return typeof properties2 === "object" && properties2 !== null && !Array.isArray(properties2) && Object.hasOwn(properties2, mapping.property);
-    })) {
-      throw new Error(
-        `Tool input property "${mapping.property}" is missing from every tool input schema.`
-      );
+    if (mapping.category === "toolInput") {
+      if (!tools.some(({ inputSchema }) => {
+        const properties2 = inputSchema.properties;
+        return typeof properties2 === "object" && properties2 !== null && !Array.isArray(properties2) && Object.hasOwn(properties2, mapping.property);
+      })) {
+        throw new Error(
+          `Tool input property "${mapping.property}" is missing from every tool input schema.`
+        );
+      }
     }
   }
 }

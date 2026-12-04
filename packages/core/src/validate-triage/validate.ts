@@ -56,6 +56,16 @@ export function assertReviewedTriage(
 
   const properties = analysis.properties.map(({ name }) => name);
   const mappings = artifact.propertyMapping ?? [];
+  for (const mapping of mappings) {
+    if (
+      mapping.category === "toolInput" &&
+      !properties.includes(mapping.property)
+    ) {
+      throw new Error(
+        `Tool input property "${mapping.property}" has no matching property in the analysis.`,
+      );
+    }
+  }
   if (
     mappings.length !== properties.length ||
     mappings.some(({ property }, index) => property !== properties[index])
@@ -72,23 +82,31 @@ export function assertReviewedTriage(
   if (artifact.verdict !== "Don't add" && tools.length === 0) {
     throw new Error("Review must propose between one and three tools.");
   }
+  if (
+    tools.some(({ name }) => /^(create|save|update|delete|remove)/i.test(name))
+  ) {
+    throw new Error(
+      "Review must not propose create, save, update, delete, or remove tools.",
+    );
+  }
 
   for (const mapping of artifact.propertyMapping ?? []) {
-    if (
-      mapping.category === "toolInput" &&
-      !tools.some(({ inputSchema }) => {
-        const properties = inputSchema.properties;
-        return (
-          typeof properties === "object" &&
-          properties !== null &&
-          !Array.isArray(properties) &&
-          Object.hasOwn(properties, mapping.property)
+    if (mapping.category === "toolInput") {
+      if (
+        !tools.some(({ inputSchema }) => {
+          const properties = inputSchema.properties;
+          return (
+            typeof properties === "object" &&
+            properties !== null &&
+            !Array.isArray(properties) &&
+            Object.hasOwn(properties, mapping.property)
+          );
+        })
+      ) {
+        throw new Error(
+          `Tool input property "${mapping.property}" is missing from every tool input schema.`,
         );
-      })
-    ) {
-      throw new Error(
-        `Tool input property "${mapping.property}" is missing from every tool input schema.`,
-      );
+      }
     }
   }
 }

@@ -177,6 +177,18 @@ test("requires at least one proposed tool", () => {
   );
 });
 
+test.each(["create", "save", "update", "delete", "remove"])(
+  "rejects a tool whose name starts with %s",
+  (prefix) => {
+    const reviewed = reviewedTriage();
+    reviewed.tools![0]!.name = `${prefix}Sample`;
+
+    expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
+      "Review must not propose create, save, update, delete, or remove tools.",
+    );
+  },
+);
+
 test("Don't add reviews pass without tools", () => {
   const input = nonAddAnalysis();
   const reviewed = reviewedTriage(input);
@@ -215,6 +227,19 @@ test("accepts a toolInput property declared by a proposed tool", () => {
   };
 
   expect(() => assertReviewedTriage(analysis(), reviewed)).not.toThrow();
+});
+
+test("toolInput property must match a property in the analysis", () => {
+  const reviewed = reviewedTriage();
+  reviewed.propertyMapping![0]!.category = "toolInput";
+  reviewed.propertyMapping![0]!.property = "environmentId";
+  reviewed.tools![0]!.inputSchema = {
+    properties: { environmentId: { type: "string" } },
+  };
+
+  expect(() => assertReviewedTriage(analysis(), reviewed)).toThrow(
+    'Tool input property "environmentId" has no matching property in the analysis.',
+  );
 });
 
 test("validation CLI rejects an out-of-range reviewed adjustment", async () => {
