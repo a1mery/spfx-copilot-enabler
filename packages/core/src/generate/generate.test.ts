@@ -10,13 +10,15 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
 import { afterEach, expect, test, vi } from "vitest";
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import { planApprovalHash } from "../plan/plan.js";
 import { generateCopilotComponent } from "./generate.js";
 import { runGenerateCommand } from "./cli.js";
 import { propertiesSource } from "./templates/properties.js";
-import { adapterPropNames } from "./templates/adapter.js";
+import { adapterPropNames, adapterSource } from "./templates/adapter.js";
 import { validateAppProps } from "./validateAppProps.js";
 
 const fixture = fileURLToPath(
@@ -607,6 +609,60 @@ test("identifies only props actually emitted by the adapter", () => {
     "view",
     "input",
   ]);
+});
+
+test("fullscreen callback checks the host's actual display mode", async () => {
+  const source = ts.transpileModule(adapterSource("Sample", [], false, true), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const exports: {
+    default?: new () => {
+      hostContext: { displayMode: string; availableDisplayModes: string[] };
+      requestDisplayModeAsync: (mode: string) => Promise<{ mode: string }>;
+      renderApp: (services: object) => {
+        onRequestFullScreen?: () => Promise<void>;
+      };
+    };
+  } = {};
+  const modules: Record<string, unknown> = {
+    react: { createElement: (_component: unknown, props: unknown) => props },
+    "react-dom/client": {},
+    "@fluentui/react-components": {},
+    "@microsoft/sp-copilot-component": { BaseCopilotComponent: class {} },
+    "../../shared/components/SampleApp": { SampleApp: () => null },
+  };
+  runInNewContext(source, {
+    exports,
+    require: (id: string) => {
+      if (!Object.hasOwn(modules, id))
+        throw new Error(`Unexpected import: ${id}`);
+      return modules[id];
+    },
+  });
+  const adapter = new exports.default!();
+  adapter.hostContext = {
+    displayMode: "inline",
+    availableDisplayModes: ["inline", "fullscreen"],
+  };
+  const request = vi.fn<(mode: string) => Promise<{ mode: string }>>();
+  adapter.requestDisplayModeAsync = request;
+  const callback = adapter.renderApp({}).onRequestFullScreen!;
+  request
+    .mockResolvedValueOnce({ mode: "fullscreen" })
+    .mockResolvedValueOnce({ mode: "inline" });
+  await expect(callback()).resolves.toBeUndefined();
+  await expect(callback()).rejects.toThrow(
+    "Copilot did not enter fullscreen mode.",
+  );
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledWith("fullscreen");
+  request.mockRejectedValueOnce(new Error("Host unavailable"));
+  await expect(callback()).rejects.toThrow("Host unavailable");
+  adapter.hostContext.availableDisplayModes = ["inline"];
+  expect(adapter.renderApp({}).onRequestFullScreen).toBeUndefined();
 });
 
 test("rejects conflicting tool input types before writing", async () => {

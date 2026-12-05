@@ -47131,7 +47131,10 @@ export default class ${d}CopilotComponent extends BaseCopilotComponent<I${d}Copi
       ${y.join(`
       `)}
       canRequestFullScreen,
-      onRequestFullScreen: canRequestFullScreen ? async (): Promise<void> => { await this.requestDisplayModeAsync("fullscreen"); } : undefined,
+      onRequestFullScreen: canRequestFullScreen ? async (): Promise<void> => {
+        const result = await this.requestDisplayModeAsync("fullscreen");
+        if (result.mode !== "fullscreen") throw new Error("Copilot did not enter fullscreen mode.");
+      } : undefined,
       onOpenLink: async (url: string): Promise<void> => {
         const result = await this.context.copilotBridge.openLinkAsync(url);
         if (result.isError) throw new Error("Copilot could not open this link.");

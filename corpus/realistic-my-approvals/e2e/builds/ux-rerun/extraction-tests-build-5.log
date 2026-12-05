@@ -1,0 +1,136 @@
+
+> react-my-approvals@1.3.0 build
+> heft test --clean --production && heft package-solution --production
+
+ ---- build started ---- 
+[build:clean] Deleted 0 files and 6 folders
+[build:set-browserslist-ignore-old-data-env-var] Setting environment variable BROWSERSLIST_IGNORE_OLD_DATA=1
+[build:sass] Starting...
+[build:static-asset-typings] Processing static assets...
+[build:static-asset-typings] Finished processing static assets.
+[build:copy-javascript] Copied 4 files and linked 0 files
+[build:sass] Compiling 1 files...
+[build:sass] Finished compiling.
+[build:typescript] Using TypeScript version 5.8.3
+[build:typescript] Copied 6 files and linked 0 files
+[build:lint] Using ESLint version 9.37.0
+[build:webpack] Using Webpack version 5.105.4
+[build:webpack] Running Webpack compilation
+[build:lint] Warning: src/shared/services/HttpClientService.ts:9:15 - (@typescript-eslint/no-explicit-any) Unexpected any. Specify a different type.
+[build:lint] Warning: src/shared/services/HttpClientService.ts:17:15 - (@typescript-eslint/no-explicit-any) Unexpected any. Specify a different type.
+[build:lint] Warning: src/shared/components/MyApprovals.tsx:51:11 - (no-void) Expected 'undefined' and instead saw 'void'.
+[build:lint] Warning: src/shared/components/MyApprovals.tsx:105:11 - (no-void) Expected 'undefined' and instead saw 'void'.
+[build:lint] Warning: src/webparts/myApprovals/MyApprovalsWebPart.tsx:15:28 - (@rushstack/no-new-null) Usage of "null" is deprecated except when describing legacy APIs; use "undefined" instead
+ ---- build finished (33.091s) ---- 
+ ---- test started ---- 
+[test:clean] Deleted 23 files and 13 folders
+[test:jest] Using Jest version 30.2.0
+[test:jest] 
+[test:jest] Run start. 1 test suite
+[test:jest] START lib-commonjs/shared/components/MyApprovals.test.js
+[test:jest] |console.error| Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] | console.warn| The icon "errorbadge" was used but not registered. See https://github.com/microsoft/fluentui/wiki/Using-icons for more information.
+[test:jest] | console.warn| The icon "errorbadge" was used but not registered. See https://github.com/microsoft/fluentui/wiki/Using-icons for more information.
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] | console.warn| The icon "errorbadge" was used but not registered. See https://github.com/microsoft/fluentui/wiki/Using-icons for more information.
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error|     at List (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/react/lib-commonjs/components/src/components/List/List.tsx:155:5)
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at FocusZone (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/react-focus/lib-commonjs/components/src/components/FocusZone/FocusZone.tsx:185:10)
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at SelectionZone (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/react/lib-commonjs/utilities/src/utilities/selection/SelectionZone.tsx:185:5)
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at DetailsListInner (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/react/lib-commonjs/components/src/components/DetailsList/DetailsList.base.tsx:114:30)
+[test:jest] |console.error|     at DetailsListBase (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/react/lib-commonjs/components/src/components/DetailsList/DetailsList.base.tsx:802:5)
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at WithViewportComponent (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/react/lib-commonjs/utilities/src/utilities/decorators/withViewport.tsx:87:7)
+[test:jest] |console.error|     at /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/utilities/src/styled.tsx:99:26
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at MyApprovals (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/src/shared/components/MyApprovals.tsx:23:14)
+[test:jest] |console.error|     at IntlProvider (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/react-intl/src/components/provider.js:33:47)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error|     at WithViewportComponent (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/react/lib-commonjs/utilities/src/utilities/decorators/withViewport.tsx:87:7)
+[test:jest] |console.error|     at /home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/@fluentui/utilities/src/styled.tsx:99:26
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at div
+[test:jest] |console.error|     at MyApprovals (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/src/shared/components/MyApprovals.tsx:23:14)
+[test:jest] |console.error|     at IntlProvider (/home/runner/work/spfx-copilot-enabler/spfx-copilot-enabler/.e2e-work/realistic-my-approvals/node_modules/react-intl/src/components/provider.js:33:47)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] | console.warn| The icon "errorbadge" was used but not registered. See https://github.com/microsoft/fluentui/wiki/Using-icons for more information.
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] | console.warn| The icon "errorbadge" was used but not registered. See https://github.com/microsoft/fluentui/wiki/Using-icons for more information.
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] | console.warn| The icon "errorbadge" was used but not registered. See https://github.com/microsoft/fluentui/wiki/Using-icons for more information.
+[test:jest] |console.error| Warning: The current testing environment is not configured to support act(...)
+[test:jest] FAIL lib-commonjs/shared/components/MyApprovals.test.js (duration: 3.456s, 7 passed, 1 failed)
+[test:jest]   ● shared approvals host controls › displays an error on callback rejection without opening a new window
+[test:jest] 
+[test:jest]     expect(received).toContain(expected) // indexOf
+[test:jest] 
+[test:jest]     Expected substring: "Open link failed"
+[test:jest]     Received string:    "7itemsApproval 0 — RequesterApproval 1 — RequesterApproval 2 — RequesterApproval 3 — RequesterApproval 4 — Requester"
+[test:jest] 
+[test:jest]       124 |     });
+[test:jest]       125 |     expect(open).toHaveBeenCalledTimes(1);
+[test:jest]     > 126 |     expect(container.textContent).toContain('Open link failed');
+[test:jest]           |                                   ^
+[test:jest]       127 |     expect(windowOpen).not.toHaveBeenCalled();
+[test:jest]       128 |     windowOpen.mockRestore();
+[test:jest]       129 |   });
+[test:jest] 
+[test:jest]       at src/shared/components/MyApprovals.test.tsx:126:35
+[test:jest]       at step (node_modules/tslib/tslib.js:143:27)
+[test:jest]       at Object.next (node_modules/tslib/tslib.js:124:57)
+[test:jest]       at fulfilled (node_modules/tslib/tslib.js:114:62)
+[test:jest] 
+[test:jest] 
+[test:jest] Tests finished:
+[test:jest]   Successes: 7
+[test:jest]   Failures: 1
+[test:jest]   Total: 8
+[test:jest] Error: 1 Jest test failed
+ ---- test encountered an error (4.237s) ---- 
+-------------------- Failed (37.332s) --------------------
+Encountered 5 warnings
+  [build:lint] src/shared/services/HttpClientService.ts:9:15 - (@typescript-eslint/no-explicit-any) Unexpected any. Specify a different type.
+  [build:lint] src/shared/services/HttpClientService.ts:17:15 - (@typescript-eslint/no-explicit-any) Unexpected any. Specify a different type.
+  [build:lint] src/shared/components/MyApprovals.tsx:51:11 - (no-void) Expected 'undefined' and instead saw 'void'.
+  [build:lint] src/shared/components/MyApprovals.tsx:105:11 - (no-void) Expected 'undefined' and instead saw 'void'.
+  [build:lint] src/webparts/myApprovals/MyApprovalsWebPart.tsx:15:28 - (@rushstack/no-new-null) Usage of "null" is deprecated except when describing legacy APIs; use "undefined" instead
+Encountered 1 error
+  [test:jest] 1 Jest test failed

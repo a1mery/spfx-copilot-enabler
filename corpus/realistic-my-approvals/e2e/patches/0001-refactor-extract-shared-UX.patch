@@ -1,66 +1,385 @@
-From 0aa7680ede12ad8e24392ac2e5de27d2c5767877 Mon Sep 17 00:00:00 2001
+From 1873ac04be655f40f9ac7fa0fb2da802ff79f475 Mon Sep 17 00:00:00 2001
 From: Copilot E2E <copilot-e2e@example.invalid>
-Date: Thu, 3 Dec 2026 16:25:02 +0000
+Date: Sat, 5 Dec 2026 22:54:13 +0000
 Subject: [PATCH] refactor: extract shared UX
 
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 ---
- .../components/IMyApprovalsProps.ts                |  0
- .../components/IMyApprovalsState.ts                |  0
- .../components/MyApprovals.module.scss             |  0
- .../components/MyApprovals.tsx                     |  0
- src/shared/components/MyApprovalsApp.tsx           | 14 ++++++++++++++
- .../services/HttpClientService.ts                  |  0
- src/webparts/myApprovals/MyApprovalsWebPart.tsx    |  4 ++--
- 7 files changed, 16 insertions(+), 2 deletions(-)
- rename src/{webparts/myApprovals => shared}/components/IMyApprovalsProps.ts (100%)
+ src/shared/components/IMyApprovalsProps.ts    |  16 +++
+ .../components/IMyApprovalsState.ts           |   0
+ .../components/MyApprovals.module.scss        |   8 ++
+ src/shared/components/MyApprovals.test.tsx    | 134 ++++++++++++++++++
+ .../components/MyApprovals.tsx                |  70 +++++++--
+ src/shared/components/MyApprovalsApp.tsx      |  13 ++
+ .../services/HttpClientService.ts             |   0
+ .../myApprovals/MyApprovalsWebPart.tsx        |   8 +-
+ .../components/IMyApprovalsProps.ts           |  10 --
+ src/webparts/myApprovals/loc/en-us.js         |   5 +-
+ src/webparts/myApprovals/loc/ja-jp.js         |   5 +-
+ src/webparts/myApprovals/loc/mystrings.d.ts   |   3 +
+ 12 files changed, 243 insertions(+), 29 deletions(-)
+ create mode 100644 src/shared/components/IMyApprovalsProps.ts
  rename src/{webparts/myApprovals => shared}/components/IMyApprovalsState.ts (100%)
- rename src/{webparts/myApprovals => shared}/components/MyApprovals.module.scss (100%)
- rename src/{webparts/myApprovals => shared}/components/MyApprovals.tsx (100%)
+ rename src/{webparts/myApprovals => shared}/components/MyApprovals.module.scss (84%)
+ create mode 100644 src/shared/components/MyApprovals.test.tsx
+ rename src/{webparts/myApprovals => shared}/components/MyApprovals.tsx (67%)
  create mode 100644 src/shared/components/MyApprovalsApp.tsx
  rename src/{webparts/myApprovals => shared}/services/HttpClientService.ts (100%)
+ delete mode 100644 src/webparts/myApprovals/components/IMyApprovalsProps.ts
 
-diff --git a/src/webparts/myApprovals/components/IMyApprovalsProps.ts b/src/shared/components/IMyApprovalsProps.ts
-similarity index 100%
-rename from src/webparts/myApprovals/components/IMyApprovalsProps.ts
-rename to src/shared/components/IMyApprovalsProps.ts
+diff --git a/src/shared/components/IMyApprovalsProps.ts b/src/shared/components/IMyApprovalsProps.ts
+new file mode 100644
+index 0000000..223596c
+--- /dev/null
++++ b/src/shared/components/IMyApprovalsProps.ts
+@@ -0,0 +1,16 @@
++import { DisplayMode } from '@microsoft/sp-core-library';
++import HttpClientService from '../services/HttpClientService';
++
++export interface IMyApprovalsProps {
++  httpService: Pick<HttpClientService, 'getApprovals' | 'convertUtcToLocal'>;
++  displayMode: DisplayMode;
++  environments: string[];
++  title: string;
++  setTitle: (value: string) => void;
++  mode: 'compact' | 'full';
++  preserveWebPartLayout?: boolean;
++  showTitle?: boolean;
++  canRequestFullScreen?: boolean;
++  onRequestFullScreen?: () => Promise<void>;
++  onOpenLink?: (url: string) => Promise<void>;
++}
 diff --git a/src/webparts/myApprovals/components/IMyApprovalsState.ts b/src/shared/components/IMyApprovalsState.ts
 similarity index 100%
 rename from src/webparts/myApprovals/components/IMyApprovalsState.ts
 rename to src/shared/components/IMyApprovalsState.ts
 diff --git a/src/webparts/myApprovals/components/MyApprovals.module.scss b/src/shared/components/MyApprovals.module.scss
-similarity index 100%
+similarity index 84%
 rename from src/webparts/myApprovals/components/MyApprovals.module.scss
 rename to src/shared/components/MyApprovals.module.scss
+index 9badf31..b42ea76 100644
+--- a/src/webparts/myApprovals/components/MyApprovals.module.scss
++++ b/src/shared/components/MyApprovals.module.scss
+@@ -1,5 +1,13 @@
+ .root {
+   width: 100%;
++  .compactItems {
++    margin: 0;
++    padding-left: 1.5rem;
++    overflow-wrap: anywhere;
++  }
++  .compactItem {
++    margin: 0.5rem 0;
++  }
+   .large {
+     display: grid;
+     grid-template-columns: auto 1fr;
+diff --git a/src/shared/components/MyApprovals.test.tsx b/src/shared/components/MyApprovals.test.tsx
+new file mode 100644
+index 0000000..e29a89c
+--- /dev/null
++++ b/src/shared/components/MyApprovals.test.tsx
+@@ -0,0 +1,134 @@
++jest.mock('@microsoft/sp-core-library', () => ({ DisplayMode: { Read: 1, Edit: 2 } }));
++jest.mock('MyApprovalsWebPartStrings', () => ({
++  ApprovalItemsLabel: 'items',
++  ApprovalRequestTitleLabel: 'Title',
++  ApprovalRequestDateLabel: 'Date',
++  ApprovalRequestUserLabel: 'User',
++  EnvironmentEmptyError: 'No environment',
++  OpenFullScreenLabel: 'Open full screen',
++  FullScreenError: 'Full screen failed',
++  OpenLinkError: 'Open link failed'
++}), { virtual: true });
++
++jest.mock('@pnp/spfx-controls-react/lib/WebPartTitle', () => ({
++  WebPartTitle: () => null
++}));
++
++import * as React from 'react';
++import { act } from 'react-dom/test-utils';
++import { createRoot, Root } from 'react-dom/client';
++import { IntlProvider } from 'react-intl';
++import { DisplayMode } from '@microsoft/sp-core-library';
++import MyApprovals from './MyApprovals';
++import { IMyApprovalsProps } from './IMyApprovalsProps';
++import styles from './MyApprovals.module.scss';
++
++Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
++
++describe('shared approvals host controls', () => {
++  let container: HTMLDivElement;
++  let root: Root;
++  const service: IMyApprovalsProps['httpService'] = {
++    getApprovals: jest.fn().mockResolvedValue(Array.from({ length: 7 }, (_, index) => ({
++      environment: 'env',
++      name: `item${index}`,
++      properties: {
++        title: `Approval ${index}`,
++        creationDate: '2026-01-01T00:00:00Z',
++        owner: { id: 'owner' },
++        principals: [{ id: 'owner', displayName: 'Requester' }]
++      }
++    }))),
++    convertUtcToLocal: jest.fn().mockResolvedValue('2026-01-01T00:00:00Z')
++  };
++  const base: IMyApprovalsProps = {
++    httpService: service,
++    displayMode: DisplayMode.Read,
++    environments: ['env'],
++    title: '',
++    setTitle: () => undefined,
++    mode: 'compact',
++    showTitle: false
++  };
++
++  beforeEach(() => {
++    container = document.createElement('div');
++    document.body.appendChild(container);
++    root = createRoot(container);
++  });
++  afterEach(() => {
++    act(() => root.unmount());
++    container.remove();
++  });
++  async function render(props: IMyApprovalsProps): Promise<void> {
++    await act(async () => {
++      root.render(<IntlProvider locale='en'><MyApprovals {...props} /></IntlProvider>);
++    });
++  }
++
++  it.each(['compact', 'full'] as const)('shows and invokes the full screen button in %s even with no environments', async (mode) => {
++    const request = jest.fn().mockResolvedValue(undefined);
++    await render({ ...base, mode, environments: [], canRequestFullScreen: true, onRequestFullScreen: request });
++    const button = container.querySelector('button');
++    expect(button?.textContent).toBe('Open full screen');
++    await act(async () => { button?.click(); });
++    expect(request).toHaveBeenCalledTimes(1);
++  });
++
++  it('shows the button while loading only when both capabilities are supplied', async () => {
++    const loadingService: IMyApprovalsProps['httpService'] = {
++      ...service,
++      getApprovals: () => new Promise(() => undefined)
++    };
++    const request = jest.fn().mockResolvedValue(undefined);
++    await render({ ...base, httpService: loadingService, canRequestFullScreen: true, onRequestFullScreen: request });
++    expect(container.querySelector('button')).not.toBeNull();
++    await render({ ...base, httpService: loadingService, canRequestFullScreen: false, onRequestFullScreen: request });
++    expect(container.querySelector('button')).toBeNull();
++    await render({ ...base, httpService: loadingService, canRequestFullScreen: true });
++    expect(container.querySelector('button')).toBeNull();
++  });
++
++  it('shows at most five compact links and uses the host callback', async () => {
++    const open = jest.fn().mockResolvedValue(undefined);
++    await render({ ...base, onOpenLink: open });
++    const links = container.querySelectorAll('a');
++    expect(links).toHaveLength(5);
++    await act(async () => { links[0].click(); });
++    expect(open).toHaveBeenCalledWith('https://flow.microsoft.com/manage/environments/env/approvals/received/item0');
++  });
++
++  it('keeps the webpart narrow layout but shows full host items at narrow widths with or without a callback', async () => {
++    await render({ ...base, mode: 'full', preserveWebPartLayout: true });
++    expect(container.querySelector(`.${styles.small}`)).not.toBeNull();
++    await render({ ...base, mode: 'full' });
++    expect(container.querySelector(`.${styles.large}`)).not.toBeNull();
++    await render({ ...base, mode: 'full', onOpenLink: jest.fn().mockResolvedValue(undefined) });
++    expect(container.querySelector(`.${styles.large}`)).not.toBeNull();
++  });
++
++  it('shows an error when requesting full screen fails', async () => {
++    await render({ ...base, environments: [], canRequestFullScreen: true, onRequestFullScreen: jest.fn().mockRejectedValue(new Error('host error')) });
++    await act(async () => { container.querySelector('button')?.click(); });
++    expect(container.textContent).toContain('Full screen failed');
++  });
++
++  it('retains href without a callback', async () => {
++    await render(base);
++    expect(container.querySelector('a')?.getAttribute('href')).toBe('https://flow.microsoft.com/manage/environments/env/approvals/received/item0');
++  });
++
++  it('displays an error on callback rejection without opening a new window', async () => {
++    const open = jest.fn().mockRejectedValue(new Error('host error'));
++    const windowOpen = jest.spyOn(window, 'open').mockImplementation(() => null);
++    await render({ ...base, onOpenLink: open });
++    await act(async () => {
++      container.querySelector('a')?.click();
++      await new Promise((resolve) => setTimeout(resolve, 0));
++    });
++    expect(open).toHaveBeenCalledTimes(1);
++    expect(container.textContent).toContain('Open link failed');
++    expect(windowOpen).not.toHaveBeenCalled();
++    windowOpen.mockRestore();
++  });
++});
 diff --git a/src/webparts/myApprovals/components/MyApprovals.tsx b/src/shared/components/MyApprovals.tsx
-similarity index 100%
+similarity index 67%
 rename from src/webparts/myApprovals/components/MyApprovals.tsx
 rename to src/shared/components/MyApprovals.tsx
+index d3766d1..484378b 100644
+--- a/src/webparts/myApprovals/components/MyApprovals.tsx
++++ b/src/shared/components/MyApprovals.tsx
+@@ -4,6 +4,7 @@ import styles from './MyApprovals.module.scss';
+ import {
+   DetailsList,
+   DetailsListLayoutMode,
++  DefaultButton,
+   Link,
+   MessageBar,
+   MessageBarType,
+@@ -23,13 +24,44 @@ const MyApprovals = ({
+   displayMode,
+   environments,
+   title,
+-  setTitle
++  setTitle,
++  mode,
++  preserveWebPartLayout,
++  showTitle = true,
++  canRequestFullScreen,
++  onRequestFullScreen,
++  onOpenLink
+ }: IMyApprovalsProps): React.ReactElement => {
+ 
+   const intl = useIntl();
+   const root = React.useRef<HTMLDivElement>(null);
+   const [width, setWidth] = React.useState<number>(0);
+   const [approvals, setApprovals] = React.useState<IMyApprovalsState[]>();
++  const [fullScreenError, setFullScreenError] = React.useState(false);
++  const [linkError, setLinkError] = React.useState(false);
++
++  const approvalLink = (value: IMyApprovalsState): React.ReactElement => {
++    const url = `https://flow.microsoft.com/manage/environments/${value.environment}/approvals/received/${value.name}`;
++    return (
++      <Link
++        href={url}
++        target='_blank'
++        rel='noopener noreferrer'
++        onClick={onOpenLink ? (event) => {
++          event?.preventDefault();
++          void (async () => {
++            try {
++              setLinkError(false);
++              await onOpenLink(url);
++            } catch {
++              setLinkError(true);
++            }
++          })();
++        } : undefined}>
++        {value.title}
++      </Link>
++    );
++  };
+ 
+   const handleResize = React.useCallback(() => {
+     if (root.current) {
+@@ -39,7 +71,8 @@ const MyApprovals = ({
+ 
+   React.useEffect(() => {
+     window.addEventListener('resize', handleResize);
+-  }, []);
++    return () => window.removeEventListener('resize', handleResize);
++  }, [handleResize]);
+ 
+   React.useEffect(() => {
+     if (!httpService) return;
+@@ -67,18 +100,25 @@ const MyApprovals = ({
+     <div
+       className={styles.root}
+       ref={root}>
++      {canRequestFullScreen && onRequestFullScreen &&
++        <DefaultButton text={strings.OpenFullScreenLabel} onClick={() => {
++          setFullScreenError(false);
++          void onRequestFullScreen().catch(() => setFullScreenError(true));
++        }} />}
++      {fullScreenError && <MessageBar delayedRender={false} messageBarType={MessageBarType.error}>{strings.FullScreenError}</MessageBar>}
++      {linkError && <MessageBar delayedRender={false} messageBarType={MessageBarType.error}>{strings.OpenLinkError}</MessageBar>}
+       {
+         environments.length
+           ? (
+             <React.Fragment>
+-              <WebPartTitle
++              {showTitle && <WebPartTitle
+                 displayMode={displayMode}
+                 title={title}
+-                updateProperty={setTitle} />
++                updateProperty={setTitle} />}
+               {
+                 approvals
+                   ? (
+-                    <div className={width <= 480 ? styles.small : styles.large}>
++                    <div className={mode === 'compact' ? undefined : preserveWebPartLayout && width <= 480 ? styles.small : styles.large}>
+                       <div className={styles.count}>
+                         <Text variant='superLarge'>
+                           {approvals.length}
+@@ -87,7 +127,15 @@ const MyApprovals = ({
+                           {strings.ApprovalItemsLabel}
+                         </Text>
+                       </div>
+-                      <div className={styles.items}>
++                      {mode === 'compact' ? (
++                        <ul className={styles.compactItems}>
++                          {approvals.slice(0, 5).map((value) => (
++                            <li className={styles.compactItem} key={`${value.environment}/${value.name}`}>
++                              {approvalLink(value)} — {value.requestUser}
++                            </li>
++                          ))}
++                        </ul>
++                      ) : <div className={styles.items}>
+                         <DetailsList
+                           columns={[
+                             {
+@@ -97,13 +145,7 @@ const MyApprovals = ({
+                               data: 'string',
+                               minWidth: 160,
+                               isResizable: true,
+-                              onRender: (value: IMyApprovalsState) => (
+-                                <Link
+-                                  href={`https://flow.microsoft.com/manage/environments/${value.environment}/approvals/received/${value.name}`}
+-                                  target='_blank'>
+-                                  {value.title}
+-                                </Link>
+-                              )
++                              onRender: approvalLink
+                             },
+                             {
+                               key: 'requestDate',
+@@ -136,7 +178,7 @@ const MyApprovals = ({
+                           items={approvals}
+                           layoutMode={DetailsListLayoutMode.justified}
+                           selectionMode={SelectionMode.none} />
+-                      </div>
++                      </div>}
+                     </div>
+                   )
+                   : (
 diff --git a/src/shared/components/MyApprovalsApp.tsx b/src/shared/components/MyApprovalsApp.tsx
 new file mode 100644
-index 0000000..d0b215a
+index 0000000..3ba182c
 --- /dev/null
 +++ b/src/shared/components/MyApprovalsApp.tsx
-@@ -0,0 +1,14 @@
+@@ -0,0 +1,13 @@
 +import * as React from "react";
 +import { default as SharedRoot } from "./MyApprovals";
 +
-+export interface IMyApprovalsAppProps extends Omit<React.ComponentProps<typeof SharedRoot>, "mode"> {
++export interface IMyApprovalsAppProps extends Omit<React.ComponentProps<typeof SharedRoot>, "mode" | "onOpenLink" | "canRequestFullScreen" | "onRequestFullScreen"> {
 +  mode: "compact" | "full";
++  onOpenLink?: (url: string) => Promise<void>;
++  canRequestFullScreen?: boolean;
++  onRequestFullScreen?: () => Promise<void>;
 +}
 +
-+const SharedRootWithMode = SharedRoot as unknown as React.ComponentType<
-+  React.ComponentProps<typeof SharedRoot> & { mode: "compact" | "full" }
-+>;
-+
-+export function MyApprovalsApp({ mode, ...props }: IMyApprovalsAppProps): React.ReactElement {
-+  return <SharedRootWithMode {...props} mode={mode} />;
++export function MyApprovalsApp(props: IMyApprovalsAppProps): React.ReactElement {
++  return <SharedRoot {...props} />;
 +}
 diff --git a/src/webparts/myApprovals/services/HttpClientService.ts b/src/shared/services/HttpClientService.ts
 similarity index 100%
 rename from src/webparts/myApprovals/services/HttpClientService.ts
 rename to src/shared/services/HttpClientService.ts
 diff --git a/src/webparts/myApprovals/MyApprovalsWebPart.tsx b/src/webparts/myApprovals/MyApprovalsWebPart.tsx
-index cf73437..72396f1 100644
+index cf73437..48ed1b3 100644
 --- a/src/webparts/myApprovals/MyApprovalsWebPart.tsx
 +++ b/src/webparts/myApprovals/MyApprovalsWebPart.tsx
 @@ -7,8 +7,8 @@ import { BaseClientSideWebPart } from '@microsoft/sp-webpart-base';
@@ -69,11 +388,84 @@ index cf73437..72396f1 100644
  import * as strings from 'MyApprovalsWebPartStrings';
 -import MyApprovals from './components/MyApprovals';
 -import HttpClientService from './services/HttpClientService';
-+import MyApprovals from '../../shared/components/MyApprovals';
++import { MyApprovalsApp } from '../../shared/components/MyApprovalsApp';
 +import HttpClientService from '../../shared/services/HttpClientService';
  
  export interface IMyApprovalsWebPartProps {
    title: string;
+@@ -23,7 +23,9 @@ export default class MyApprovalsWebPart extends BaseClientSideWebPart<IMyApprova
+ 
+   public render(): void {
+     const element = (
+-      <MyApprovals
++      <MyApprovalsApp
++        mode='full'
++        preserveWebPartLayout
+         httpService={this.httpService}
+         displayMode={this.displayMode}
+         environments={this.properties.environments || []}
+diff --git a/src/webparts/myApprovals/components/IMyApprovalsProps.ts b/src/webparts/myApprovals/components/IMyApprovalsProps.ts
+deleted file mode 100644
+index 81e4389..0000000
+--- a/src/webparts/myApprovals/components/IMyApprovalsProps.ts
++++ /dev/null
+@@ -1,10 +0,0 @@
+-import { DisplayMode } from '@microsoft/sp-core-library';
+-import HttpClientService from '../services/HttpClientService';
+-
+-export interface IMyApprovalsProps {
+-  httpService: HttpClientService;
+-  displayMode: DisplayMode;
+-  environments: string[];
+-  title: string;
+-  setTitle: (value: string) => void;
+-}
+diff --git a/src/webparts/myApprovals/loc/en-us.js b/src/webparts/myApprovals/loc/en-us.js
+index 28df66d..266d04c 100644
+--- a/src/webparts/myApprovals/loc/en-us.js
++++ b/src/webparts/myApprovals/loc/en-us.js
+@@ -6,6 +6,9 @@ define([], function () {
+     "ApprovalItemsLabel": "item(s)",
+     "ApprovalRequestTitleLabel": "Title",
+     "ApprovalRequestDateLabel": "Requested date",
+-    "ApprovalRequestUserLabel": "Requested user"
++    "ApprovalRequestUserLabel": "Requested user",
++    "OpenFullScreenLabel": "Open full screen",
++    "FullScreenError": "Unable to open full screen.",
++    "OpenLinkError": "Unable to open the approval."
+   }
+ });
+\ No newline at end of file
+diff --git a/src/webparts/myApprovals/loc/ja-jp.js b/src/webparts/myApprovals/loc/ja-jp.js
+index 8ffbc46..e83762f 100644
+--- a/src/webparts/myApprovals/loc/ja-jp.js
++++ b/src/webparts/myApprovals/loc/ja-jp.js
+@@ -6,6 +6,9 @@ define([], function () {
+     "ApprovalItemsLabel": "アイテム",
+     "ApprovalRequestTitleLabel": "タイトル",
+     "ApprovalRequestDateLabel": "依頼日時",
+-    "ApprovalRequestUserLabel": "依頼者"
++    "ApprovalRequestUserLabel": "依頼者",
++    "OpenFullScreenLabel": "すべての承認を全画面で表示",
++    "FullScreenError": "全画面を開けませんでした。",
++    "OpenLinkError": "承認を開けませんでした。"
+   }
+ });
+\ No newline at end of file
+diff --git a/src/webparts/myApprovals/loc/mystrings.d.ts b/src/webparts/myApprovals/loc/mystrings.d.ts
+index f795fd6..95a27b0 100644
+--- a/src/webparts/myApprovals/loc/mystrings.d.ts
++++ b/src/webparts/myApprovals/loc/mystrings.d.ts
+@@ -6,6 +6,9 @@ declare interface IMyApprovalsWebPartStrings {
+   ApprovalRequestTitleLabel: string;
+   ApprovalRequestDateLabel: string;
+   ApprovalRequestUserLabel: string;
++  OpenFullScreenLabel: string;
++  FullScreenError: string;
++  OpenLinkError: string;
+ }
+ 
+ declare module 'MyApprovalsWebPartStrings' {
 -- 
 2.56.1
 

@@ -1,5 +1,5 @@
 {
   "status": "passed",
   "exitCode": 0,
-  "output": "npm run build passed on generation attempt 1; full output is builds/attempt-1.log."
+  "output": "Production build and package passed with 11 tests; full output is builds/ux-rerun/feature-build-3.log."
 }
