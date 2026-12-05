@@ -215,7 +215,12 @@ export async function generateCopilotComponent(
     hasProvider,
     fluentV9,
   );
-  validateAppProps(repo, app, `${name}App`, adapterPropNames(plan.propertyMapping));
+  validateAppProps(
+    repo,
+    app,
+    `${name}App`,
+    adapterPropNames(plan.propertyMapping),
+  );
   const manifest = {
     $schema:
       "https://developer.microsoft.com/json-schemas/spfx/client-side-component-manifest.schema.json",

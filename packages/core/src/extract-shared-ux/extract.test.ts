@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { Project, SyntaxKind } from "ts-morph";
 import { expect, test } from "vitest";
 import type {
   AnalysisArtifact,
@@ -217,7 +218,15 @@ test("moves approved UX files, rewrites imports, and creates a mode-aware shared
     );
     expect(app).toContain('mode: "compact" | "full"');
     expect(app).toContain("<SharedRoot {...props} />");
-    expect(app).not.toMatch(/\bas\s+unknown\s+as\b/);
+    const wrapper = new Project({
+      useInMemoryFileSystem: true,
+    }).createSourceFile("SampleApp.tsx", app);
+    expect(wrapper.getDescendantsOfKind(SyntaxKind.AsExpression)).toHaveLength(
+      0,
+    );
+    expect(
+      wrapper.getDescendantsOfKind(SyntaxKind.TypeAssertionExpression),
+    ).toHaveLength(0);
     expect(view).toContain('from "../models/SampleModel"');
     expect(view).toContain('from "../services/SampleService"');
     expect(view).toContain('from "./SampleView.module.scss"');
@@ -414,7 +423,13 @@ test("forwards the mode prop without requiring the original root to declare it",
     const app = await readFile(appPath, "utf8");
     expect(app).not.toMatch(/\bas\s+unknown\s+as\b/);
     expect(app).toContain("<SharedRoot {...props} />");
-    await writeFile(appPath, app.replace("return <SharedRoot", "const value = props as ITest;\n  return <SharedRoot"));
+    await writeFile(
+      appPath,
+      app.replace(
+        "return <SharedRoot",
+        "const value = props as ITest;\n  return <SharedRoot",
+      ),
+    );
     await expect(
       extractSharedUx({ repo, out: join(repo, "artifacts") }),
     ).rejects.toThrow("wrapper must not contain type assertions");

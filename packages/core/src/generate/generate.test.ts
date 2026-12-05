@@ -16,6 +16,8 @@ import { planApprovalHash } from "../plan/plan.js";
 import { generateCopilotComponent } from "./generate.js";
 import { runGenerateCommand } from "./cli.js";
 import { propertiesSource } from "./templates/properties.js";
+import { adapterPropNames } from "./templates/adapter.js";
+import { validateAppProps } from "./validateAppProps.js";
 
 const fixture = fileURLToPath(
   new URL("../../../../corpus/webpart-only-good/", import.meta.url),
@@ -275,6 +277,15 @@ test("generates independent tool schemas and applies the four mapping categories
   ];
   plan.approvalHash = planApprovalHash(plan as PlanArtifact);
   await writeFile(planPath, JSON.stringify(plan));
+  const appPath = join(root, "src/shared/components/PersonalLinksApp.tsx");
+  const app = await readFile(appPath, "utf8");
+  await writeFile(
+    appPath,
+    app.replace(
+      "  service: IPersonalLinksService;",
+      "  title: string;\n  service: IPersonalLinksService;",
+    ),
+  );
   await generateCopilotComponent(root, join(root, "expected"));
   const directory = join(root, "src/copilotComponents/personalLinks");
   const adapter = await readFile(
@@ -372,6 +383,230 @@ test("refuses to write through a symlink", async () => {
   await expect(
     generateCopilotComponent(root, join(root, "expected")),
   ).rejects.toThrow("symbolic link");
+});
+
+test("rejects missing emitted properties before changing the project", async () => {
+  const root = await setup();
+  const appPath = join(root, "src/shared/components/PersonalLinksApp.tsx");
+  const app = await readFile(appPath, "utf8");
+  await writeFile(
+    appPath,
+    app.replace("  onOpenLink: (url: string) => Promise<void>;", ""),
+  );
+  const planPath = join(root, "expected/plan.json");
+  const plan = JSON.parse(await readFile(planPath, "utf8"));
+  plan.tools[0].inputSchema.properties = { missingInput: { type: "string" } };
+  const evidence = [{ file: "a.ts", startLine: 1, endLine: 1 }];
+  plan.propertyMapping = [
+    {
+      property: "missingInput",
+      category: "toolInput",
+      mapping: "Input",
+      evidence,
+    },
+    {
+      property: "missingTheme",
+      category: "hostDerived",
+      mapping: "hostContext.theme",
+      evidence,
+    },
+    {
+      property: "experienceMode",
+      category: "hostDerived",
+      mapping: "Copilot host display mode",
+      evidence,
+    },
+    {
+      property: "notEmitted",
+      category: "sharedDefault",
+      mapping: "Default",
+      evidence,
+    },
+  ];
+  plan.approvalHash = planApprovalHash(plan as PlanArtifact);
+  await writeFile(planPath, JSON.stringify(plan));
+  const config = await readFile(join(root, "config/config.json"), "utf8");
+  const pkg = await readFile(join(root, "package.json"), "utf8");
+  await expect(
+    generateCopilotComponent(root, join(root, "expected")),
+  ).rejects.toThrow(/onOpenLink, missingInput, missingTheme/);
+  expect(await readFile(join(root, "config/config.json"), "utf8")).toBe(config);
+  expect(await readFile(join(root, "package.json"), "utf8")).toBe(pkg);
+  await expect(
+    readFile(
+      join(
+        root,
+        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx",
+      ),
+    ),
+  ).rejects.toThrow();
+});
+
+test.each([
+  "mode",
+  "onOpenLink",
+  "canRequestFullScreen",
+  "onRequestFullScreen",
+])("rejects the missing built-in adapter prop %s", async (missing) => {
+  const root = await setup();
+  const app = join(root, "src/shared/components/PersonalLinksApp.tsx");
+  const props = [
+    "mode",
+    "onOpenLink",
+    "canRequestFullScreen",
+    "onRequestFullScreen",
+  ]
+    .filter((name) => name !== missing)
+    .map((name) => `${name}: unknown;`)
+    .join("\n");
+  await writeFile(
+    app,
+    `export function PersonalLinksApp(props: { ${props} }) { return null; }`,
+  );
+  await expect(
+    generateCopilotComponent(root, join(root, "expected")),
+  ).rejects.toThrow(missing);
+});
+
+test.each([
+  `export function PersonalLinksApp(props: Props) { return null; }`,
+  `export const PersonalLinksApp: React.FC<Props> = () => null;`,
+  `export class PersonalLinksApp extends React.Component<Props> {}`,
+])(
+  "resolves imported inherited props for component form: %s",
+  async (component) => {
+    const root = await setup();
+    const directory = join(root, "src/shared/components");
+    await writeFile(
+      join(directory, "props.ts"),
+      `interface Base { mode: string; onOpenLink: unknown; }
+    export interface Props extends Base { canRequestFullScreen?: boolean; onRequestFullScreen?: unknown; }`,
+    );
+    const app = join(directory, "PersonalLinksApp.tsx");
+    await writeFile(app, `import type { Props } from "./props"; ${component}`);
+    expect(() =>
+      validateAppProps(root, app, "PersonalLinksApp", [
+        "mode",
+        "onOpenLink",
+        "canRequestFullScreen",
+        "onRequestFullScreen",
+      ]),
+    ).not.toThrow();
+    expect(() =>
+      validateAppProps(root, app, "PersonalLinksApp", ["absent"]),
+    ).toThrow("absent");
+  },
+);
+
+test.each([
+  `export function PersonalLinksApp(props: any) { return null; }`,
+  `export function PersonalLinksApp(props: unknown) { return null; }`,
+  `export function PersonalLinksApp(props: { [key: string]: unknown }) { return null; }`,
+  `export const PersonalLinksApp: React.FC<MissingProps> = () => null;`,
+  `interface Props extends MissingBase { } export function PersonalLinksApp(props: Props) { return null; }`,
+])(
+  "reports unknown or indexed props as unverifiable: %s",
+  async (component) => {
+    const root = await setup();
+    const app = join(root, "src/shared/components/PersonalLinksApp.tsx");
+    await writeFile(app, component);
+    expect(() =>
+      validateAppProps(root, app, "PersonalLinksApp", ["mode"]),
+    ).toThrow("Cannot verify");
+  },
+);
+
+test("requires props in every union variant", async () => {
+  const root = await setup();
+  const app = join(root, "src/shared/components/PersonalLinksApp.tsx");
+  await writeFile(
+    app,
+    `export function PersonalLinksApp(props: { mode: string } | { other: number }) { return null; }`,
+  );
+  expect(() =>
+    validateAppProps(root, app, "PersonalLinksApp", ["mode"]),
+  ).toThrow("do not declare adapter properties: mode");
+});
+
+test("resolves class props inherited through a base component", async () => {
+  const root = await setup();
+  const app = join(root, "src/shared/components/PersonalLinksApp.tsx");
+  await writeFile(
+    app,
+    `class Base<P> { props!: P; }
+    interface Props { mode: string; }
+    export class PersonalLinksApp extends Base<Props> {}`,
+  );
+  expect(() =>
+    validateAppProps(root, app, "PersonalLinksApp", ["mode"]),
+  ).not.toThrow();
+  expect(() =>
+    validateAppProps(root, app, "PersonalLinksApp", ["missing"]),
+  ).toThrow("missing");
+});
+
+test("requires the named shared app export", async () => {
+  const root = await setup();
+  const app = join(root, "src/shared/components/PersonalLinksApp.tsx");
+  await writeFile(app, `export function DifferentApp() { return null; }`);
+  expect(() =>
+    validateAppProps(root, app, "PersonalLinksApp", ["mode"]),
+  ).toThrow("must export PersonalLinksApp");
+});
+
+test("identifies only props actually emitted by the adapter", () => {
+  const evidence: [{ file: string; startLine: number; endLine: number }] = [
+    { file: "a.ts", startLine: 1, endLine: 1 },
+  ];
+  expect(
+    adapterPropNames([
+      {
+        property: "mode",
+        category: "hostDerived",
+        mapping: "hostContext.displayMode",
+        evidence,
+      },
+      {
+        property: "experienceMode",
+        category: "hostDerived",
+        mapping: "Copilot host display mode",
+        evidence,
+      },
+      {
+        property: "theme",
+        category: "hostDerived",
+        mapping: "hostContext.theme",
+        evidence,
+      },
+      {
+        property: "view",
+        category: "hostDerived",
+        mapping: "hostContext.displayMode",
+        evidence,
+      },
+      { property: "input", category: "toolInput", mapping: "input", evidence },
+      {
+        property: "defaulted",
+        category: "sharedDefault",
+        mapping: "default",
+        evidence,
+      },
+      {
+        property: "webpart",
+        category: "webpartOnly",
+        mapping: "webpart",
+        evidence,
+      },
+    ]),
+  ).toEqual([
+    "mode",
+    "onOpenLink",
+    "canRequestFullScreen",
+    "onRequestFullScreen",
+    "theme",
+    "view",
+    "input",
+  ]);
 });
 
 test("rejects conflicting tool input types before writing", async () => {

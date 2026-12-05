@@ -38,6 +38,7 @@ it, never to the target project.
    - For each user-facing link, call `onOpenLink(url)` and prevent the default
      navigation when the callback is provided. Otherwise retain the original
      href and navigation behavior, including target attributes.
+
    Add focused tests for both modes, the button, and both link paths. Verify
    the webpart still behaves as before.
 
