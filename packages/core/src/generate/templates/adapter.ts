@@ -1,15 +1,15 @@
 import type { PropertyMapping } from "../../artifact-types/plan.js";
 
-export function adapterSource(
-  name: string,
+function mappedBindings(
   mappings: PropertyMapping[],
-  themeProvider: boolean,
-  fluentV9: boolean,
-): string {
-  const bindings = mappings.flatMap(({ property, category, mapping }) => {
+): { property: string; source: string }[] {
+  return mappings.flatMap(({ property, category, mapping }) => {
     if (category === "toolInput")
       return [
-        `${JSON.stringify(property)}: this.properties[${JSON.stringify(property)}],`,
+        {
+          property,
+          source: `${JSON.stringify(property)}: this.properties[${JSON.stringify(property)}],`,
+        },
       ];
     if (category !== "hostDerived") return [];
     if (property === "mode" && /\bhostContext\.displayMode\b/i.test(mapping))
@@ -20,13 +20,39 @@ export function adapterSource(
     )
       return [];
     if (/\bhostContext\.displayMode\b/i.test(mapping))
-      return [`${JSON.stringify(property)}: mode,`];
+      return [{ property, source: `${JSON.stringify(property)}: mode,` }];
     if (/\bhostContext\.theme\b/i.test(mapping))
-      return [`${JSON.stringify(property)}: this.hostContext.theme,`];
+      return [
+        {
+          property,
+          source: `${JSON.stringify(property)}: this.hostContext.theme,`,
+        },
+      ];
     throw new Error(
       `Unsupported host-derived mapping for "${property}": identify hostContext.displayMode or hostContext.theme.`,
     );
   });
+}
+
+export function adapterPropNames(mappings: PropertyMapping[]): string[] {
+  return [
+    ...new Set([
+      "mode",
+      "onOpenLink",
+      "canRequestFullScreen",
+      "onRequestFullScreen",
+      ...mappedBindings(mappings).map(({ property }) => property),
+    ]),
+  ];
+}
+
+export function adapterSource(
+  name: string,
+  mappings: PropertyMapping[],
+  themeProvider: boolean,
+  fluentV9: boolean,
+): string {
+  const bindings = mappedBindings(mappings).map(({ source }) => source);
   const excluded = [
     ...new Set([
       "mode",

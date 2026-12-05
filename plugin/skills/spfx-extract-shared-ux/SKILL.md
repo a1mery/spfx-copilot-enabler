@@ -23,18 +23,36 @@ it, never to the target project.
    `mode: "compact" | "full"` prop. Do not edit the generated bundle or move
    host-only files.
 
-2. Refactor the moved UX so files under `src/shared/` do not import SPFx
+2. Adapt the shared app and moved UX to implement the Copilot host contract,
+   not merely to accept extra props. Do this before the refactor commit:
+   - Declare `mode: "compact" | "full"`, `canRequestFullScreen?`,
+     `onRequestFullScreen?`, and `onOpenLink?` on the shared app props and
+     pass them to the components that use them. Do not use type assertions to
+     make a component accept props it does not implement.
+   - Render an accessible button named "Open full screen" when both
+     `canRequestFullScreen` and `onRequestFullScreen` are provided; invoke
+     the callback on activation.
+   - In compact mode bound the displayed content (for example, the first
+     few items); in full mode show the complete existing UX. Pass `mode="full"`
+     from the webpart so its behavior remains unchanged.
+   - For each user-facing link, call `onOpenLink(url)` and prevent the default
+     navigation when the callback is provided. Otherwise retain the original
+     href and navigation behavior, including target attributes.
+   Add focused tests for both modes, the button, and both link paths. Verify
+   the webpart still behaves as before.
+
+3. Refactor the moved UX so files under `src/shared/` do not import SPFx
    webpart classes, context, property-pane APIs, or host SDKs. Keep the existing
    behavior and Fluent UI version. Do not make unrelated UX or styling changes.
 
-3. Replace host dependencies with the narrowest suitable shared contract:
+4. Replace host dependencies with the narrowest suitable shared contract:
    - Pass values such as display name, page size, and mode as props.
    - Pass host actions as callbacks, including opening a link, requesting a
      size change, and supplying the host theme.
    - Put data access behind a service interface when the UX owns data
      operations. Keep Graph/SPFx client construction in the webpart adapter.
 
-4. Use the `personal-links` implementation as the reference:
+5. Use the `personal-links` implementation as the reference:
    `corpus/already-dual/src/shared/components/PersonalLinksApp.tsx` defines
    the shared root; `src/shared/services/IPersonalLinksService.ts` defines the
    service contract; `GraphPersonalLinksService.ts` and
@@ -45,12 +63,12 @@ it, never to the target project.
    demonstrates mode/theme mapping and routing host actions through the
    Copilot bridge.
 
-5. Keep `src/webparts/<name>/` as the SharePoint adapter: preserve its
+6. Keep `src/webparts/<name>/` as the SharePoint adapter: preserve its
    property pane and lifecycle, initialize host services there, and render the
    shared app with props/callbacks. The shared UX must not depend on the
    webpart. The extraction script does not stage or commit files.
 
-6. After the refactor, run the existing build and tests and verify behavior is
+7. After the refactor, run the existing build and tests and verify behavior is
    unchanged. Then commit the completed extraction:
 
    ```sh

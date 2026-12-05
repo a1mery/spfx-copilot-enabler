@@ -216,7 +216,8 @@ test("moves approved UX files, rewrites imports, and creates a mode-aware shared
       "utf8",
     );
     expect(app).toContain('mode: "compact" | "full"');
-    expect(app).toContain("<SharedRootWithMode {...props} mode={mode} />");
+    expect(app).toContain("<SharedRoot {...props} />");
+    expect(app).not.toMatch(/\bas\s+unknown\s+as\b/);
     expect(view).toContain('from "../models/SampleModel"');
     expect(view).toContain('from "../services/SampleService"');
     expect(view).toContain('from "./SampleView.module.scss"');
@@ -409,12 +410,14 @@ test("forwards the mode prop without requiring the original root to declare it",
     );
 
     await extractSharedUx({ repo, out: join(repo, "artifacts") });
-    const app = await readFile(
-      join(repo, "src/shared/components/SampleApp.tsx"),
-      "utf8",
-    );
-    expect(app).toContain("SharedRoot as unknown as React.ComponentType");
-    expect(app).toContain("<SharedRootWithMode {...props} mode={mode} />");
+    const appPath = join(repo, "src/shared/components/SampleApp.tsx");
+    const app = await readFile(appPath, "utf8");
+    expect(app).not.toMatch(/\bas\s+unknown\s+as\b/);
+    expect(app).toContain("<SharedRoot {...props} />");
+    await writeFile(appPath, app.replace("return <SharedRoot", "const value = props as ITest;\n  return <SharedRoot"));
+    await expect(
+      extractSharedUx({ repo, out: join(repo, "artifacts") }),
+    ).rejects.toThrow("wrapper must not contain type assertions");
   } finally {
     await rm(repo, { recursive: true, force: true });
   }
