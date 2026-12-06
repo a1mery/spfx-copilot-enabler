@@ -154,7 +154,7 @@
   ],
   "commits": [
     {
-      "hash": "be423a37c7f655e4a5b4dd3464884d9e4455e253",
+      "hash": "2215730fd63e29de818666ef3eacbfb5ed0d9d1e",
       "message": "feat: add Copilot UX component",
       "files": [
         "M config/config.json",
@@ -178,14 +178,14 @@
       ]
     },
     {
-      "hash": "1873ac04be655f40f9ac7fa0fb2da802ff79f475",
+      "hash": "7aec7b25c79ce7106c026b595fc26aa8e49be327",
       "message": "refactor: extract shared UX",
       "files": [
         "A src/shared/components/IMyApprovalsProps.ts",
         "R100 src/webparts/myApprovals/components/IMyApprovalsState.ts → src/shared/components/IMyApprovalsState.ts",
-        "R084 src/webparts/myApprovals/components/MyApprovals.module.scss → src/shared/components/MyApprovals.module.scss",
+        "R056 src/webparts/myApprovals/components/MyApprovals.module.scss → src/shared/components/MyApprovals.module.scss",
         "A src/shared/components/MyApprovals.test.tsx",
-        "R067 src/webparts/myApprovals/components/MyApprovals.tsx → src/shared/components/MyApprovals.tsx",
+        "R066 src/webparts/myApprovals/components/MyApprovals.tsx → src/shared/components/MyApprovals.tsx",
         "A src/shared/components/MyApprovalsApp.tsx",
         "R100 src/webparts/myApprovals/services/HttpClientService.ts → src/shared/services/HttpClientService.ts",
         "M src/webparts/myApprovals/MyApprovalsWebPart.tsx",
@@ -196,7 +196,7 @@
       ]
     }
   ],
-  "branchDiffStat": " config/config.json                                 |  13 +-\n config/copilot-agent.json                          |  16 +++\n copilot/ai-plugin.json                             |   9 ++\n copilot/color.png                                  | Bin 0 -> 592 bytes\n copilot/declarativeAgent.json                      |  27 +++++\n copilot/instruction.txt                            |   7 ++\n copilot/manifest.json                              |  37 ++++++\n copilot/outline.png                                | Bin 0 -> 105 bytes\n package-lock.json                                  |  40 +++++-\n package.json                                       |   5 +-\n .../MyApprovalsCopilotComponent.manifest.json      |  26 ++++\n .../myApprovals/MyApprovalsCopilotComponent.tsx    |  76 ++++++++++++\n .../MyApprovalsCopilotComponentProperties.ts       |   8 ++\n src/copilotComponents/myApprovals/loc/en-us.js     |   1 +\n .../myApprovals/loc/mystrings.d.ts                 |   2 +\n .../myApprovals/requestFullScreen.test.ts          |  19 +++\n .../myApprovals/requestFullScreen.ts               |   8 ++\n src/shared/components/IMyApprovalsProps.ts         |  16 +++\n .../components/IMyApprovalsState.ts                |   0\n .../components/MyApprovals.module.scss             |   8 ++\n src/shared/components/MyApprovals.test.tsx         | 134 +++++++++++++++++++++\n .../components/MyApprovals.tsx                     |  70 ++++++++---\n src/shared/components/MyApprovalsApp.tsx           |  13 ++\n .../services/HttpClientService.ts                  |   4 +-\n src/webparts/myApprovals/MyApprovalsWebPart.tsx    |   8 +-\n .../myApprovals/components/IMyApprovalsProps.ts    |  10 --\n src/webparts/myApprovals/loc/en-us.js              |   5 +-\n src/webparts/myApprovals/loc/ja-jp.js              |   5 +-\n src/webparts/myApprovals/loc/mystrings.d.ts        |   3 +\n 29 files changed, 535 insertions(+), 35 deletions(-)",
+  "branchDiffStat": " config/config.json                                 |  13 +-\n config/copilot-agent.json                          |  16 +++\n copilot/ai-plugin.json                             |   9 ++\n copilot/color.png                                  | Bin 0 -> 592 bytes\n copilot/declarativeAgent.json                      |  27 ++++\n copilot/instruction.txt                            |   7 +\n copilot/manifest.json                              |  37 +++++\n copilot/outline.png                                | Bin 0 -> 105 bytes\n package-lock.json                                  |  40 +++++-\n package.json                                       |   5 +-\n .../MyApprovalsCopilotComponent.manifest.json      |  26 ++++\n .../myApprovals/MyApprovalsCopilotComponent.tsx    | 122 ++++++++++++++++\n .../MyApprovalsCopilotComponentProperties.ts       |   8 ++\n src/copilotComponents/myApprovals/loc/en-us.js     |   1 +\n .../myApprovals/loc/mystrings.d.ts                 |   2 +\n .../myApprovals/requestFullScreen.test.ts          |  19 +++\n .../myApprovals/requestFullScreen.ts               |   8 ++\n src/shared/components/IMyApprovalsProps.ts         |  16 +++\n .../components/IMyApprovalsState.ts                |   0\n .../components/MyApprovals.module.scss             |  35 +++++\n src/shared/components/MyApprovals.test.tsx         | 160 +++++++++++++++++++++\n .../components/MyApprovals.tsx                     |  72 ++++++++--\n src/shared/components/MyApprovalsApp.tsx           |  13 ++\n .../services/HttpClientService.ts                  |   4 +-\n src/webparts/myApprovals/MyApprovalsWebPart.tsx    |   8 +-\n .../myApprovals/components/IMyApprovalsProps.ts    |  10 --\n src/webparts/myApprovals/loc/en-us.js              |   5 +-\n src/webparts/myApprovals/loc/ja-jp.js              |   5 +-\n src/webparts/myApprovals/loc/mystrings.d.ts        |   3 +\n 29 files changed, 635 insertions(+), 36 deletions(-)",
   "webpartRegressionCheck": {
     "status": "Passed",
     "behaviorChanges": [],

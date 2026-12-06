@@ -37,8 +37,8 @@ it, never to the target project.
      from the webpart so its behavior remains unchanged.
    - The adapter observes its mount element and requests a debounced inline
      height clamped to 200–720 px. Keep compact content naturally sized.
-     In full screen the mount has `height: 100%; overflow: auto;
-box-sizing: border-box` and the `spfx-copilot-full` class. Use that
+     In full screen the mount uses `height: 100%`, `overflow: auto`, and
+     `box-sizing: border-box`, plus the `spfx-copilot-full` class. Use that
      ancestor class (or an optional `fill` prop) to give the shared root a
      full-height layout, including any theme-provider wrappers, and make
      the list area scrollable. Avoid negative margins that clip headers in
