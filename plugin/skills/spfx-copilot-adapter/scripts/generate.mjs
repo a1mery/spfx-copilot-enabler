@@ -47095,6 +47095,10 @@ type ServiceProps = Omit<AppProps, ${x}>;
 
 export default class ${d}CopilotComponent extends BaseCopilotComponent<I${d}CopilotComponentProperties> {
   private _root: Root | undefined;
+  private _mount: HTMLDivElement | undefined;
+  private _resizeObserver: ResizeObserver | undefined;
+  private _resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  private _lastHeight: number | undefined;
   private _services: ServiceProps | undefined;
   private _serviceError: string | undefined;
 
@@ -47116,9 +47120,44 @@ export default class ${d}CopilotComponent extends BaseCopilotComponent<I${d}Copi
       ? ${U}
       : this._services ? this.renderApp(this._services) : undefined;
     if (!content) return;
+    const full = this.hostContext.displayMode === "fullscreen";
+    if (!this._mount) {
+      this._mount = this.context.domElement.ownerDocument.createElement("div");
+      this.context.domElement.appendChild(this._mount);
+    }
+    this._mount.className = full ? "spfx-copilot-full" : "";
+    Object.assign(this._mount.style, {
+      height: full ? "100%" : "auto",
+      overflow: full ? "auto" : "visible",
+      boxSizing: "border-box"
+    });
+    this._resizeObserver?.disconnect();
+    if (this._resizeTimer !== undefined) clearTimeout(this._resizeTimer);
+    this._resizeTimer = undefined;
+    if (full) {
+      this._lastHeight = undefined;
+    } else {
+      this._resizeObserver = new ResizeObserver(([entry]) => {
+        if (!entry || this.hostContext.displayMode === "fullscreen") return;
+        const height = Math.min(720, Math.max(200, Math.ceil(entry.contentRect.height)));
+        if (this._resizeTimer !== undefined) clearTimeout(this._resizeTimer);
+        this._resizeTimer = undefined;
+        if (height === this._lastHeight) return;
+        this._resizeTimer = setTimeout(() => {
+          this._resizeTimer = undefined;
+          if (this.hostContext.displayMode === "fullscreen") return;
+          this._lastHeight = height;
+          const width = this.context.domElement.clientWidth || 680;
+          this.requestSizeChangeAsync(width, height).catch((error: unknown) => {
+            console.error("Copilot could not resize this component.", error);
+          });
+        }, 100);
+      });
+      this._resizeObserver.observe(this._mount);
+    }
     const theme = this.hostContext.theme === "dark" ? "dark" : "light";
-    const element = ${l?`React.createElement(${d}ThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, content)`:'React.createElement("div", { "data-theme": theme }, content)'};
-    if (!this._root) this._root = createRoot(this.context.domElement);
+    const element = ${l?`React.createElement(${d}ThemeProvider, { targetDocument: this.context.domElement.ownerDocument, theme }, content)`:'React.createElement("div", { "data-theme": theme, style: { height: full ? "100%" : undefined } }, content)'};
+    if (!this._root) this._root = createRoot(this._mount);
     this._root.render(element);
   }
 
@@ -47144,8 +47183,15 @@ export default class ${d}CopilotComponent extends BaseCopilotComponent<I${d}Copi
   }
 
   protected async onTeardown(reason?: string): Promise<void> {
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = undefined;
+    if (this._resizeTimer !== undefined) clearTimeout(this._resizeTimer);
+    this._resizeTimer = undefined;
+    this._lastHeight = undefined;
     this._root?.unmount();
     this._root = undefined;
+    this._mount?.remove();
+    this._mount = undefined;
     this._services = undefined;
     this._serviceError = undefined;
     await super.onTeardown(reason);
