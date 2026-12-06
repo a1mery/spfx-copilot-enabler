@@ -1,26 +1,29 @@
-From 257be551f1747096503aa2d627f40b854a174828 Mon Sep 17 00:00:00 2001
+From be423a37c7f655e4a5b4dd3464884d9e4455e253 Mon Sep 17 00:00:00 2001
 From: Copilot E2E <copilot-e2e@example.invalid>
-Date: Thu, 3 Dec 2026 16:29:44 +0000
+Date: Sat, 5 Dec 2026 23:00:00 +0000
 Subject: [PATCH] feat: add Copilot UX component
 
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 ---
  config/config.json                            |  13 ++-
  config/copilot-agent.json                     |  16 ++++
- copilot/ai-plugin.json                        |   9 ++
+ copilot/ai-plugin.json                        |   9 +++
  copilot/color.png                             | Bin 0 -> 592 bytes
- copilot/declarativeAgent.json                 |  27 ++++++
+ copilot/declarativeAgent.json                 |  27 +++++++
  copilot/instruction.txt                       |   7 ++
- copilot/manifest.json                         |  37 ++++++++
+ copilot/manifest.json                         |  37 +++++++++
  copilot/outline.png                           | Bin 0 -> 105 bytes
  package-lock.json                             |  40 ++++++++-
  package.json                                  |   5 +-
  .../MyApprovalsCopilotComponent.manifest.json |  26 ++++++
- .../MyApprovalsCopilotComponent.tsx           |  81 ++++++++++++++++++
+ .../MyApprovalsCopilotComponent.tsx           |  76 ++++++++++++++++++
  .../MyApprovalsCopilotComponentProperties.ts  |   8 ++
  .../myApprovals/loc/en-us.js                  |   1 +
  .../myApprovals/loc/mystrings.d.ts            |   2 +
- src/shared/services/HttpClientService.ts      |   6 +-
- 16 files changed, 272 insertions(+), 6 deletions(-)
+ .../myApprovals/requestFullScreen.test.ts     |  19 +++++
+ .../myApprovals/requestFullScreen.ts          |   8 ++
+ src/shared/services/HttpClientService.ts      |   4 +-
+ 18 files changed, 292 insertions(+), 6 deletions(-)
  create mode 100644 config/copilot-agent.json
  create mode 100644 copilot/ai-plugin.json
  create mode 100644 copilot/color.png
@@ -33,6 +36,8 @@ Subject: [PATCH] feat: add Copilot UX component
  create mode 100644 src/copilotComponents/myApprovals/MyApprovalsCopilotComponentProperties.ts
  create mode 100644 src/copilotComponents/myApprovals/loc/en-us.js
  create mode 100644 src/copilotComponents/myApprovals/loc/mystrings.d.ts
+ create mode 100644 src/copilotComponents/myApprovals/requestFullScreen.test.ts
+ create mode 100644 src/copilotComponents/myApprovals/requestFullScreen.ts
 
 diff --git a/config/config.json b/config/config.json
 index 7152ee6..b9cb546 100644
@@ -65,7 +70,7 @@ index 7152ee6..b9cb546 100644
 +}
 diff --git a/config/copilot-agent.json b/config/copilot-agent.json
 new file mode 100644
-index 0000000..b5eae47
+index 0000000..acc374a
 --- /dev/null
 +++ b/config/copilot-agent.json
 @@ -0,0 +1,16 @@
@@ -80,7 +85,7 @@ index 0000000..b5eae47
 +        "default": "My Approvals shows the Power Automate approval requests assigned to you, across your environments, in the same list you use in SharePoint. Open a request to act on it in Power Automate."
 +      },
 +      "components": [
-+        "6b6faf0c-630a-4da6-890f-559f49437389"
++        "20db594b-37a1-4fcf-a4e3-d988c8fda234"
 +      ]
 +    }
 +  ]
@@ -160,7 +165,7 @@ index 0000000..657e576
 +Do not invent approval details. Describe only what the component shows.
 diff --git a/copilot/manifest.json b/copilot/manifest.json
 new file mode 100644
-index 0000000..79185dc
+index 0000000..3559f49
 --- /dev/null
 +++ b/copilot/manifest.json
 @@ -0,0 +1,37 @@
@@ -168,7 +173,7 @@ index 0000000..79185dc
 +  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
 +  "manifestVersion": "1.29",
 +  "version": "1.0.0",
-+  "id": "7add2972-d1d2-5ac1-82be-586fe779e253",
++  "id": "7e3d5581-289c-53c9-9122-55366afeaa1b",
 +  "developer": {
 +    "name": "a1mery",
 +    "websiteUrl": "https://github.com/a1mery",
@@ -302,13 +307,13 @@ index d3d9721..a414131 100644
      "@microsoft/eslint-config-spfx": "1.24.2",
 diff --git a/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.manifest.json b/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.manifest.json
 new file mode 100644
-index 0000000..741e25f
+index 0000000..ba56b3d
 --- /dev/null
 +++ b/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.manifest.json
 @@ -0,0 +1,26 @@
 +{
 +  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-component-manifest.schema.json",
-+  "id": "6b6faf0c-630a-4da6-890f-559f49437389",
++  "id": "20db594b-37a1-4fcf-a4e3-d988c8fda234",
 +  "alias": "MyApprovalsCopilotComponent",
 +  "componentType": "CopilotComponent",
 +  "copilotType": "Ux",
@@ -334,23 +339,24 @@ index 0000000..741e25f
 +}
 diff --git a/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx b/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx
 new file mode 100644
-index 0000000..57ec97b
+index 0000000..6b808a2
 --- /dev/null
 +++ b/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,76 @@
 +import * as React from "react";
 +import { createRoot, type Root } from "react-dom/client";
++import { createTheme, MessageBar, MessageBarType, ThemeProvider } from "@fluentui/react";
 +import { IntlProvider } from "react-intl";
 +import { DisplayMode } from "@microsoft/sp-core-library";
-+import { createTheme, MessageBar, MessageBarType, ThemeProvider } from "@fluentui/react";
 +import { BaseCopilotComponent } from "@microsoft/sp-copilot-component";
 +import type { IMyApprovalsCopilotComponentProperties } from "./MyApprovalsCopilotComponentProperties";
 +import { MyApprovalsApp } from "../../shared/components/MyApprovalsApp";
 +import HttpClientService from "../../shared/services/HttpClientService";
++import { requestFullScreen } from "./requestFullScreen";
 +
 +
 +type AppProps = React.ComponentProps<typeof MyApprovalsApp>;
-+type ServiceProps = Pick<AppProps, "httpService" | "displayMode" | "environments" | "title" | "setTitle">;
++type ServiceProps = Pick<AppProps, "httpService" | "displayMode" | "environments" | "title" | "setTitle" | "showTitle">;
 +
 +export default class MyApprovalsCopilotComponent extends BaseCopilotComponent<IMyApprovalsCopilotComponentProperties> {
 +  private _root: Root | undefined;
@@ -359,16 +365,8 @@ index 0000000..57ec97b
 +
 +  private async createServices(): Promise<ServiceProps> {
 +    const httpService = await HttpClientService.create(this.context);
-+    const environments = await httpService
-+      .getEnvironments()
-+      .then((values) => values.map((value) => value.name));
-+    return {
-+      httpService,
-+      displayMode: DisplayMode.Read,
-+      environments,
-+      title: "My Approvals",
-+      setTitle: () => undefined
-+    };
++    const environments = (await httpService.getEnvironments()).map((value) => value.name);
++    return { httpService, environments, displayMode: DisplayMode.Read, title: "", setTitle: () => undefined, showTitle: false };
 +  }
 +
 +  protected async onInit(): Promise<void> {
@@ -395,14 +393,16 @@ index 0000000..57ec97b
 +  }
 +
 +  private renderApp(services: ServiceProps): React.ReactElement {
-+    const mode = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
++    const mode: "full" | "compact" = this.hostContext.displayMode === "fullscreen" ? "full" : "compact";
 +    const canRequestFullScreen = mode === "compact" && (this.hostContext.availableDisplayModes || []).indexOf("fullscreen") >= 0;
-+    const props = {
++    const props: AppProps = {
 +      ...services,
-+      mode: mode as "full" | "compact",
-+
++      mode,
++      
 +      canRequestFullScreen,
-+      onRequestFullScreen: canRequestFullScreen ? async (): Promise<void> => { await this.requestDisplayModeAsync("fullscreen"); } : undefined,
++      onRequestFullScreen: canRequestFullScreen ? async (): Promise<void> => {
++        await requestFullScreen(async () => await this.requestDisplayModeAsync("fullscreen"));
++      } : undefined,
 +      onOpenLink: async (url: string): Promise<void> => {
 +        const result = await this.context.copilotBridge.openLinkAsync(url);
 +        if (result.isError) throw new Error("Copilot could not open this link.");
@@ -448,8 +448,47 @@ index 0000000..f3bc82a
 @@ -0,0 +1,2 @@
 +declare interface IMyApprovalsCopilotComponentStrings { ExpandToFullscreenTitle: string; }
 +declare module "MyApprovalsCopilotComponentStrings" { const strings: IMyApprovalsCopilotComponentStrings; export = strings; }
+diff --git a/src/copilotComponents/myApprovals/requestFullScreen.test.ts b/src/copilotComponents/myApprovals/requestFullScreen.test.ts
+new file mode 100644
+index 0000000..c8cd869
+--- /dev/null
++++ b/src/copilotComponents/myApprovals/requestFullScreen.test.ts
+@@ -0,0 +1,19 @@
++import { requestFullScreen } from "./requestFullScreen";
++
++describe("requestFullScreen", () => {
++  it("accepts an approved fullscreen request", async () => {
++    const request = jest.fn().mockResolvedValue({ mode: "fullscreen" });
++    await expect(requestFullScreen(request)).resolves.toBeUndefined();
++    expect(request).toHaveBeenCalledTimes(1);
++  });
++
++  it("rejects a denied fullscreen request", async () => {
++    await expect(requestFullScreen(async () => ({ mode: "inline" }))).rejects.toThrow(
++      "The host did not open full screen."
++    );
++  });
++
++  it("propagates host failures", async () => {
++    await expect(requestFullScreen(async () => { throw new Error("host failure"); })).rejects.toThrow("host failure");
++  });
++});
+diff --git a/src/copilotComponents/myApprovals/requestFullScreen.ts b/src/copilotComponents/myApprovals/requestFullScreen.ts
+new file mode 100644
+index 0000000..0add3e6
+--- /dev/null
++++ b/src/copilotComponents/myApprovals/requestFullScreen.ts
+@@ -0,0 +1,8 @@
++export async function requestFullScreen(
++  request: () => Promise<{ mode: string }>
++): Promise<void> {
++  const result = await request();
++  if (result.mode !== "fullscreen") {
++    throw new Error("The host did not open full screen.");
++  }
++}
 diff --git a/src/shared/services/HttpClientService.ts b/src/shared/services/HttpClientService.ts
-index 26ab58a..21604d4 100644
+index 26ab58a..57046fa 100644
 --- a/src/shared/services/HttpClientService.ts
 +++ b/src/shared/services/HttpClientService.ts
 @@ -1,4 +1,4 @@
@@ -458,14 +497,12 @@ index 26ab58a..21604d4 100644
  import { AadHttpClient, SPHttpClient } from '@microsoft/sp-http';
  
  interface IEnvironment {
-@@ -21,7 +21,9 @@ export default class HttpClientService {
+@@ -21,7 +21,7 @@ export default class HttpClientService {
  
    private static readonly flowEndpoint: string = 'https://service.flow.microsoft.com';
  
 -  public static async create(context: WebPartContext): Promise<HttpClientService> {
-+  public static async create(
-+    context: Pick<WebPartContext, 'aadHttpClientFactory' | 'spHttpClient' | 'pageContext'>
-+  ): Promise<HttpClientService> {
++  public static async create(context: Pick<WebPartContext, 'aadHttpClientFactory' | 'spHttpClient' | 'pageContext'>): Promise<HttpClientService> {
      return new HttpClientService(
        await context.aadHttpClientFactory.getClient(HttpClientService.flowEndpoint),
        context.spHttpClient,

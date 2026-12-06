@@ -120,10 +120,12 @@ node scripts/extract-shared-ux.mjs --repo <repo-path> --out <artifact-dir>
 Run it from the `spfx-extract-shared-ux` skill folder.
 
 Refactor only the moved UX as described by the approved plan and extraction
-skill; keep the webpart behavior unchanged, preserve Fluent UI, and keep
-host-specific services in the webpart adapter. Run the existing tests and
-build. If the build or tests fail, stop and report the failure rather than
-making the extraction commit.
+skill. Implement and test compact/full rendering, the accessible full-screen
+button, and host link handling in the shared UX before the refactor commit;
+pass full mode from the webpart so its behavior remains unchanged. Preserve
+Fluent UI and keep host-specific services in the webpart adapter. Run the
+existing tests and build. If the build or tests fail, stop and report the
+failure rather than making the extraction commit.
 
 Commit the completed extraction with exactly:
 

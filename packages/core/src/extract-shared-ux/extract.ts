@@ -388,14 +388,19 @@ export interface I${name}Props extends Omit<React.ComponentProps<typeof SharedRo
   mode: "compact" | "full";
 }
 
-const SharedRootWithMode = SharedRoot as unknown as React.ComponentType<
-  React.ComponentProps<typeof SharedRoot> & { mode: "compact" | "full" }
->;
-
-export function ${name}({ mode, ...props }: I${name}Props): React.ReactElement {
-  return <SharedRootWithMode {...props} mode={mode} />;
+export function ${name}(props: I${name}Props): React.ReactElement {
+  return <SharedRoot {...props} />;
 }
 `;
+}
+
+function assertNoTypeAssertions(sourceFile: SourceFile): void {
+  if (
+    sourceFile.getDescendantsOfKind(SyntaxKind.AsExpression).length ||
+    sourceFile.getDescendantsOfKind(SyntaxKind.TypeAssertionExpression).length
+  ) {
+    throw new Error("Shared app wrapper must not contain type assertions.");
+  }
 }
 
 function existingAppIsValid(sourceFile: SourceFile, name: string): boolean {
@@ -572,6 +577,7 @@ export async function extractSharedUx({
         `Refusing to overwrite an existing shared app: ${normalized(relative(repo, appPath))}`,
       );
     }
+    if (existingApp) assertNoTypeAssertions(existingApp);
   }
 
   const importUpdates: Array<{
@@ -625,6 +631,7 @@ export async function extractSharedUx({
         appPath,
         appSource(app, rootPath, rootExport, appPath),
       );
+      assertNoTypeAssertions(appSourceFile);
     }
   }
 

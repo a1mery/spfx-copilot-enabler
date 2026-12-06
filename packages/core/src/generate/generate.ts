@@ -7,8 +7,9 @@ import manifestSchema from "../../../../schemas/copilot-component.schema.json" w
 import projectSchema from "../../../../schemas/generated-project.schema.json" with { type: "json" };
 import { assertPlanApprovalHash } from "../plan/plan.js";
 import { validatePlan } from "../schemas.js";
-import { adapterSource } from "./templates/adapter.js";
+import { adapterPropNames, adapterSource } from "./templates/adapter.js";
 import { propertiesSource } from "./templates/properties.js";
+import { validateAppProps } from "./validateAppProps.js";
 
 const ajv = new Ajv({ allErrors: true });
 addFormatsModule.default(ajv);
@@ -213,6 +214,12 @@ export async function generateCopilotComponent(
     plan.propertyMapping,
     hasProvider,
     fluentV9,
+  );
+  validateAppProps(
+    repo,
+    app,
+    `${name}App`,
+    adapterPropNames(plan.propertyMapping),
   );
   const manifest = {
     $schema:
