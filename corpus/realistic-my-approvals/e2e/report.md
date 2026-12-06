@@ -35,7 +35,7 @@
 
 ## Commits
 
-- `be423a3` feat: add Copilot UX component
+- `2215730` feat: add Copilot UX component
   - `M config/config.json`
   - `A config/copilot-agent.json`
   - `A copilot/ai-plugin.json`
@@ -54,12 +54,12 @@
   - `A src/copilotComponents/myApprovals/requestFullScreen.test.ts`
   - `A src/copilotComponents/myApprovals/requestFullScreen.ts`
   - `M src/shared/services/HttpClientService.ts`
-- `1873ac0` refactor: extract shared UX
+- `7aec7b2` refactor: extract shared UX
   - `A src/shared/components/IMyApprovalsProps.ts`
   - `R100 src/webparts/myApprovals/components/IMyApprovalsState.ts → src/shared/components/IMyApprovalsState.ts`
-  - `R084 src/webparts/myApprovals/components/MyApprovals.module.scss → src/shared/components/MyApprovals.module.scss`
+  - `R056 src/webparts/myApprovals/components/MyApprovals.module.scss → src/shared/components/MyApprovals.module.scss`
   - `A src/shared/components/MyApprovals.test.tsx`
-  - `R067 src/webparts/myApprovals/components/MyApprovals.tsx → src/shared/components/MyApprovals.tsx`
+  - `R066 src/webparts/myApprovals/components/MyApprovals.tsx → src/shared/components/MyApprovals.tsx`
   - `A src/shared/components/MyApprovalsApp.tsx`
   - `R100 src/webparts/myApprovals/services/HttpClientService.ts → src/shared/services/HttpClientService.ts`
   - `M src/webparts/myApprovals/MyApprovalsWebPart.tsx`
@@ -74,14 +74,14 @@ config/config.json                                 |  13 +-
  config/copilot-agent.json                          |  16 +++
  copilot/ai-plugin.json                             |   9 ++
  copilot/color.png                                  | Bin 0 -> 592 bytes
- copilot/declarativeAgent.json                      |  27 +++++
- copilot/instruction.txt                            |   7 ++
- copilot/manifest.json                              |  37 ++++++
+ copilot/declarativeAgent.json                      |  27 ++++
+ copilot/instruction.txt                            |   7 +
+ copilot/manifest.json                              |  37 +++++
  copilot/outline.png                                | Bin 0 -> 105 bytes
  package-lock.json                                  |  40 +++++-
  package.json                                       |   5 +-
  .../MyApprovalsCopilotComponent.manifest.json      |  26 ++++
- .../myApprovals/MyApprovalsCopilotComponent.tsx    |  76 ++++++++++++
+ .../myApprovals/MyApprovalsCopilotComponent.tsx    | 122 ++++++++++++++++
  .../MyApprovalsCopilotComponentProperties.ts       |   8 ++
  src/copilotComponents/myApprovals/loc/en-us.js     |   1 +
  .../myApprovals/loc/mystrings.d.ts                 |   2 +
@@ -89,9 +89,9 @@ config/config.json                                 |  13 +-
  .../myApprovals/requestFullScreen.ts               |   8 ++
  src/shared/components/IMyApprovalsProps.ts         |  16 +++
  .../components/IMyApprovalsState.ts                |   0
- .../components/MyApprovals.module.scss             |   8 ++
- src/shared/components/MyApprovals.test.tsx         | 134 +++++++++++++++++++++
- .../components/MyApprovals.tsx                     |  70 ++++++++---
+ .../components/MyApprovals.module.scss             |  35 +++++
+ src/shared/components/MyApprovals.test.tsx         | 160 +++++++++++++++++++++
+ .../components/MyApprovals.tsx                     |  72 ++++++++--
  src/shared/components/MyApprovalsApp.tsx           |  13 ++
  .../services/HttpClientService.ts                  |   4 +-
  src/webparts/myApprovals/MyApprovalsWebPart.tsx    |   8 +-
@@ -99,7 +99,7 @@ config/config.json                                 |  13 +-
  src/webparts/myApprovals/loc/en-us.js              |   5 +-
  src/webparts/myApprovals/loc/ja-jp.js              |   5 +-
  src/webparts/myApprovals/loc/mystrings.d.ts        |   3 +
- 29 files changed, 535 insertions(+), 35 deletions(-)
+ 29 files changed, 635 insertions(+), 36 deletions(-)
 
 ## Webpart regression check
 
@@ -114,7 +114,7 @@ Scope: **full-branch**
 ## Build status
 
 **Passed**
-- Production build and package passed with 11 tests; full output is builds/ux-rerun/feature-build-3.log.
+- Production build and package passed with 12 tests; full output is builds/sizing-build.log.
 
 ## Deployment and test steps
 

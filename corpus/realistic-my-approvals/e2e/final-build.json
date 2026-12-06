@@ -1,5 +1,5 @@
 {
   "status": "passed",
   "exitCode": 0,
-  "output": "Production build and package passed with 11 tests; full output is builds/ux-rerun/feature-build-3.log."
+  "output": "Production build and package passed with 12 tests; full output is builds/sizing-build.log."
 }

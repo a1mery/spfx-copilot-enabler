@@ -695,3 +695,119 @@ test("rejects conflicting tool input types before writing", async () => {
     generateCopilotComponent(root, join(root, "expected")),
   ).rejects.toThrow("Conflicting tool schemas");
 });
+
+test("observes inline content, debounces clamped sizes, and cleans up in fullscreen and teardown", async () => {
+  vi.useFakeTimers();
+  try {
+    const mount = { style: {}, className: "", remove: vi.fn() };
+    const element = {
+      clientWidth: 540,
+      ownerDocument: { createElement: vi.fn(() => mount) },
+      appendChild: vi.fn(),
+    };
+    let resize!: (entries: { contentRect: { height: number } }[]) => void;
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const render = vi.fn();
+    const unmount = vi.fn();
+    const request = vi.fn().mockResolvedValue(undefined);
+    class Base {
+      context = { domElement: element };
+      hostContext = { displayMode: "inline", theme: "light" };
+      requestSizeChangeAsync = request;
+      async onTeardown(): Promise<void> {}
+    }
+    const exports: {
+      default?: new () => {
+        _services: object;
+        hostContext: { displayMode: string };
+        render: () => void;
+        onTeardown: () => Promise<void>;
+      };
+    } = {};
+    const modules: Record<string, unknown> = {
+      react: { createElement: (_type: unknown, props: unknown) => props },
+      "react-dom/client": { createRoot: () => ({ render, unmount }) },
+      "@fluentui/react-components": {},
+      "@microsoft/sp-copilot-component": { BaseCopilotComponent: Base },
+      "../../shared/components/SampleApp": { SampleApp: () => null },
+    };
+    const source = ts.transpileModule(
+      adapterSource("Sample", [], false, true),
+      {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText;
+    runInNewContext(source, {
+      exports,
+      require: (id: string) => modules[id],
+      ResizeObserver: class {
+        constructor(callback: typeof resize) {
+          resize = callback;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+      setTimeout,
+      clearTimeout,
+      console,
+    });
+    const adapter = new exports.default!();
+    adapter._services = {};
+    adapter.render();
+    expect(observe).toHaveBeenCalledWith(mount);
+    const change = (height: number): void =>
+      resize([{ contentRect: { height } }]);
+    change(40);
+    change(100);
+    expect(request).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request).toHaveBeenLastCalledWith(540, 200);
+    change(100);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request).toHaveBeenCalledTimes(1);
+    change(300);
+    change(900);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenLastCalledWith(540, 720);
+    element.clientWidth = 0;
+    change(350.2);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request).toHaveBeenLastCalledWith(680, 351);
+    change(400);
+    adapter.hostContext.displayMode = "fullscreen";
+    adapter.render();
+    expect(mount.className).toBe("spfx-copilot-full");
+    expect(mount.style).toEqual({
+      height: "100%",
+      overflow: "auto",
+      boxSizing: "border-box",
+    });
+    expect(render).toHaveBeenLastCalledWith(
+      expect.objectContaining({ style: { height: "100%" } }),
+    );
+    change(500);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request).toHaveBeenCalledTimes(3);
+    adapter.hostContext.displayMode = "inline";
+    adapter.render();
+    expect(mount.className).toBe("");
+    expect(mount.style).toMatchObject({ height: "auto", overflow: "visible" });
+    change(351);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request).toHaveBeenCalledTimes(4);
+    change(500);
+    await adapter.onTeardown();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(disconnect).toHaveBeenCalled();
+    expect(unmount).toHaveBeenCalledOnce();
+    expect(mount.remove).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});

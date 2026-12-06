@@ -1,15 +1,15 @@
-From 1873ac04be655f40f9ac7fa0fb2da802ff79f475 Mon Sep 17 00:00:00 2001
+From 7aec7b25c79ce7106c026b595fc26aa8e49be327 Mon Sep 17 00:00:00 2001
 From: Copilot E2E <copilot-e2e@example.invalid>
 Date: Sat, 5 Dec 2026 22:54:13 +0000
 Subject: [PATCH] refactor: extract shared UX
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 ---
- src/shared/components/IMyApprovalsProps.ts    |  16 +++
+ src/shared/components/IMyApprovalsProps.ts    |  16 ++
  .../components/IMyApprovalsState.ts           |   0
- .../components/MyApprovals.module.scss        |   8 ++
- src/shared/components/MyApprovals.test.tsx    | 134 ++++++++++++++++++
- .../components/MyApprovals.tsx                |  70 +++++++--
+ .../components/MyApprovals.module.scss        |  35 ++++
+ src/shared/components/MyApprovals.test.tsx    | 160 ++++++++++++++++++
+ .../components/MyApprovals.tsx                |  72 ++++++--
  src/shared/components/MyApprovalsApp.tsx      |  13 ++
  .../services/HttpClientService.ts             |   0
  .../myApprovals/MyApprovalsWebPart.tsx        |   8 +-
@@ -17,12 +17,12 @@ Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
  src/webparts/myApprovals/loc/en-us.js         |   5 +-
  src/webparts/myApprovals/loc/ja-jp.js         |   5 +-
  src/webparts/myApprovals/loc/mystrings.d.ts   |   3 +
- 12 files changed, 243 insertions(+), 29 deletions(-)
+ 12 files changed, 297 insertions(+), 30 deletions(-)
  create mode 100644 src/shared/components/IMyApprovalsProps.ts
  rename src/{webparts/myApprovals => shared}/components/IMyApprovalsState.ts (100%)
- rename src/{webparts/myApprovals => shared}/components/MyApprovals.module.scss (84%)
+ rename src/{webparts/myApprovals => shared}/components/MyApprovals.module.scss (56%)
  create mode 100644 src/shared/components/MyApprovals.test.tsx
- rename src/{webparts/myApprovals => shared}/components/MyApprovals.tsx (67%)
+ rename src/{webparts/myApprovals => shared}/components/MyApprovals.tsx (66%)
  create mode 100644 src/shared/components/MyApprovalsApp.tsx
  rename src/{webparts/myApprovals => shared}/services/HttpClientService.ts (100%)
  delete mode 100644 src/webparts/myApprovals/components/IMyApprovalsProps.ts
@@ -54,13 +54,13 @@ similarity index 100%
 rename from src/webparts/myApprovals/components/IMyApprovalsState.ts
 rename to src/shared/components/IMyApprovalsState.ts
 diff --git a/src/webparts/myApprovals/components/MyApprovals.module.scss b/src/shared/components/MyApprovals.module.scss
-similarity index 84%
+similarity index 56%
 rename from src/webparts/myApprovals/components/MyApprovals.module.scss
 rename to src/shared/components/MyApprovals.module.scss
-index 9badf31..b42ea76 100644
+index 9badf31..a486111 100644
 --- a/src/webparts/myApprovals/components/MyApprovals.module.scss
 +++ b/src/shared/components/MyApprovals.module.scss
-@@ -1,5 +1,13 @@
+@@ -1,5 +1,14 @@
  .root {
    width: 100%;
 +  .compactItems {
@@ -68,18 +68,56 @@ index 9badf31..b42ea76 100644
 +    padding-left: 1.5rem;
 +    overflow-wrap: anywhere;
 +  }
++
 +  .compactItem {
 +    margin: 0.5rem 0;
 +  }
    .large {
      display: grid;
      grid-template-columns: auto 1fr;
+@@ -17,6 +26,9 @@
+       margin-top: -1rem;
+     }
+   }
++  &.copilot .large .items {
++    margin-top: 0;
++  }
+   .small {
+     display: grid;
+     grid-template-columns: 1fr;
+@@ -39,3 +51,26 @@
+     justify-content: center;
+   }
+ }
++
++:global(.spfx-copilot-full) .root {
++  height: 100%;
++  box-sizing: border-box;
++  display: flex;
++  flex-direction: column;
++  min-height: 0;
++  > button {
++    flex-shrink: 0;
++  }
++  .large {
++    flex: 1;
++    min-height: 0;
++    grid-template-rows: minmax(0, 1fr);
++    .count {
++      align-self: start;
++    }
++    .items {
++      min-height: 0;
++      overflow: auto;
++    }
++  }
++}
 diff --git a/src/shared/components/MyApprovals.test.tsx b/src/shared/components/MyApprovals.test.tsx
 new file mode 100644
-index 0000000..e29a89c
+index 0000000..a849e24
 --- /dev/null
 +++ b/src/shared/components/MyApprovals.test.tsx
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,160 @@
 +jest.mock('@microsoft/sp-core-library', () => ({ DisplayMode: { Read: 1, Edit: 2 } }));
 +jest.mock('MyApprovalsWebPartStrings', () => ({
 +  ApprovalItemsLabel: 'items',
@@ -104,6 +142,8 @@ index 0000000..e29a89c
 +import MyApprovals from './MyApprovals';
 +import { IMyApprovalsProps } from './IMyApprovalsProps';
 +import styles from './MyApprovals.module.scss';
++
++declare const __dirname: string;
 +
 +Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 +
@@ -195,6 +235,30 @@ index 0000000..e29a89c
 +    expect(container.textContent).toContain('Full screen failed');
 +  });
 +
++  it('uses the unclipped host layout in a fixed-height fullscreen mount without changing the webpart', async () => {
++    const stylesheet = document.createElement('style');
++    const { readFileSync } = jest.requireActual<{ readFileSync: (path: string, encoding: string) => string }>('fs');
++    stylesheet.textContent = readFileSync(`${__dirname}/MyApprovals.module.scss.css`, 'utf8')
++      .replace(/:global\(([^)]+)\)/g, '$1');
++    document.head.appendChild(stylesheet);
++    try {
++      container.className = 'spfx-copilot-full';
++      Object.assign(container.style, { height: '320px', overflow: 'auto', boxSizing: 'border-box' });
++      await render({ ...base, mode: 'full' });
++      expect(container.querySelector(`.${styles.root}`)?.classList.contains(styles.copilot)).toBe(true);
++      expect(container.querySelector(`.${styles.count}`)?.textContent).toContain('7');
++      expect(container.querySelector(`.${styles.items}`)?.textContent).toContain('Title');
++      expect(getComputedStyle(container.querySelector(`.${styles.root}`)!).display).toBe('flex');
++      expect(getComputedStyle(container.querySelector(`.${styles.items}`)!).marginTop).toBe('0px');
++      expect(getComputedStyle(container.querySelector(`.${styles.items}`)!).overflow).toBe('auto');
++      container.className = '';
++      await render({ ...base, mode: 'full', preserveWebPartLayout: true });
++      expect(container.querySelector(`.${styles.root}`)?.classList.contains(styles.copilot)).toBe(false);
++    } finally {
++      stylesheet.remove();
++    }
++  });
++
 +  it('retains href without a callback', async () => {
 +    await render(base);
 +    expect(container.querySelector('a')?.getAttribute('href')).toBe('https://flow.microsoft.com/manage/environments/env/approvals/received/item0');
@@ -215,10 +279,10 @@ index 0000000..e29a89c
 +  });
 +});
 diff --git a/src/webparts/myApprovals/components/MyApprovals.tsx b/src/shared/components/MyApprovals.tsx
-similarity index 67%
+similarity index 66%
 rename from src/webparts/myApprovals/components/MyApprovals.tsx
 rename to src/shared/components/MyApprovals.tsx
-index d3766d1..484378b 100644
+index d3766d1..0bf0695 100644
 --- a/src/webparts/myApprovals/components/MyApprovals.tsx
 +++ b/src/shared/components/MyApprovals.tsx
 @@ -4,6 +4,7 @@ import styles from './MyApprovals.module.scss';
@@ -285,9 +349,12 @@ index d3766d1..484378b 100644
  
    React.useEffect(() => {
      if (!httpService) return;
-@@ -67,18 +100,25 @@ const MyApprovals = ({
+@@ -65,20 +98,27 @@ const MyApprovals = ({
+ 
+   return (
      <div
-       className={styles.root}
+-      className={styles.root}
++      className={`${styles.root}${preserveWebPartLayout ? '' : ` ${styles.copilot}`}`}
        ref={root}>
 +      {canRequestFullScreen && onRequestFullScreen &&
 +        <DefaultButton text={strings.OpenFullScreenLabel} onClick={() => {

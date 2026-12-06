@@ -1,29 +1,28 @@
-From be423a37c7f655e4a5b4dd3464884d9e4455e253 Mon Sep 17 00:00:00 2001
+From 2215730fd63e29de818666ef3eacbfb5ed0d9d1e Mon Sep 17 00:00:00 2001
 From: Copilot E2E <copilot-e2e@example.invalid>
-Date: Sat, 5 Dec 2026 23:00:00 +0000
+Date: Sun, 6 Dec 2026 20:25:42 +0000
 Subject: [PATCH] feat: add Copilot UX component
 
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
 ---
- config/config.json                            |  13 ++-
- config/copilot-agent.json                     |  16 ++++
- copilot/ai-plugin.json                        |   9 +++
+ config/config.json                            |  13 +-
+ config/copilot-agent.json                     |  16 +++
+ copilot/ai-plugin.json                        |   9 ++
  copilot/color.png                             | Bin 0 -> 592 bytes
- copilot/declarativeAgent.json                 |  27 +++++++
- copilot/instruction.txt                       |   7 ++
- copilot/manifest.json                         |  37 +++++++++
+ copilot/declarativeAgent.json                 |  27 ++++
+ copilot/instruction.txt                       |   7 +
+ copilot/manifest.json                         |  37 ++++++
  copilot/outline.png                           | Bin 0 -> 105 bytes
- package-lock.json                             |  40 ++++++++-
+ package-lock.json                             |  40 +++++-
  package.json                                  |   5 +-
- .../MyApprovalsCopilotComponent.manifest.json |  26 ++++++
- .../MyApprovalsCopilotComponent.tsx           |  76 ++++++++++++++++++
+ .../MyApprovalsCopilotComponent.manifest.json |  26 ++++
+ .../MyApprovalsCopilotComponent.tsx           | 122 ++++++++++++++++++
  .../MyApprovalsCopilotComponentProperties.ts  |   8 ++
  .../myApprovals/loc/en-us.js                  |   1 +
  .../myApprovals/loc/mystrings.d.ts            |   2 +
- .../myApprovals/requestFullScreen.test.ts     |  19 +++++
+ .../myApprovals/requestFullScreen.test.ts     |  19 +++
  .../myApprovals/requestFullScreen.ts          |   8 ++
  src/shared/services/HttpClientService.ts      |   4 +-
- 18 files changed, 292 insertions(+), 6 deletions(-)
+ 18 files changed, 338 insertions(+), 6 deletions(-)
  create mode 100644 config/copilot-agent.json
  create mode 100644 copilot/ai-plugin.json
  create mode 100644 copilot/color.png
@@ -339,10 +338,10 @@ index 0000000..ba56b3d
 +}
 diff --git a/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx b/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx
 new file mode 100644
-index 0000000..6b808a2
+index 0000000..9752f41
 --- /dev/null
 +++ b/src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,122 @@
 +import * as React from "react";
 +import { createRoot, type Root } from "react-dom/client";
 +import { createTheme, MessageBar, MessageBarType, ThemeProvider } from "@fluentui/react";
@@ -360,6 +359,10 @@ index 0000000..6b808a2
 +
 +export default class MyApprovalsCopilotComponent extends BaseCopilotComponent<IMyApprovalsCopilotComponentProperties> {
 +  private _root: Root | undefined;
++  private _mount: HTMLDivElement | undefined;
++  private _resizeObserver: ResizeObserver | undefined;
++  private _resizeTimer: ReturnType<typeof setTimeout> | undefined;
++  private _lastHeight: number | undefined;
 +  private _services: ServiceProps | undefined;
 +  private _serviceError: string | undefined;
 +
@@ -382,13 +385,48 @@ index 0000000..6b808a2
 +      ? React.createElement(MessageBar, { messageBarType: MessageBarType.error }, "Unable to load this Copilot component. " + this._serviceError)
 +      : this._services ? this.renderApp(this._services) : undefined;
 +    if (!content) return;
++    const full = this.hostContext.displayMode === "fullscreen";
++    if (!this._mount) {
++      this._mount = this.context.domElement.ownerDocument.createElement("div");
++      this.context.domElement.appendChild(this._mount);
++    }
++    this._mount.className = full ? "spfx-copilot-full" : "";
++    Object.assign(this._mount.style, {
++      height: full ? "100%" : "auto",
++      overflow: full ? "auto" : "visible",
++      boxSizing: "border-box"
++    });
++    this._resizeObserver?.disconnect();
++    if (this._resizeTimer !== undefined) clearTimeout(this._resizeTimer);
++    this._resizeTimer = undefined;
++    if (full) {
++      this._lastHeight = undefined;
++    } else {
++      this._resizeObserver = new ResizeObserver(([entry]) => {
++        if (!entry || this.hostContext.displayMode === "fullscreen") return;
++        const height = Math.min(720, Math.max(200, Math.ceil(entry.contentRect.height)));
++        if (this._resizeTimer !== undefined) clearTimeout(this._resizeTimer);
++        this._resizeTimer = undefined;
++        if (height === this._lastHeight) return;
++        this._resizeTimer = setTimeout(() => {
++          this._resizeTimer = undefined;
++          if (this.hostContext.displayMode === "fullscreen") return;
++          this._lastHeight = height;
++          const width = this.context.domElement.clientWidth || 680;
++          this.requestSizeChangeAsync(width, height).catch((error: unknown) => {
++            console.error("Copilot could not resize this component.", error);
++          });
++        }, 100);
++      });
++      this._resizeObserver.observe(this._mount);
++    }
 +    const locale = (navigator.languages?.[0] || navigator.language || "en").substring(0, 2);
 +    const element = React.createElement(
 +      ThemeProvider,
-+      { theme: createTheme({ isInverted: this.hostContext.theme === "dark" }) },
++      { theme: createTheme({ isInverted: this.hostContext.theme === "dark" }), style: { height: full ? "100%" : undefined } },
 +      React.createElement(IntlProvider, { locale }, content)
 +    );
-+    if (!this._root) this._root = createRoot(this.context.domElement);
++    if (!this._root) this._root = createRoot(this._mount);
 +    this._root.render(element);
 +  }
 +
@@ -412,8 +450,15 @@ index 0000000..6b808a2
 +  }
 +
 +  protected async onTeardown(reason?: string): Promise<void> {
++    this._resizeObserver?.disconnect();
++    this._resizeObserver = undefined;
++    if (this._resizeTimer !== undefined) clearTimeout(this._resizeTimer);
++    this._resizeTimer = undefined;
++    this._lastHeight = undefined;
 +    this._root?.unmount();
 +    this._root = undefined;
++    this._mount?.remove();
++    this._mount = undefined;
 +    this._services = undefined;
 +    this._serviceError = undefined;
 +    await super.onTeardown(reason);

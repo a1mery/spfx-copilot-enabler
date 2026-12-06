@@ -35,6 +35,15 @@ it, never to the target project.
    - In compact mode bound the displayed content (for example, the first
      few items); in full mode show the complete existing UX. Pass `mode="full"`
      from the webpart so its behavior remains unchanged.
+   - The adapter observes its mount element and requests a debounced inline
+     height clamped to 200–720 px. Keep compact content naturally sized.
+     In full screen the mount uses `height: 100%`, `overflow: auto`, and
+     `box-sizing: border-box`, plus the `spfx-copilot-full` class. Use that
+     ancestor class (or an optional `fill` prop) to give the shared root a
+     full-height layout, including any theme-provider wrappers, and make
+     the list area scrollable. Avoid negative margins that clip headers in
+     fixed-height containers. Scope these rules to the Copilot class/prop;
+     the webpart must retain its existing layout without it.
    - For each user-facing link, call `onOpenLink(url)` and prevent the default
      navigation when the callback is provided. Otherwise retain the original
      href and navigation behavior, including target attributes.
