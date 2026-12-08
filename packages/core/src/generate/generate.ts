@@ -84,8 +84,27 @@ export async function generateCopilotComponent(
     throw new Error(`Refusing to overwrite ${directory}`);
   const configPath = resolve(repo, "config/config.json");
   const packagePath = resolve(repo, "package.json");
+  const gitignorePath = resolve(repo, ".gitignore");
   await noSymlinks(repo, configPath);
   await noSymlinks(repo, packagePath);
+  await noSymlinks(repo, gitignorePath);
+  const gitignore = (await exists(gitignorePath))
+    ? await readFile(gitignorePath, "utf8")
+    : "";
+  const ignoreLines = gitignore.split(/\r?\n/);
+  const missingIgnoreEntries = [
+    "teams/*.zip",
+    "teams/.copilot-agent-hotfix.json",
+  ].filter((entry) => !ignoreLines.includes(entry));
+  const newline = gitignore.includes("\r\n") ? "\r\n" : "\n";
+  const updatedGitignore =
+    gitignore +
+    (gitignore && !gitignore.endsWith("\n") && missingIgnoreEntries.length
+      ? newline
+      : "") +
+    (missingIgnoreEntries.length
+      ? `${missingIgnoreEntries.join(newline)}${newline}`
+      : "");
   const config: unknown = JSON.parse(await readFile(configPath, "utf8"));
   const pkg: unknown = JSON.parse(await readFile(packagePath, "utf8"));
   if (
@@ -261,6 +280,8 @@ export async function generateCopilotComponent(
   await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
   if (Object.keys(addedDependencies).length)
     await writeFile(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
+  if (missingIgnoreEntries.length)
+    await writeFile(gitignorePath, updatedGitignore);
   return {
     files: Object.keys(files).map((path) =>
       relative(repo, resolve(directory, path)).split(sep).join("/"),

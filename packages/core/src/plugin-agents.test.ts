@@ -1,4 +1,14 @@
-import { readdir, readFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+  mkdir,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 
 const agentDirectory = new URL(
@@ -25,6 +35,17 @@ test("entry agent follows the full ordered workflow and requires explicit approv
   expect(stages.every((stage) => stage >= 0)).toBe(true);
   expect(stages).toEqual([...stages].sort((left, right) => left - right));
   expect(entry).toContain("`@triage-reviewer` as a read-only");
+  expect(entry).toContain(
+    'tools: ["read", "edit", "search", "execute", "agent"]',
+  );
+  expect(entry).toContain('agents: ["triage-reviewer", "regression-reviewer"]');
+  expect(entry).toContain("never silently substitute self-review");
+  expect(entry).toContain("do not\nsubstitute self-review");
+  expect(entry.match(/git add -A -- \. \|\| exit 1/g)).toHaveLength(2);
+  expect(
+    entry.split("git diff --cached --quiet -- ':(glob)**/.spfx-copilot/**'"),
+  ).toHaveLength(3);
+  expect(entry).not.toContain(":(exclude).spfx-copilot");
   expect(entry).toContain("explicit `yes` in chat");
   expect(entry).toContain("Never approve on the user's behalf");
   expect(entry).toContain("`.github/skills/<skill-name>`");
@@ -46,9 +67,84 @@ test("regression reviewer is read-only and returns report-compatible results", a
   expect(reviewer).toContain('tools: ["read", "search"]');
   expect(reviewer).toMatch(/Do not edit\s+files, run commands/);
   expect(reviewer).toContain('"status": "Passed"');
+  expect(reviewer).toContain('"reviewer": "subagent"');
   expect(reviewer).toContain('"behaviorChanges": []');
   expect(reviewer).toContain("startLine");
   expect(reviewer).toContain("endLine");
+});
+
+test("triage reviewer identifies its provenance", async () => {
+  const reviewer = await readFile(
+    new URL("triage-reviewer.agent.md", agentDirectory),
+    "utf8",
+  );
+  expect(reviewer).toContain("`llmReview.reviewer` to `subagent`");
+});
+
+test("entry agent commit commands stop on staging errors or staged artifacts", async () => {
+  const entry = await readFile(
+    new URL("spfx-copilot-enabler.agent.md", agentDirectory),
+    "utf8",
+  );
+  const commands = [
+    ...entry.matchAll(/```sh\n(git add -A -- \. \|\| exit 1[\s\S]*?)\n```/g),
+  ].map((match) => match[1]!);
+  expect(commands).toHaveLength(2);
+  const root = await mkdtemp(join(tmpdir(), "review-stage-test-"));
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  try {
+    git("init", "-q");
+    git("config", "user.name", "Test");
+    git("config", "user.email", "test@example.test");
+    await writeFile(join(root, "source.txt"), "initial");
+    git("add", "source.txt");
+    git("commit", "-qm", "initial");
+    for (const command of commands) {
+      const original = git("rev-parse", "HEAD");
+      await writeFile(join(root, "source.txt"), `${original}\n`);
+      const stagingFailure = spawnSync(
+        "sh",
+        [
+          "-c",
+          `git() { [ "$1" = add ] && return 1; command git "$@"; }\n${command}`,
+        ],
+        { cwd: root, encoding: "utf8" },
+      );
+      expect(stagingFailure.status).not.toBe(0);
+      expect(git("rev-parse", "HEAD")).toBe(original);
+      await mkdir(join(root, ".spfx-copilot"), { recursive: true });
+      await writeFile(join(root, ".spfx-copilot", "artifact.json"), "{}");
+      const stagedArtifact = spawnSync("sh", ["-c", command], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      expect(stagedArtifact.status).not.toBe(0);
+      expect(stagedArtifact.stderr).toContain(".spfx-copilot files are staged");
+      expect(git("rev-parse", "HEAD")).toBe(original);
+      git("reset", "-q", "--", ".spfx-copilot/artifact.json");
+      await writeFile(join(root, ".gitignore"), ".spfx-copilot/\n");
+      git("add", "-f", ".spfx-copilot/artifact.json");
+      const ignoredStagedArtifact = spawnSync("sh", ["-c", command], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      expect(ignoredStagedArtifact.status).not.toBe(0);
+      expect(git("rev-parse", "HEAD")).toBe(original);
+      git("reset", "-q", "--", ".spfx-copilot/artifact.json");
+      git("reset", "-q", "--", ".gitignore");
+      await rm(join(root, ".gitignore"));
+      await rm(join(root, ".spfx-copilot"), { recursive: true, force: true });
+      const success = spawnSync("sh", ["-c", command], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      expect(success.status).toBe(0);
+      expect(git("rev-parse", "HEAD")).not.toBe(original);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("skill instructions resolve scripts relative to plugin or repository skill folders", async () => {

@@ -15,6 +15,7 @@ export interface ReportArtifact {
     | "Failed at Report";
   verdict: "Add Copilot UX" | "Add with redesign" | "Don't add";
   score: number | null;
+  triageReviewer?: "subagent" | "self";
   effort: "Low" | "Medium" | "High" | null;
   reasons: Reason[];
   tools: Tool[];
@@ -68,6 +69,7 @@ export interface Commit {
 }
 export interface RegressionCheck {
   status: "Passed" | "Failed" | "Not run";
+  reviewer?: "subagent" | "self";
   scope?: "extraction" | "full-branch";
   behaviorChanges: Reason[];
 }

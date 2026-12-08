@@ -13182,6 +13182,10 @@ var baseline_schema_default = {
     schemaVersion: { const: "1.0.0" },
     webpart: { type: "string", minLength: 1 },
     branch: { type: "string", minLength: 1 },
+    baseCommit: {
+      type: "string",
+      pattern: "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
     build: { $ref: "#/definitions/commandResult" },
     tests: {
       type: "object",
@@ -13584,6 +13588,7 @@ var report_schema_default = {
       minimum: 0,
       maximum: 100
     },
+    triageReviewer: { type: "string", enum: ["subagent", "self"] },
     effort: {
       type: ["string", "null"],
       enum: ["Low", "Medium", "High", null]
@@ -13710,8 +13715,13 @@ var report_schema_default = {
       type: "object",
       additionalProperties: false,
       required: ["status", "behaviorChanges"],
+      if: {
+        properties: { status: { enum: ["Passed", "Failed"] } }
+      },
+      then: { required: ["reviewer"] },
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        reviewer: { type: "string", enum: ["subagent", "self"] },
         scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
@@ -13820,8 +13830,9 @@ var triage_schema_default = {
     llmReview: {
       type: "object",
       additionalProperties: false,
-      required: ["adjustment", "reason", "evidence"],
+      required: ["reviewer", "adjustment", "reason", "evidence"],
       properties: {
+        reviewer: { type: "string", enum: ["subagent", "self"] },
         adjustment: { type: "integer", minimum: -15, maximum: 15 },
         reason: { type: "string", minLength: 1 },
         evidence: {
@@ -13968,7 +13979,7 @@ function reasonFromReview(triage) {
   if (!triage.llmReview) return [];
   return [
     {
-      description: `LLM review (${triage.llmReview.adjustment > 0 ? "+" : ""}${triage.llmReview.adjustment}): ${triage.llmReview.reason}`,
+      description: `LLM review by ${triage.llmReview.reviewer} (${triage.llmReview.adjustment > 0 ? "+" : ""}${triage.llmReview.adjustment}): ${triage.llmReview.reason}`,
       evidence: triage.llmReview.evidence
     }
   ];
@@ -13983,6 +13994,17 @@ function reportOverrides(input) {
 }
 function createReport(input) {
   const verdict = input.plan?.verdict ?? input.triage?.verdict ?? "Don't add";
+  const warnings = [...input.warnings ?? []];
+  if (input.triage?.llmReview?.reviewer === "self") {
+    warnings.push(
+      "Triage was self-reviewed, not independently reviewed by a subagent."
+    );
+  }
+  if (input.regressionCheck?.reviewer === "self") {
+    warnings.push(
+      "Regression was self-reviewed, not independently reviewed by a subagent."
+    );
+  }
   const triageReasons = input.triage ? [...input.triage.reasons, ...reasonFromReview(input.triage)].map(
     ({ description, evidence }) => ({ description, evidence })
   ) : [];
@@ -13991,6 +14013,7 @@ function createReport(input) {
     status: failedStatus(input),
     verdict,
     score: input.triage?.score ?? null,
+    ...input.triage?.llmReview ? { triageReviewer: input.triage.llmReview.reviewer } : {},
     effort: input.triage?.effort ?? null,
     reasons: triageReasons,
     tools: reportTools(input),
@@ -14005,7 +14028,7 @@ function createReport(input) {
       behaviorChanges: []
     },
     todos: input.todos ?? [],
-    ...input.warnings?.length ? { warnings: input.warnings } : {},
+    ...warnings.length ? { warnings } : {},
     buildStatus: input.finalBuild ? commandPassed(input.finalBuild) ? "Passed" : "Failed" : input.baseline ? commandPassed(input.baseline.build) ? "Passed" : "Failed" : "Not run",
     deploymentAndTestSteps,
     overrides: reportOverrides(input)
@@ -14047,6 +14070,9 @@ ${commit.files.length ? commit.files.map((file) => `  - \`${file}\``).join("\n")
     "## Verdict",
     "",
     `**${report.verdict}** — ${report.status}`,
+    ...report.triageReviewer ? [
+      `Triage review: **${report.triageReviewer === "self" ? "Self-review — not independent" : "subagent"}**`
+    ] : [],
     "",
     "## Score and effort",
     "",
@@ -14082,7 +14108,8 @@ ${commit.files.length ? commit.files.map((file) => `  - \`${file}\``).join("\n")
     "",
     "## Webpart regression check",
     "",
-    `Status: **${report.webpartRegressionCheck.status}**`,
+    `Status: **${report.webpartRegressionCheck.status}**${report.webpartRegressionCheck.reviewer === "self" ? " — **Self-review — not independent**" : ""}`,
+    ...report.webpartRegressionCheck.reviewer ? [`Reviewer: **${report.webpartRegressionCheck.reviewer}**`] : [],
     ...report.webpartRegressionCheck.scope ? [`Scope: **${report.webpartRegressionCheck.scope}**`] : [],
     lines(behaviorChanges),
     "",
@@ -14152,42 +14179,59 @@ async function git(repo, args) {
     return void 0;
   }
 }
-async function getGitContext(repo) {
+async function getGitContext(repo, baseline) {
   const head = await git(repo, ["rev-parse", "HEAD"]);
-  const upstream = await git(repo, [
-    "rev-parse",
-    "--abbrev-ref",
-    "--symbolic-full-name",
-    "@{upstream}"
-  ]);
-  let branchBase;
-  const defaultBranch = await git(repo, [
-    "symbolic-ref",
-    "--quiet",
-    "--short",
-    "refs/remotes/origin/HEAD"
-  ]);
-  for (const candidate of [
-    upstream,
-    defaultBranch,
-    "origin/main",
-    "origin/master",
-    "main",
-    "master"
-  ]) {
-    if (!head || !candidate || branchBase) continue;
-    const candidateHead = await git(repo, ["rev-parse", candidate]);
-    if (candidateHead && candidateHead !== head) {
-      branchBase = await git(repo, ["merge-base", "HEAD", candidate]);
+  let branchBase = baseline?.baseCommit;
+  let warning;
+  if (branchBase) {
+    const ancestor = await git(repo, [
+      "merge-base",
+      "--is-ancestor",
+      branchBase,
+      "HEAD"
+    ]);
+    if (ancestor === void 0) {
+      throw new Error(
+        `Baseline commit ${branchBase} is unavailable or not an ancestor of HEAD.`
+      );
+    }
+  } else {
+    const upstream = await git(repo, [
+      "rev-parse",
+      "--abbrev-ref",
+      "--symbolic-full-name",
+      "@{upstream}"
+    ]);
+    const defaultBranch = await git(repo, [
+      "symbolic-ref",
+      "--quiet",
+      "--short",
+      "refs/remotes/origin/HEAD"
+    ]);
+    for (const candidate of [
+      upstream,
+      defaultBranch,
+      "origin/main",
+      "origin/master",
+      "main",
+      "master"
+    ]) {
+      if (!head || !candidate || branchBase) continue;
+      const candidateHead = await git(repo, ["rev-parse", candidate]);
+      if (candidateHead && candidateHead !== head) {
+        branchBase = await git(repo, ["merge-base", "HEAD", candidate]);
+      }
     }
   }
   let diffBase = branchBase;
-  if (!diffBase) {
+  if (!baseline?.baseCommit && !diffBase) {
     diffBase = await git(repo, ["rev-parse", "--verify", "HEAD~2"]) ?? await git(repo, ["rev-parse", "--verify", "HEAD^"]) ?? void 0;
   }
+  if (!baseline?.baseCommit) {
+    warning = branchBase ? `Baseline commit missing; branch diff and commit list use merge-base ${branchBase}.` : `Baseline commit missing and merge-base unavailable; branch diff ${diffBase ? `uses ${diffBase}` : "is unavailable"}, and the commit list is limited to the last two commits.`;
+  }
   const diffStat = diffBase ? await git(repo, ["diff", "--stat", `${diffBase}...HEAD`]) ?? "" : "";
-  const logArgs = branchBase ? ["log", `${branchBase}..HEAD`, "--format=%H%x09%s"] : ["log", "-2", "--format=%H%x09%s"];
-  const log = await git(repo, logArgs);
+  const log = branchBase ? await git(repo, ["log", `${branchBase}..HEAD`, "--format=%H%x09%s"]) : await git(repo, ["log", "-2", "--format=%H%x09%s"]);
   const commits = [];
   for (const entry of (log ?? "").split("\n").filter(Boolean)) {
     const [hash, ...messageParts] = entry.split("	");
@@ -14215,7 +14259,7 @@ async function getGitContext(repo) {
       })
     });
   }
-  return { commits, diffStat };
+  return { commits, diffStat, ...warning ? { warning } : {} };
 }
 function finalBuildResult(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -14287,7 +14331,7 @@ async function generateReport(repoPath, outputPath) {
       "Input publisher-warnings.json does not match the report schema."
     );
   }
-  const gitContext = await getGitContext(repo);
+  const gitContext = await getGitContext(repo, baseline);
   const finalBuild = finalBuildInput !== void 0 ? finalBuildResult(finalBuildInput) : void 0;
   const regression = regressionInput !== void 0 ? regressionCheck(regressionInput) : void 0;
   const input = {
@@ -14299,7 +14343,12 @@ async function generateReport(repoPath, outputPath) {
     ...finalBuild ? { finalBuild } : {},
     ...regression ? { regressionCheck: regression } : {},
     ...todos ? { todos } : {},
-    ...warnings ? { warnings } : {},
+    ...warnings || gitContext.warning ? {
+      warnings: [
+        ...warnings ?? [],
+        ...gitContext.warning ? [gitContext.warning] : []
+      ]
+    } : {},
     commits: gitContext.commits,
     branchDiffStat: gitContext.diffStat
   };

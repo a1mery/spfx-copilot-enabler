@@ -9,6 +9,10 @@
     "schemaVersion": { "const": "1.0.0" },
     "webpart": { "type": "string", "minLength": 1 },
     "branch": { "type": "string", "minLength": 1 },
+    "baseCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
     "build": { "$ref": "#/definitions/commandResult" },
     "tests": {
       "type": "object",

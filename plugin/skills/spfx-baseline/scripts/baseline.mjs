@@ -13184,6 +13184,10 @@ var baseline_schema_default = {
     schemaVersion: { const: "1.0.0" },
     webpart: { type: "string", minLength: 1 },
     branch: { type: "string", minLength: 1 },
+    baseCommit: {
+      type: "string",
+      pattern: "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
     build: { $ref: "#/definitions/commandResult" },
     tests: {
       type: "object",
@@ -13586,6 +13590,7 @@ var report_schema_default = {
       minimum: 0,
       maximum: 100
     },
+    triageReviewer: { type: "string", enum: ["subagent", "self"] },
     effort: {
       type: ["string", "null"],
       enum: ["Low", "Medium", "High", null]
@@ -13712,8 +13717,13 @@ var report_schema_default = {
       type: "object",
       additionalProperties: false,
       required: ["status", "behaviorChanges"],
+      if: {
+        properties: { status: { enum: ["Passed", "Failed"] } }
+      },
+      then: { required: ["reviewer"] },
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        reviewer: { type: "string", enum: ["subagent", "self"] },
         scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
@@ -13822,8 +13832,9 @@ var triage_schema_default = {
     llmReview: {
       type: "object",
       additionalProperties: false,
-      required: ["adjustment", "reason", "evidence"],
+      required: ["reviewer", "adjustment", "reason", "evidence"],
       properties: {
+        reviewer: { type: "string", enum: ["subagent", "self"] },
         adjustment: { type: "integer", minimum: -15, maximum: 15 },
         reason: { type: "string", minLength: 1 },
         evidence: {
@@ -14058,6 +14069,11 @@ async function runBaseline({
   const branch = branchForWebpart(webpart);
   const root = (await git(project, ["rev-parse", "--show-toplevel"])).trim();
   await git(root, ["check-ref-format", "--branch", branch]);
+  const trackedStatus = await git(root, [
+    "status",
+    "--porcelain",
+    "--untracked-files=no"
+  ]);
   const status = await git(root, [
     "status",
     "--porcelain",
@@ -14066,7 +14082,7 @@ async function runBaseline({
     ".",
     ":(exclude).spfx-copilot/**"
   ]);
-  if (status.length > 0) {
+  if (trackedStatus.length > 0 || status.length > 0) {
     throw new Error(
       "The git working tree is dirty. Commit or discard changes first."
     );
@@ -14086,6 +14102,7 @@ async function runBaseline({
   if (originalBranch === "HEAD") {
     throw new Error("Baseline requires a named current branch.");
   }
+  const baseCommit = (await git(root, ["rev-parse", "--verify", "HEAD"])).trim();
   await git(root, ["switch", "-c", branch]);
   const buildCommand = scripts.build ? "npm" : "npx";
   const buildArgs = scripts.build ? ["run", "build"] : ["heft", "build"];
@@ -14120,11 +14137,12 @@ async function runBaseline({
     };
   }
   await git(root, ["reset", "--hard", "HEAD"]);
-  await git(root, ["clean", "-fd"]);
+  await git(root, ["clean", "-fd", "-e", "/.spfx-copilot/"]);
   const artifact = {
     schemaVersion: "1.0.0",
     webpart,
     branch,
+    baseCommit,
     build,
     tests
   };

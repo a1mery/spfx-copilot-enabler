@@ -213,7 +213,11 @@ test("Ready with TODOs report snapshot", () => {
     triage: triage("Add Copilot UX"),
     plan,
     baseline: passedBaseline,
-    regressionCheck: { status: "Passed", behaviorChanges: [] },
+    regressionCheck: {
+      status: "Passed",
+      reviewer: "subagent",
+      behaviorChanges: [],
+    },
     commits: generatedCommits(),
     finalBuild: { status: "passed", exitCode: 0, output: "Build passed." },
     todos,
@@ -232,7 +236,11 @@ test("publisher warnings are visible without changing Ready status", () => {
     triage: triage("Add Copilot UX"),
     plan,
     baseline: passedBaseline,
-    regressionCheck: { status: "Passed", behaviorChanges: [] },
+    regressionCheck: {
+      status: "Passed",
+      reviewer: "subagent",
+      behaviorChanges: [],
+    },
     commits: generatedCommits(),
     finalBuild: { status: "passed", exitCode: 0, output: "Build passed." },
     warnings: [warning],
@@ -251,7 +259,11 @@ test("regression failure is named and prevents a Ready status", () => {
     triage: triage("Add Copilot UX"),
     plan,
     baseline: passedBaseline,
-    regressionCheck: { status: "Failed", behaviorChanges: [] },
+    regressionCheck: {
+      status: "Failed",
+      reviewer: "subagent",
+      behaviorChanges: [],
+    },
     commits: generatedCommits(),
   });
 
@@ -268,6 +280,7 @@ test("reports the scope of a full-branch regression review", () => {
     baseline: passedBaseline,
     regressionCheck: {
       status: "Passed",
+      reviewer: "subagent",
       behaviorChanges: [],
       scope: "full-branch",
     },
@@ -276,6 +289,59 @@ test("reports the scope of a full-branch regression review", () => {
   });
 
   expect(renderReport(report)).toContain("Scope: **full-branch**");
+  expect(renderReport(report)).toContain("Reviewer: **subagent**");
+});
+
+test("self-reviews are disclosed without hiding existing warnings", () => {
+  const reviewedTriage = triage("Add Copilot UX");
+  reviewedTriage.llmReview = {
+    reviewer: "self",
+    adjustment: 0,
+    reason: "Score is appropriate.",
+    evidence,
+  };
+  const report = createReport({
+    triage: reviewedTriage,
+    regressionCheck: {
+      status: "Passed",
+      reviewer: "self",
+      behaviorChanges: [],
+    },
+    warnings: ["Existing warning."],
+  });
+  expect(report.warnings).toEqual([
+    "Existing warning.",
+    "Triage was self-reviewed, not independently reviewed by a subagent.",
+    "Regression was self-reviewed, not independently reviewed by a subagent.",
+  ]);
+  expect(renderReport(report)).toContain("LLM review by self");
+  expect(renderReport(report)).toContain(
+    "Triage review: **Self-review — not independent**",
+  );
+  expect(renderReport(report)).toContain(
+    "Status: **Passed** — **Self-review — not independent**",
+  );
+  expect(renderReport(report)).toContain("Reviewer: **self**");
+  expect(renderReport(report)).toContain("Regression was self-reviewed");
+});
+
+test("completed regression reviews require valid reviewer provenance", () => {
+  const report = createReport({
+    regressionCheck: {
+      status: "Passed",
+      reviewer: "subagent",
+      behaviorChanges: [],
+    },
+  });
+  for (const reviewer of [undefined, "unknown"]) {
+    const invalid = structuredClone(report);
+    (
+      invalid.webpartRegressionCheck as unknown as Record<string, unknown>
+    ).reviewer = reviewer;
+    expect(validateReport(invalid)).toBe(false);
+  }
+  report.webpartRegressionCheck.reviewer = "self";
+  expect(validateReport(report)).toBe(true);
 });
 
 test("final build failure is Failed at Generate report snapshot", () => {
@@ -285,7 +351,11 @@ test("final build failure is Failed at Generate report snapshot", () => {
     triage: triage("Add Copilot UX"),
     plan,
     baseline: passedBaseline,
-    regressionCheck: { status: "Passed", behaviorChanges: [] },
+    regressionCheck: {
+      status: "Passed",
+      reviewer: "subagent",
+      behaviorChanges: [],
+    },
     commits: generatedCommits(),
     finalBuild: { status: "failed", exitCode: 1, output: "Build failed." },
   });
@@ -306,7 +376,11 @@ test("changed plan approval prevents a Ready report", () => {
     triage: triage("Add Copilot UX"),
     plan: changedPlan,
     baseline: passedBaseline,
-    regressionCheck: { status: "Passed", behaviorChanges: [] },
+    regressionCheck: {
+      status: "Passed",
+      reviewer: "subagent",
+      behaviorChanges: [],
+    },
     commits: generatedCommits(),
     finalBuild: { status: "passed", exitCode: 0, output: "Build passed." },
   });
@@ -398,7 +472,11 @@ test.each([
       triage: triage("Add Copilot UX"),
       plan,
       baseline: passedBaseline,
-      regressionCheck: { status: "Passed", behaviorChanges: [] },
+      regressionCheck: {
+        status: "Passed",
+        reviewer: "subagent",
+        behaviorChanges: [],
+      },
       commits: generatedCommits(),
       finalBuild: { status: "passed", exitCode: 0, output: "Build passed." },
       ...overrides,

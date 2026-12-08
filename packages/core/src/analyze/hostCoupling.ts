@@ -1172,14 +1172,20 @@ export async function analyzeHostCoupling(
   selectedAlias?: string,
 ): Promise<HostAnalysis> {
   const root = resolve(repo);
-  const allSources: Source[] = project.getSourceFiles().map((source) => {
-    const path = resolve(source.getFilePath());
-    return {
-      path,
-      file: repoPath(root, path),
-      node: source.compilerNode as unknown as ts.SourceFile,
-    };
-  });
+  const allSources: Source[] = project
+    .getSourceFiles()
+    .filter(
+      (source) =>
+        relative(root, resolve(source.getFilePath())).split(sep)[0] === "src",
+    )
+    .map((source) => {
+      const path = resolve(source.getFilePath());
+      return {
+        path,
+        file: repoPath(root, path),
+        node: source.compilerNode as unknown as ts.SourceFile,
+      };
+    });
   const candidates = allSources.filter((source) =>
     source.node.statements.some(
       (statement) =>
@@ -1239,7 +1245,7 @@ export async function analyzeHostCoupling(
   const reachable = allSources.filter((source) =>
     reachablePaths.has(source.path),
   );
-  const stylePaths = await findStyles(root);
+  const stylePaths = await findStyles(resolve(root, "src"));
   const reachableStyles = new Map<string, Evidence>();
   const configPath = resolve(root, "tsconfig.json");
   const config = ts.readConfigFile(configPath, ts.sys.readFile);

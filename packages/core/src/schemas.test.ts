@@ -187,7 +187,11 @@ const examples: {
       agentInstructions: ["Use the tool."],
       commits: [{ hash: "abc123", message: "refactor: extract UX", files: [] }],
       branchDiffStat: "1 file changed, 1 insertion(+)",
-      webpartRegressionCheck: { status: "Passed", behaviorChanges: [] },
+      webpartRegressionCheck: {
+        status: "Passed",
+        reviewer: "subagent",
+        behaviorChanges: [],
+      },
       todos: [
         { file: "src/TODO.ts", reason: "Review generated code", evidence },
       ],

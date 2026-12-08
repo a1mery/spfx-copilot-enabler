@@ -15,7 +15,7 @@ const temporaryRoots: string[] = [];
 async function analyzeSource(text: string) {
   const repo = `${corpusRoot}/deep-context`;
   const project = new Project({ useInMemoryFileSystem: true });
-  project.createSourceFile(`${repo}/FlowWebPart.tsx`, text);
+  project.createSourceFile(`${repo}/src/FlowWebPart.tsx`, text);
   return analyzeHostCoupling(project, repo, "FlowWebPart");
 }
 
@@ -36,6 +36,22 @@ test("tracks context and display mode through four component levels", async () =
   );
   expect(depths.get("context")).toBeGreaterThanOrEqual(4);
   expect(depths.get("displayMode")).toBeGreaterThanOrEqual(4);
+});
+
+test("does not discover host or UX entry points from scripts", async () => {
+  const repo = `${corpusRoot}/deep-context`;
+  const project = new Project({ useInMemoryFileSystem: true });
+  project.createSourceFile(
+    `${repo}/scripts/ScriptWebPart.tsx`,
+    `class ScriptWebPart extends BaseClientSideWebPart {
+  render() { return <App context={this.context} />; }
+}
+function App({ context }) { return <div>{context.pageContext.user.displayName}</div>; }`,
+  );
+
+  await expect(
+    analyzeHostCoupling(project, repo, "ScriptWebPart"),
+  ).rejects.toThrow("Could not locate webpart source for host analysis.");
 });
 
 test("tracks host values through service construction and createElement props", async () => {

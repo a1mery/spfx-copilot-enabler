@@ -91,32 +91,39 @@ async function findFiles(
 }
 
 function sourceFiles(project: Project, repo: string): Source[] {
-  return project.getSourceFiles().map((sourceFile) => {
-    const node = sourceFile.compilerNode as unknown as ts.SourceFile;
-    const constants = new Map<string, ts.Expression>();
-    const initializers = new Map<string, ts.Expression>();
-    const visit = (child: ts.Node): void => {
-      if (
-        ts.isVariableDeclaration(child) &&
-        ts.isIdentifier(child.name) &&
-        child.initializer
-      ) {
-        initializers.set(child.name.text, child.initializer);
-        if (child.parent.flags & ts.NodeFlags.Const) {
-          constants.set(child.name.text, child.initializer);
+  return project
+    .getSourceFiles()
+    .filter(
+      (sourceFile) =>
+        relative(repo, resolve(sourceFile.getFilePath())).split(sep)[0] ===
+        "src",
+    )
+    .map((sourceFile) => {
+      const node = sourceFile.compilerNode as unknown as ts.SourceFile;
+      const constants = new Map<string, ts.Expression>();
+      const initializers = new Map<string, ts.Expression>();
+      const visit = (child: ts.Node): void => {
+        if (
+          ts.isVariableDeclaration(child) &&
+          ts.isIdentifier(child.name) &&
+          child.initializer
+        ) {
+          initializers.set(child.name.text, child.initializer);
+          if (child.parent.flags & ts.NodeFlags.Const) {
+            constants.set(child.name.text, child.initializer);
+          }
         }
-      }
-      ts.forEachChild(child, visit);
-    };
-    visit(node);
-    return {
-      path: sourceFile.getFilePath(),
-      file: relative(repo, sourceFile.getFilePath()).split(sep).join("/"),
-      node,
-      constants,
-      initializers,
-    };
-  });
+        ts.forEachChild(child, visit);
+      };
+      visit(node);
+      return {
+        path: sourceFile.getFilePath(),
+        file: relative(repo, sourceFile.getFilePath()).split(sep).join("/"),
+        node,
+        constants,
+        initializers,
+      };
+    });
 }
 
 function evidenceFor(source: Source, node: ts.Node): Evidence {

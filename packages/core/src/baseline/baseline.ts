@@ -188,6 +188,11 @@ export async function runBaseline({
   const root = (await git(project, ["rev-parse", "--show-toplevel"])).trim();
   await git(root, ["check-ref-format", "--branch", branch]);
 
+  const trackedStatus = await git(root, [
+    "status",
+    "--porcelain",
+    "--untracked-files=no",
+  ]);
   const status = await git(root, [
     "status",
     "--porcelain",
@@ -196,7 +201,7 @@ export async function runBaseline({
     ".",
     ":(exclude).spfx-copilot/**",
   ]);
-  if (status.length > 0) {
+  if (trackedStatus.length > 0 || status.length > 0) {
     throw new Error(
       "The git working tree is dirty. Commit or discard changes first.",
     );
@@ -225,6 +230,9 @@ export async function runBaseline({
     throw new Error("Baseline requires a named current branch.");
   }
 
+  const baseCommit = (
+    await git(root, ["rev-parse", "--verify", "HEAD"])
+  ).trim();
   await git(root, ["switch", "-c", branch]);
 
   const buildCommand = scripts.build ? "npm" : "npx";
@@ -267,12 +275,13 @@ export async function runBaseline({
   }
 
   await git(root, ["reset", "--hard", "HEAD"]);
-  await git(root, ["clean", "-fd"]);
+  await git(root, ["clean", "-fd", "-e", "/.spfx-copilot/"]);
 
   const artifact: BaselineArtifact = {
     schemaVersion: "1.0.0",
     webpart,
     branch,
+    baseCommit,
     build,
     tests,
   };

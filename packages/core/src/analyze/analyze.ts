@@ -706,7 +706,7 @@ export async function analyzeProject(
   const alias = manifestEntryName(selected);
   if (!alias) throw new Error("Selected webpart manifest has no alias.");
 
-  const sourcePaths = await findFiles(repo, (name) =>
+  const sourcePaths = await findFiles(resolve(repo, "src"), (name) =>
     /\.(?:tsx?|jsx?)$/i.test(name),
   );
   const project = new Project({
