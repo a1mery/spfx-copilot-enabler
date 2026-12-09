@@ -122,6 +122,86 @@ test("generates the approved personal-links component from the CLI", async () =>
   expect(second.id).not.toBe(firstId);
 });
 
+test.each([
+  {
+    initial: undefined,
+    expected: "teams/*.zip\nteams/.copilot-agent-hotfix.json\n",
+  },
+  {
+    initial: "node_modules\n# teams/*.zip\n",
+    expected:
+      "node_modules\n# teams/*.zip\nteams/*.zip\nteams/.copilot-agent-hotfix.json\n",
+  },
+  {
+    initial: "node_modules\r\nteams/*.zip",
+    expected:
+      "node_modules\r\nteams/*.zip\r\nteams/.copilot-agent-hotfix.json\r\n",
+  },
+  {
+    initial: "teams/*.zip\nteams/.copilot-agent-hotfix.json",
+    expected: "teams/*.zip\nteams/.copilot-agent-hotfix.json",
+  },
+])(
+  "adds missing Teams ignore entries without disturbing existing content",
+  async ({ initial, expected }) => {
+    const root = await setup();
+    const path = join(root, ".gitignore");
+    if (initial === undefined) await rm(path, { force: true });
+    else await writeFile(path, initial);
+
+    await generateCopilotComponent(root, join(root, "expected"));
+    expect(await readFile(path, "utf8")).toBe(expected);
+
+    await rm(join(root, "src/copilotComponents/personalLinks"), {
+      recursive: true,
+    });
+    const configPath = join(root, "config/config.json");
+    const config = JSON.parse(await readFile(configPath, "utf8"));
+    delete config.bundles["personal-links-copilot-component"];
+    delete config.localizedResources.PersonalLinksCopilotComponentStrings;
+    await writeFile(configPath, JSON.stringify(config));
+    await generateCopilotComponent(root, join(root, "expected"));
+    expect(await readFile(path, "utf8")).toBe(expected);
+  },
+);
+
+test("does not update .gitignore when generation is rejected", async () => {
+  const root = await setup();
+  const path = join(root, ".gitignore");
+  await writeFile(path, "existing\n");
+  const planPath = join(root, "expected/plan.json");
+  const plan = JSON.parse(await readFile(planPath, "utf8"));
+  plan.approved = false;
+  await writeFile(planPath, JSON.stringify(plan));
+
+  await expect(
+    generateCopilotComponent(root, join(root, "expected")),
+  ).rejects.toThrow("Approve");
+  expect(await readFile(path, "utf8")).toBe("existing\n");
+});
+
+test("refuses a symbolic link for .gitignore before writing", async () => {
+  const root = await setup();
+  const path = join(root, ".gitignore");
+  const target = join(root, "ignore-target");
+  await writeFile(target, "existing\n");
+  await rm(path, { force: true });
+  await symlink(target, path);
+
+  await expect(
+    generateCopilotComponent(root, join(root, "expected")),
+  ).rejects.toThrow("symbolic link");
+  expect(await readFile(target, "utf8")).toBe("existing\n");
+  await expect(
+    readFile(
+      join(
+        root,
+        "src/copilotComponents/personalLinks/PersonalLinksCopilotComponent.tsx",
+      ),
+    ),
+  ).rejects.toThrow();
+});
+
 test.each(["bundle", "resource"])(
   "rejects an existing %s without writing files",
   async (key) => {

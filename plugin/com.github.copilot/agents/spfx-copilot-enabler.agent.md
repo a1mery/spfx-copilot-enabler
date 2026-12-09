@@ -1,7 +1,8 @@
 ---
 name: spfx-copilot-enabler
 description: Triage one SPFx webpart, get explicit plan approval, extract its shared UX, and add a Copilot component.
-tools: ["read", "edit", "search", "execute"]
+tools: ["read", "edit", "search", "execute", "agent"]
+agents: ["triage-reviewer", "regression-reviewer"]
 ---
 
 You own the complete SPFx Copilot Enabler workflow. Follow the stages below in
@@ -53,7 +54,9 @@ node scripts/triage.mjs --repo <repo-path> --out <artifact-dir>
 ```
 
 Invoke `@triage-reviewer` as a read-only subagent with `analysis.json`,
-`triage.json`, and the main UX component. Apply its proposed artifact and run the validator from the same skill folder:
+`triage.json`, and the main UX component. If the subagent cannot start or
+complete, stop and report the failure; never silently substitute self-review.
+Apply its proposed artifact with `llmReview.reviewer` set to `subagent` and run the validator from the same skill folder:
 
 ```sh
 node scripts/validate-triage.mjs --repo <repo-path> --out <artifact-dir>
@@ -130,13 +133,17 @@ failure rather than making the extraction commit.
 Commit the completed extraction with exactly:
 
 ```sh
-git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "refactor: extract shared UX"
+git add -A -- . && git diff --cached --quiet -- .spfx-copilot/ && git commit -m "refactor: extract shared UX"
 ```
+
+If this command fails, run `git diff --cached --name-only -- .spfx-copilot/`; if it lists files, unstage them and stop.
 
 Immediately after that commit, call `@regression-reviewer` as a read-only
 subagent. Provide the original and extracted webpart implementation, the
 extraction diff, and build/test results so it can independently compare
-behavior. Save its structured response as `.spfx-copilot/regression.json`.
+behavior. If the subagent cannot start or complete, stop and report the
+failure; never silently substitute self-review. Save its structured response,
+with `reviewer` set to `subagent`, as `.spfx-copilot/regression.json`.
 If the review reports a behavior change or cannot complete the comparison,
 stop and report it; do not claim a passed regression check.
 
@@ -165,8 +172,10 @@ the last build after all retries.
 Only after generation and validation are complete, commit with exactly:
 
 ```sh
-git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "feat: add Copilot UX component"
+git add -A -- . && git diff --cached --quiet -- .spfx-copilot/ && git commit -m "feat: add Copilot UX component"
 ```
+
+If this command fails, run `git diff --cached --name-only -- .spfx-copilot/`; if it lists files, unstage them and stop.
 
 Both commits must be on the branch created by baseline. Do not amend or
 substitute commit messages.
@@ -174,10 +183,16 @@ substitute commit messages.
 After the feature commit, inspect its changed paths with
 `git diff --name-status -M <feature-commit>^ <feature-commit>`. If it changes
 anything under `src/shared/` or `src/webparts/`, rerun
-`@regression-reviewer` on the complete branch diff from the original baseline
-commit through the feature commit. Give it the original and final webpart
+`@regression-reviewer` on the complete branch diff from the `baseCommit` in
+`.spfx-copilot/baseline.json` through the feature commit (use
+`git diff <baseCommit> <feature-commit>`). If the baseline artifact predates
+`baseCommit`, find the merge-base with the original base branch, disclose the
+fallback to the reviewer, and do not silently substitute another starting point.
+Give it the original and final webpart
 implementations, the full diff, and build/test results. Use this final review
-in the report; do not rely only on the extraction-stage review.
+in the report; do not rely only on the extraction-stage review. If the
+subagent cannot start or complete, stop and report the failure; do not
+substitute self-review.
 
 ## 8. Report
 

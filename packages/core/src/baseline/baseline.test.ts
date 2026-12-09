@@ -13,6 +13,7 @@ import { promisify } from "node:util";
 import { afterEach, expect, test } from "vitest";
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import { planApprovalHash } from "../plan/plan.js";
+import { validateBaseline } from "../schemas.js";
 import { runBaseline } from "./baseline.js";
 
 const execFile = promisify(execFileCallback);
@@ -125,13 +126,27 @@ test("creates the alias branch and runs build and tests with bounded output", as
     "for (let index = 0; index < 205; index++) console.log(`build-${index}`); console.log(process.cwd());",
     'console.log("Tests  2 passed (2)");',
   );
+  await execFile("git", ["-C", root, "switch", "-c", "release"]);
+  const baseCommit = (
+    await execFile("git", ["-C", root, "rev-parse", "HEAD"])
+  ).stdout.trim();
 
-  const artifact = await runBaseline(
-    await baselineOptions(root, "PersonalLinksWebPart"),
-  );
+  const options = await baselineOptions(root, "PersonalLinksWebPart");
+  const artifact = await runBaseline(options);
 
   expect(artifact.webpart).toBe("PersonalLinksWebPart");
   expect(artifact.branch).toBe("copilot/personal-links");
+  expect(artifact.baseCommit).toBe(baseCommit);
+  expect(validateBaseline(artifact)).toBe(true);
+  expect(validateBaseline({ ...artifact, baseCommit: "not-a-commit" })).toBe(
+    false,
+  );
+  const legacyArtifact = { ...artifact };
+  delete legacyArtifact.baseCommit;
+  expect(validateBaseline(legacyArtifact)).toBe(true);
+  expect(
+    JSON.parse(await readFile(join(options.out, "baseline.json"), "utf8")),
+  ).toMatchObject({ baseCommit });
   expect(artifact.build).toMatchObject({ status: "passed", exitCode: 0 });
 
   expect(artifact.build.output.split("\n").at(-1)).toBe(root);
@@ -153,6 +168,54 @@ test("creates the alias branch and runs build and tests with bounded output", as
   expect(
     (await execFile("git", ["-C", root, "status", "--porcelain"])).stdout,
   ).toBe("");
+});
+
+test("refuses staged or unstaged tracked changes in the artifact directory", async () => {
+  const root = await createRepo("console.log('build');");
+  const gitRoot = resolve(root, "..");
+  const artifactDir = join(gitRoot, ".spfx-copilot");
+  await mkdir(artifactDir);
+  const tracked = join(artifactDir, "tracked.txt");
+  await writeFile(tracked, "original");
+  await execFile("git", ["-C", root, "add", "-f", tracked]);
+  await execFile("git", [
+    "-C",
+    root,
+    "commit",
+    "--quiet",
+    "-m",
+    "track artifact",
+  ]);
+  const options = await baselineOptions(root, "sample");
+  await writeFile(tracked, "staged change");
+  await execFile("git", ["-C", root, "add", "-f", tracked]);
+  await expect(runBaseline(options)).rejects.toThrow("working tree is dirty");
+  expect(await readFile(tracked, "utf8")).toBe("staged change");
+  expect(
+    (await execFile("git", ["-C", root, "diff", "--cached", "--name-only"]))
+      .stdout,
+  ).toContain(".spfx-copilot/tracked.txt");
+  await execFile("git", [
+    "-C",
+    root,
+    "reset",
+    "--quiet",
+    "HEAD",
+    "--",
+    tracked,
+  ]);
+  await expect(runBaseline(options)).rejects.toThrow("working tree is dirty");
+  expect(await readFile(tracked, "utf8")).toBe("staged change");
+});
+
+test("preserves untracked baseline artifacts during cleanup", async () => {
+  const root = await createRepo('console.log("build passed");');
+  const options = await baselineOptions(root, "sample");
+  const artifactDir = join(resolve(root, ".."), ".spfx-copilot");
+  await mkdir(artifactDir);
+  await writeFile(join(artifactDir, "keep.json"), "keep");
+  await runBaseline(options);
+  expect(await readFile(join(artifactDir, "keep.json"), "utf8")).toBe("keep");
 });
 
 test("rejects a plan changed since approval before creating a branch", async () => {

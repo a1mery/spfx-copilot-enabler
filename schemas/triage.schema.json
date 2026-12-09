@@ -72,8 +72,9 @@
     "llmReview": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["adjustment", "reason", "evidence"],
+      "required": ["reviewer", "adjustment", "reason", "evidence"],
       "properties": {
+        "reviewer": { "type": "string", "enum": ["subagent", "self"] },
         "adjustment": { "type": "integer", "minimum": -15, "maximum": 15 },
         "reason": { "type": "string", "minLength": 1 },
         "evidence": {

@@ -33,6 +33,7 @@ interface CliOptions {
 interface GitContext {
   commits: Commit[];
   diffStat: string;
+  warning?: string;
 }
 
 function parseArgs(args: string[]): CliOptions {
@@ -85,49 +86,73 @@ async function git(repo: string, args: string[]): Promise<string | undefined> {
   }
 }
 
-async function getGitContext(repo: string): Promise<GitContext> {
+async function getGitContext(
+  repo: string,
+  baseline?: BaselineArtifact,
+): Promise<GitContext> {
   const head = await git(repo, ["rev-parse", "HEAD"]);
-  const upstream = await git(repo, [
-    "rev-parse",
-    "--abbrev-ref",
-    "--symbolic-full-name",
-    "@{upstream}",
-  ]);
-  let branchBase: string | undefined;
-  const defaultBranch = await git(repo, [
-    "symbolic-ref",
-    "--quiet",
-    "--short",
-    "refs/remotes/origin/HEAD",
-  ]);
-  for (const candidate of [
-    upstream,
-    defaultBranch,
-    "origin/main",
-    "origin/master",
-    "main",
-    "master",
-  ]) {
-    if (!head || !candidate || branchBase) continue;
-    const candidateHead = await git(repo, ["rev-parse", candidate]);
-    if (candidateHead && candidateHead !== head) {
-      branchBase = await git(repo, ["merge-base", "HEAD", candidate]);
+  let branchBase = baseline?.baseCommit;
+  let warning: string | undefined;
+  if (branchBase) {
+    const ancestor = await git(repo, [
+      "merge-base",
+      "--is-ancestor",
+      branchBase,
+      "HEAD",
+    ]);
+    if (ancestor === undefined) {
+      throw new Error(
+        `Baseline commit ${branchBase} is unavailable or not an ancestor of HEAD.`,
+      );
+    }
+  } else {
+    const upstream = await git(repo, [
+      "rev-parse",
+      "--abbrev-ref",
+      "--symbolic-full-name",
+      "@{upstream}",
+    ]);
+    const defaultBranch = await git(repo, [
+      "symbolic-ref",
+      "--quiet",
+      "--short",
+      "refs/remotes/origin/HEAD",
+    ]);
+    for (const candidate of [
+      upstream,
+      defaultBranch,
+      "origin/main",
+      "origin/master",
+      "main",
+      "master",
+    ]) {
+      if (!head || !candidate || branchBase) continue;
+      const candidateHead = await git(repo, ["rev-parse", candidate]);
+      if (candidateHead && candidateHead !== head) {
+        branchBase = await git(repo, ["merge-base", "HEAD", candidate]);
+      }
     }
   }
   let diffBase = branchBase;
-  if (!diffBase) {
+  if (!baseline?.baseCommit && !diffBase) {
     diffBase =
       (await git(repo, ["rev-parse", "--verify", "HEAD~2"])) ??
       (await git(repo, ["rev-parse", "--verify", "HEAD^"])) ??
       undefined;
   }
+  if (!baseline?.baseCommit) {
+    warning = branchBase
+      ? `Baseline commit missing; branch diff and commit list use merge-base ${branchBase}.`
+      : `Baseline commit missing and merge-base unavailable; branch diff ${
+          diffBase ? `uses ${diffBase}` : "is unavailable"
+        }, and the commit list is limited to the last two commits.`;
+  }
   const diffStat = diffBase
     ? ((await git(repo, ["diff", "--stat", `${diffBase}...HEAD`])) ?? "")
     : "";
-  const logArgs = branchBase
-    ? ["log", `${branchBase}..HEAD`, "--format=%H%x09%s"]
-    : ["log", "-2", "--format=%H%x09%s"];
-  const log = await git(repo, logArgs);
+  const log = branchBase
+    ? await git(repo, ["log", `${branchBase}..HEAD`, "--format=%H%x09%s"])
+    : await git(repo, ["log", "-2", "--format=%H%x09%s"]);
   const commits: Commit[] = [];
   for (const entry of (log ?? "").split("\n").filter(Boolean)) {
     const [hash, ...messageParts] = entry.split("\t");
@@ -162,7 +187,7 @@ async function getGitContext(repo: string): Promise<GitContext> {
         }),
     });
   }
-  return { commits, diffStat };
+  return { commits, diffStat, ...(warning ? { warning } : {}) };
 }
 
 function finalBuildResult(value: unknown): BaselineArtifact["build"] {
@@ -251,7 +276,7 @@ export async function generateReport(
       "Input publisher-warnings.json does not match the report schema.",
     );
   }
-  const gitContext = await getGitContext(repo);
+  const gitContext = await getGitContext(repo, baseline);
   const finalBuild =
     finalBuildInput !== undefined
       ? finalBuildResult(finalBuildInput)
@@ -269,7 +294,14 @@ export async function generateReport(
     ...(finalBuild ? { finalBuild } : {}),
     ...(regression ? { regressionCheck: regression } : {}),
     ...(todos ? { todos } : {}),
-    ...(warnings ? { warnings } : {}),
+    ...(warnings || gitContext.warning
+      ? {
+          warnings: [
+            ...(warnings ?? []),
+            ...(gitContext.warning ? [gitContext.warning] : []),
+          ],
+        }
+      : {}),
     commits: gitContext.commits,
     branchDiffStat: gitContext.diffStat,
   };

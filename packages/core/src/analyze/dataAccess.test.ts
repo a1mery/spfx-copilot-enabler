@@ -184,6 +184,35 @@ test("reports Graph calls and declared permissions in webpart-only-good", async 
   ]);
 });
 
+test("ignores data-access and write interactivity found only in scripts", async () => {
+  const repo = await temporaryDirectory();
+  await mkdir(join(repo, "src"), { recursive: true });
+  await mkdir(join(repo, "scripts"), { recursive: true });
+  await writeFile(
+    join(repo, "src/sample.ts"),
+    `fetch("/src-write", { method: "POST" });`,
+  );
+  await writeFile(
+    join(repo, "scripts/deploy.tsx"),
+    `fetch("/script-write", { method: "POST" });
+export function Deploy() {
+  return <button onClick={() => fetch("/script-button", { method: "POST" })}>Deploy</button>;
+}`,
+  );
+
+  const result = await analyze(repo);
+
+  expect(result.dataAccess.map(({ endpoint }) => endpoint)).toEqual([
+    "/src-write",
+  ]);
+  expect(result.interactivity).toEqual([
+    expect.objectContaining({
+      kind: "write-call",
+      description: "POST /src-write",
+    }),
+  ]);
+});
+
 test("detects clients, permission requests, forms, and submit writes", async () => {
   const repo = await temporaryDirectory();
   await mkdir(join(repo, "config"), { recursive: true });
@@ -290,8 +319,9 @@ export function Form() {
 
 test("retains static endpoint portions around dynamic template and concatenation expressions", async () => {
   const repo = await temporaryDirectory();
+  await mkdir(join(repo, "src"), { recursive: true });
   await writeFile(
-    join(repo, "sample.ts"),
+    join(repo, "src/sample.ts"),
     `declare const base: string, id: string, other: string;
 const path = "/items/";
 const dynamicPath = \`\${base}/items/\${id}/details\`;
@@ -323,8 +353,9 @@ fetch("/plain");
 
 test("detects clients from declared field, parameter and variable types without resolving imports", async () => {
   const repo = await temporaryDirectory();
+  await mkdir(join(repo, "src"), { recursive: true });
   await writeFile(
-    join(repo, "sample.ts"),
+    join(repo, "src/sample.ts"),
     `import type { AadHttpClient, SPHttpClient, MSGraphClientV3, HttpClient } from "unavailable";
 class Service {
   private flowHttpClient!: AadHttpClient;

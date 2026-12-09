@@ -13,7 +13,8 @@ Return a complete proposed `triage.json` artifact. Preserve `schemaVersion`,
 `webpart`, `rubricVersion`, `effort`, and every `reasons` entry exactly as
 provided. Never add, remove, or change rubric signals, their points, or their
 evidence. You may adjust `score` only by an integer from -15 through +15 from
-the initial rubric score. Set `llmReview.adjustment` to that value and provide
+the initial rubric score. Set `llmReview.reviewer` to `subagent` and
+`llmReview.adjustment` to that value and provide
 a non-empty reason plus file-and-line evidence supporting the adjustment.
 Clamp the resulting score to 0–100 and set the verdict from that score: 65 or
 higher is `Add Copilot UX`, 40–64 is `Add with redesign`, and below 40 is

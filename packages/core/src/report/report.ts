@@ -82,7 +82,7 @@ function reasonFromReview(triage: TriageArtifact): Reason[] {
   if (!triage.llmReview) return [];
   return [
     {
-      description: `LLM review (${triage.llmReview.adjustment > 0 ? "+" : ""}${triage.llmReview.adjustment}): ${triage.llmReview.reason}`,
+      description: `LLM review by ${triage.llmReview.reviewer} (${triage.llmReview.adjustment > 0 ? "+" : ""}${triage.llmReview.adjustment}): ${triage.llmReview.reason}`,
       evidence: triage.llmReview.evidence,
     },
   ];
@@ -100,6 +100,17 @@ function reportOverrides(input: ReportInput): Override[] {
 
 export function createReport(input: ReportInput): ReportArtifact {
   const verdict = input.plan?.verdict ?? input.triage?.verdict ?? "Don't add";
+  const warnings = [...(input.warnings ?? [])];
+  if (input.triage?.llmReview?.reviewer === "self") {
+    warnings.push(
+      "Triage was self-reviewed, not independently reviewed by a subagent.",
+    );
+  }
+  if (input.regressionCheck?.reviewer === "self") {
+    warnings.push(
+      "Regression was self-reviewed, not independently reviewed by a subagent.",
+    );
+  }
   const triageReasons = input.triage
     ? [...input.triage.reasons, ...reasonFromReview(input.triage)].map(
         ({ description, evidence }) => ({ description, evidence }),
@@ -110,6 +121,9 @@ export function createReport(input: ReportInput): ReportArtifact {
     status: failedStatus(input),
     verdict,
     score: input.triage?.score ?? null,
+    ...(input.triage?.llmReview
+      ? { triageReviewer: input.triage.llmReview.reviewer }
+      : {}),
     effort: input.triage?.effort ?? null,
     reasons: triageReasons,
     tools: reportTools(input),
@@ -127,7 +141,7 @@ export function createReport(input: ReportInput): ReportArtifact {
       behaviorChanges: [],
     },
     todos: input.todos ?? [],
-    ...(input.warnings?.length ? { warnings: input.warnings } : {}),
+    ...(warnings.length ? { warnings } : {}),
     buildStatus: input.finalBuild
       ? commandPassed(input.finalBuild)
         ? "Passed"
@@ -203,6 +217,11 @@ export function renderReport(
     "## Verdict",
     "",
     `**${report.verdict}** — ${report.status}`,
+    ...(report.triageReviewer
+      ? [
+          `Triage review: **${report.triageReviewer === "self" ? "Self-review — not independent" : "subagent"}**`,
+        ]
+      : []),
     "",
     "## Score and effort",
     "",
@@ -240,7 +259,10 @@ export function renderReport(
     "",
     "## Webpart regression check",
     "",
-    `Status: **${report.webpartRegressionCheck.status}**`,
+    `Status: **${report.webpartRegressionCheck.status}**${report.webpartRegressionCheck.reviewer === "self" ? " — **Self-review — not independent**" : ""}`,
+    ...(report.webpartRegressionCheck.reviewer
+      ? [`Reviewer: **${report.webpartRegressionCheck.reviewer}**`]
+      : []),
     ...(report.webpartRegressionCheck.scope
       ? [`Scope: **${report.webpartRegressionCheck.scope}**`]
       : []),

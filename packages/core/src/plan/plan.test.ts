@@ -123,6 +123,7 @@ function triage(
       },
     ],
     llmReview: {
+      reviewer: "subagent",
       adjustment: 0,
       reason: "The rubric score and verdict are appropriate.",
       evidence,
@@ -455,6 +456,7 @@ test("webpart-only-good excludes existing shared UX files from migration", async
   const corpusAnalysis = analysisArtifact as unknown as AnalysisArtifact;
   const corpusDetect = detectArtifact as unknown as DetectArtifact;
   corpusTriage.llmReview = {
+    reviewer: "subagent",
     adjustment: 0,
     reason: "The rubric score and verdict are appropriate.",
     evidence: corpusTriage.reasons[0]!.evidence,

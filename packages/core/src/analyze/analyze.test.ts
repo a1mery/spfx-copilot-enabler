@@ -184,6 +184,106 @@ test("reports when there are no webpart manifests, with or without a selection",
   ).rejects.toThrow("No webpart manifest found");
 });
 
+test("limits code analysis to src while continuing to read config and manifests", async () => {
+  const repo = await temporaryDirectory();
+  const webpartDirectory = join(repo, "src/webparts/sample");
+  await mkdir(webpartDirectory, { recursive: true });
+  await mkdir(join(repo, "src/shared"), { recursive: true });
+  await mkdir(join(repo, "scripts"), { recursive: true });
+  await mkdir(join(repo, "config"), { recursive: true });
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.manifest.json"),
+    JSON.stringify({ alias: "SampleWebPart", componentType: "WebPart" }),
+  );
+  await writeFile(
+    join(repo, "scripts/SampleMetadata.manifest.json"),
+    JSON.stringify({ alias: "SampleWebPart", componentType: "Extension" }),
+  );
+  await writeFile(
+    join(repo, "config/package-solution.json"),
+    JSON.stringify({
+      solution: {
+        webApiPermissionRequests: [
+          { resource: "Microsoft Graph", scope: "Sites.Read.All" },
+        ],
+      },
+    }),
+  );
+  await writeFile(
+    join(webpartDirectory, "SampleWebPart.tsx"),
+    `import { App } from "../../shared/App";
+class SampleWebPart extends BaseClientSideWebPart<{}> {
+  render() {
+    fetch("/src-write", { method: "POST" });
+    return <App context={this.context} />;
+  }
+}`,
+  );
+  await writeFile(
+    join(repo, "src/shared/App.tsx"),
+    `import "../../scripts/deploy.scss";
+export function App({ context }) {
+  return <div>{context.pageContext.user.displayName}</div>;
+}`,
+  );
+  await writeFile(
+    join(repo, "scripts/deploy.tsx"),
+    `class DeployWebPart extends BaseClientSideWebPart<{}> {
+  render() {
+    fetch("/script-write", { method: "POST" });
+    return <button onClick={() => fetch("/script-button", { method: "POST" })}>Deploy</button>;
+  }
+}`,
+  );
+  await writeFile(
+    join(repo, "scripts/deploy.scss"),
+    ".deploy { display: block; }\n",
+  );
+
+  const actual = await analyzeProject({ repo });
+
+  expect(actual.dataAccess).toEqual([
+    expect.objectContaining({ endpoint: "/src-write", method: "POST" }),
+  ]);
+  expect(
+    actual.interactivity.map(({ description }) => description),
+  ).not.toEqual(
+    expect.arrayContaining([
+      expect.stringContaining("/script-write"),
+      expect.stringContaining("/script-button"),
+    ]),
+  );
+  expect(actual.apiPermissions).toEqual([
+    expect.objectContaining({
+      permission: "Microsoft Graph / Sites.Read.All",
+      evidence: [
+        expect.objectContaining({ file: "config/package-solution.json" }),
+      ],
+    }),
+  ]);
+  expect(actual.hostCoupling.flatMap(({ evidence }) => evidence)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        file: "src/webparts/sample/SampleWebPart.tsx",
+      }),
+    ]),
+  );
+  expect(
+    actual.hostCoupling
+      .flatMap(({ evidence }) => evidence)
+      .some(({ file }) => file.startsWith("scripts/")),
+  ).toBe(false);
+  expect(actual.uxFiles.map(({ path }) => path)).toContain(
+    "src/shared/App.tsx",
+  );
+  expect(actual.uxFiles.some(({ path }) => path.startsWith("scripts/"))).toBe(
+    false,
+  );
+  expect(actual.hostFiles.map(({ path }) => path)).toContain(
+    "scripts/SampleMetadata.manifest.json",
+  );
+});
+
 test("recognizes common PnP property fields by function name", async () => {
   const repo = await temporaryDirectory();
   const webpartDirectory = join(repo, "src/webparts/sample");

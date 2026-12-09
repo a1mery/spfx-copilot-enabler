@@ -13182,6 +13182,10 @@ var baseline_schema_default = {
     schemaVersion: { const: "1.0.0" },
     webpart: { type: "string", minLength: 1 },
     branch: { type: "string", minLength: 1 },
+    baseCommit: {
+      type: "string",
+      pattern: "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
     build: { $ref: "#/definitions/commandResult" },
     tests: {
       type: "object",
@@ -13584,6 +13588,7 @@ var report_schema_default = {
       minimum: 0,
       maximum: 100
     },
+    triageReviewer: { type: "string", enum: ["subagent", "self"] },
     effort: {
       type: ["string", "null"],
       enum: ["Low", "Medium", "High", null]
@@ -13710,8 +13715,13 @@ var report_schema_default = {
       type: "object",
       additionalProperties: false,
       required: ["status", "behaviorChanges"],
+      if: {
+        properties: { status: { enum: ["Passed", "Failed"] } }
+      },
+      then: { required: ["reviewer"] },
       properties: {
         status: { type: "string", enum: ["Passed", "Failed", "Not run"] },
+        reviewer: { type: "string", enum: ["subagent", "self"] },
         scope: { type: "string", enum: ["extraction", "full-branch"] },
         behaviorChanges: {
           type: "array",
@@ -13820,8 +13830,9 @@ var triage_schema_default = {
     llmReview: {
       type: "object",
       additionalProperties: false,
-      required: ["adjustment", "reason", "evidence"],
+      required: ["reviewer", "adjustment", "reason", "evidence"],
       properties: {
+        reviewer: { type: "string", enum: ["subagent", "self"] },
         adjustment: { type: "integer", minimum: -15, maximum: 15 },
         reason: { type: "string", minLength: 1 },
         evidence: {

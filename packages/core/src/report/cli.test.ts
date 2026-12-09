@@ -101,6 +101,10 @@ test("writes reports for partial runs with commit and branch summaries", async (
         output: "Final build passed.",
       })}\n`,
     );
+    await writeFile(
+      join(output, "publisher-warnings.json"),
+      JSON.stringify(["Publisher warning"]),
+    );
 
     await generateReport(repo, output);
 
@@ -128,6 +132,11 @@ test("writes reports for partial runs with commit and branch summaries", async (
     expect(markdown).toContain("App Catalog");
     expect(markdown).toContain("API access");
     expect(markdown).toContain("Install the Copilot agent");
+    expect(markdown).toContain("Baseline commit missing");
+    expect(markdown).toContain("use merge-base");
+    expect(report).toMatchObject({
+      warnings: ["Publisher warning", expect.stringContaining("merge-base")],
+    });
 
     await writeFile(
       join(output, "final-build.json"),
@@ -139,6 +148,117 @@ test("writes reports for partial runs with commit and branch summaries", async (
     );
     await expect(generateReport(repo, output)).rejects.toThrow(
       "Input final-build.json",
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("uses the recorded non-main base commit, not a guessed merge-base", async () => {
+  const root = await mkdtemp(join(tmpdir(), "spfx-report-base-"));
+  const repo = join(root, "repo");
+  const output = join(root, "artifacts");
+  try {
+    await mkdir(repo);
+    await mkdir(output);
+    const git = (...args: string[]) => execFile("git", ["-C", repo, ...args]);
+    await execFile("git", ["init", "--quiet", "--initial-branch=main", repo]);
+    await git("config", "user.name", "Report test");
+    await git("config", "user.email", "report-test@example.invalid");
+    await writeFile(join(repo, "main.txt"), "main\n");
+    await git("add", "main.txt");
+    await git("commit", "--quiet", "-m", "initial");
+    await git("switch", "-c", "release");
+    await writeFile(join(repo, "release.txt"), "release\n");
+    await git("add", "release.txt");
+    await git(
+      "commit",
+      "--quiet",
+      "-m",
+      "refactor: extract shared UX from release",
+    );
+    const baseCommit = (await git("rev-parse", "HEAD")).stdout.trim();
+    await git("switch", "-c", "copilot/sample");
+    await writeFile(join(repo, "component.txt"), "component\n");
+    await git("add", "component.txt");
+    await git("commit", "--quiet", "-m", "feat: add Copilot UX component");
+    const baseline = {
+      schemaVersion: "1.0.0",
+      webpart: "sample",
+      branch: "copilot/sample",
+      baseCommit,
+      build: { status: "passed", exitCode: 0, output: "" },
+      tests: { status: "not-run", exitCode: null, count: 0, output: "" },
+    };
+    await writeFile(join(output, "baseline.json"), JSON.stringify(baseline));
+    await writeFile(
+      join(output, "publisher-warnings.json"),
+      JSON.stringify(["Publisher warning"]),
+    );
+
+    await generateReport(repo, output);
+    const report = JSON.parse(
+      await readFile(join(output, "report.json"), "utf8"),
+    );
+    expect(report.branchDiffStat).toContain("component.txt");
+    expect(report.branchDiffStat).not.toContain("release.txt");
+    expect(report.commits).toHaveLength(1);
+    expect(report.commits[0].message).toContain("add Copilot UX component");
+    expect(report.warnings).toEqual(["Publisher warning"]);
+    expect(await readFile(join(output, "report.md"), "utf8")).not.toContain(
+      "Baseline commit missing",
+    );
+
+    await writeFile(
+      join(output, "baseline.json"),
+      JSON.stringify({ ...baseline, baseCommit: "a".repeat(40) }),
+    );
+    await expect(generateReport(repo, output)).rejects.toThrow(
+      "unavailable or not an ancestor",
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("discloses the limited fallback when no merge-base can be found", async () => {
+  const root = await mkdtemp(join(tmpdir(), "spfx-report-fallback-"));
+  const repo = join(root, "repo");
+  const output = join(root, "artifacts");
+  try {
+    await mkdir(repo);
+    await mkdir(output);
+    const git = (...args: string[]) => execFile("git", ["-C", repo, ...args]);
+    await execFile("git", [
+      "init",
+      "--quiet",
+      "--initial-branch=feature",
+      repo,
+    ]);
+    await git("config", "user.name", "Report test");
+    await git("config", "user.email", "report-test@example.invalid");
+    for (let i = 0; i < 4; i++) {
+      await writeFile(join(repo, `file${i}.txt`), `${i}\n`);
+      await git("add", `file${i}.txt`);
+      await git(
+        "commit",
+        "--quiet",
+        "-m",
+        i === 1 ? "refactor: extract shared UX" : `commit ${i}`,
+      );
+    }
+
+    await generateReport(repo, output);
+    const report = JSON.parse(
+      await readFile(join(output, "report.json"), "utf8"),
+    );
+    expect(report.branchDiffStat).toContain("file2.txt");
+    expect(report.branchDiffStat).not.toContain("file1.txt");
+    expect(report.commits).toEqual([]);
+    expect(report.warnings[0]).toContain("merge-base unavailable");
+    expect(report.warnings[0]).toContain("last two commits");
+    expect(await readFile(join(output, "report.md"), "utf8")).toContain(
+      "merge-base unavailable",
     );
   } finally {
     await rm(root, { recursive: true, force: true });

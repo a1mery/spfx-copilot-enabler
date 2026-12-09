@@ -69,6 +69,7 @@
       "minimum": 0,
       "maximum": 100
     },
+    "triageReviewer": { "type": "string", "enum": ["subagent", "self"] },
     "effort": {
       "type": ["string", "null"],
       "enum": ["Low", "Medium", "High", null]
@@ -195,8 +196,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["status", "behaviorChanges"],
+      "if": {
+        "properties": { "status": { "enum": ["Passed", "Failed"] } }
+      },
+      "then": { "required": ["reviewer"] },
       "properties": {
         "status": { "type": "string", "enum": ["Passed", "Failed", "Not run"] },
+        "reviewer": { "type": "string", "enum": ["subagent", "self"] },
         "scope": { "type": "string", "enum": ["extraction", "full-branch"] },
         "behaviorChanges": {
           "type": "array",

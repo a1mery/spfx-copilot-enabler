@@ -192,6 +192,7 @@ exports[`Ready with TODOs report snapshot 1`] = `
     "verdict": "Add Copilot UX",
     "webpartRegressionCheck": {
       "behaviorChanges": [],
+      "reviewer": "subagent",
       "status": "Passed",
     },
   },
@@ -235,6 +236,7 @@ No branch diff stat available.
 ## Webpart regression check
 
 Status: **Passed**
+Reviewer: **subagent**
 - None recorded.
 
 ## TODOs
@@ -460,6 +462,7 @@ exports[`final build failure is Failed at Generate report snapshot 1`] = `
     "verdict": "Add Copilot UX",
     "webpartRegressionCheck": {
       "behaviorChanges": [],
+      "reviewer": "subagent",
       "status": "Passed",
     },
   },
@@ -503,6 +506,7 @@ No branch diff stat available.
 ## Webpart regression check
 
 Status: **Passed**
+Reviewer: **subagent**
 - None recorded.
 
 ## TODOs

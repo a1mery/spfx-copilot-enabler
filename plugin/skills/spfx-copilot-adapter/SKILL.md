@@ -62,5 +62,7 @@ the project. Once the build passes, commit `feat: add Copilot UX component`
 without staging `.spfx-copilot/`:
 
 ```sh
-git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "feat: add Copilot UX component"
+git add -A -- . && git diff --cached --quiet -- .spfx-copilot/ && git commit -m "feat: add Copilot UX component"
 ```
+
+If this command fails, run `git diff --cached --name-only -- .spfx-copilot/`; if it lists files, unstage them and stop.

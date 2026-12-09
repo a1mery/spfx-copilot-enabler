@@ -75,6 +75,7 @@ function reviewedTriage(input = analysis()): TriageArtifact {
           ? "Add with redesign"
           : "Don't add",
     llmReview: {
+      reviewer: "subagent",
       adjustment: 15,
       reason: "The component answers a user question.",
       evidence,
@@ -119,6 +120,20 @@ test("accepts a schema-valid review with a bounded adjustment and full mapping",
   expect(() =>
     assertReviewedTriage(analysis(), reviewedTriage()),
   ).not.toThrow();
+});
+
+test("requires valid reviewer provenance for a review", () => {
+  const reviewed = reviewedTriage();
+  reviewed.llmReview!.reviewer = "self";
+  expect(() => assertReviewedTriage(analysis(), reviewed)).not.toThrow();
+  for (const reviewer of [undefined, "unknown"]) {
+    const invalid = structuredClone(reviewed);
+    (invalid.llmReview as unknown as Record<string, unknown>).reviewer =
+      reviewer;
+    expect(() => assertReviewedTriage(analysis(), invalid)).toThrow(
+      "does not match its schema",
+    );
+  }
 });
 
 test("rejects score adjustments outside ±15", () => {

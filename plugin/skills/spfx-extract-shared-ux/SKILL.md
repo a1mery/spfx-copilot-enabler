@@ -82,5 +82,7 @@ it, never to the target project.
    unchanged. Then commit the completed extraction:
 
    ```sh
-   git add -A -- . ':(exclude).spfx-copilot/**' && git commit -m "refactor: extract shared UX"
+   git add -A -- . && git diff --cached --quiet -- .spfx-copilot/ && git commit -m "refactor: extract shared UX"
    ```
+
+   If this command fails, run `git diff --cached --name-only -- .spfx-copilot/`; if it lists files, unstage them and stop.

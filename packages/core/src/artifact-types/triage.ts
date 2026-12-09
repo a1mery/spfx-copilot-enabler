@@ -30,6 +30,7 @@ export interface Evidence {
   endLine: number;
 }
 export interface LlmReview {
+  reviewer: "subagent" | "self";
   adjustment: number;
   reason: string;
   /**
