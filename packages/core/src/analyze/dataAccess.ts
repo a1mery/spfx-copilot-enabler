@@ -239,6 +239,7 @@ function typedClients(source: Source): {
   aad: Set<string>;
   sharepoint: Set<string>;
   pnp: Set<string>;
+  pnpFields: Map<ts.Node, Set<string>>;
   declarations: {
     name: string;
     scope: ts.Node;
@@ -252,6 +253,7 @@ function typedClients(source: Source): {
     aad: new Set<string>(),
     sharepoint: new Set<string>(),
     pnp: new Set<string>(),
+    pnpFields: new Map<ts.Node, Set<string>>(),
     declarations: [] as {
       name: string;
       scope: ts.Node;
@@ -277,7 +279,9 @@ function typedClients(source: Source): {
             ? "SPHttpClient"
             : /\bHttpClient\b/.test(type)
               ? "fetch"
-              : undefined;
+              : /\b(?:SPFI|GraphFI)\b/.test(type)
+                ? "PnPjs"
+                : undefined;
       const field =
         ts.isPropertyDeclaration(node) || ts.isPropertySignature(node);
       let scope: ts.Node = node.parent;
@@ -335,6 +339,35 @@ function typedClients(source: Source): {
         clients.pnp.add(node.name.text);
       }
     }
+    let field: ts.Expression | undefined;
+    let initializer: ts.Expression | undefined;
+    if (ts.isPropertyDeclaration(node) && ts.isIdentifier(node.name)) {
+      field = node.name;
+      initializer = node.initializer;
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      (ts.isPropertyAccessExpression(node.left) ||
+        ts.isElementAccessExpression(node.left)) &&
+      node.left.expression.kind === ts.SyntaxKind.ThisKeyword
+    ) {
+      field = node.left;
+      initializer = node.right;
+    }
+    if (
+      field &&
+      initializer &&
+      /\b(?:spfi|graphfi)\s*\(/.test(initializer.getText(source.node))
+    ) {
+      let scope: ts.Node | undefined = node.parent;
+      while (scope && !ts.isClassLike(scope)) scope = scope.parent;
+      const name = ts.isIdentifier(field) ? field.text : propertyName(field);
+      if (scope && name) {
+        const fields = clients.pnpFields.get(scope) ?? new Set<string>();
+        fields.add(name);
+        clients.pnpFields.set(scope, fields);
+      }
+    }
     ts.forEachChild(node, visit);
   };
   visit(source.node);
@@ -382,6 +415,36 @@ function declaredClient(
   return { found: false, client: undefined };
 }
 
+function isPnpReceiver(
+  receiver: ts.Expression,
+  clients: ReturnType<typeof typedClients>,
+): boolean {
+  const declared = declaredClient(receiver, clients.declarations);
+  if (declared.client === "PnPjs") return true;
+  let root = receiver;
+  while (
+    ts.isPropertyAccessExpression(root) ||
+    ts.isElementAccessExpression(root) ||
+    ts.isCallExpression(root)
+  ) {
+    if (
+      (ts.isPropertyAccessExpression(root) ||
+        ts.isElementAccessExpression(root)) &&
+      root.expression.kind === ts.SyntaxKind.ThisKeyword
+    ) {
+      let scope: ts.Node | undefined = root.parent;
+      while (scope && !ts.isClassLike(scope)) scope = scope.parent;
+      return (
+        !!scope &&
+        clients.pnpFields.get(scope)?.has(propertyName(root) ?? "") === true
+      );
+    }
+    root = root.expression;
+  }
+  const name = rootIdentifier(receiver) ?? "";
+  return clients.pnp.has(name) || name === "spfi" || name === "graphfi";
+}
+
 function apiCallIn(node: ts.Expression): CompilerCall | undefined {
   let found: CompilerCall | undefined;
   const visit = (child: ts.Node): void => {
@@ -411,6 +474,19 @@ function clientFor(
   clients: ReturnType<typeof typedClients>,
 ): Client | undefined {
   if (fetchCall(call)) return "fetch";
+  if (
+    ts.isCallExpression(call.expression) &&
+    isPnpReceiver(call.expression, clients) &&
+    !clientFor(call.expression, clients)
+  ) {
+    return "PnPjs";
+  }
+  if (
+    propertyName(call.expression) === "items" &&
+    isPnpReceiver(call.expression, clients)
+  ) {
+    return "PnPjs";
+  }
   const method = propertyName(call.expression)?.toLowerCase();
   if (
     !method ||
@@ -444,7 +520,7 @@ function clientFor(
       ts.isElementAccessExpression(receiver)) &&
       receiver.expression.kind === ts.SyntaxKind.ThisKeyword);
   if (
-    clients.pnp.has(root) ||
+    isPnpReceiver(receiver, clients) ||
     root === "spfi" ||
     root === "graphfi" ||
     /(?:spfi|graphfi)\s*\(/.test(receiverText)
@@ -480,6 +556,12 @@ function clientFor(
 }
 
 function methodFor(call: CompilerCall, client: Client): string {
+  if (
+    client === "PnPjs" &&
+    (ts.isCallExpression(call.expression) ||
+      propertyName(call.expression) === "items")
+  )
+    return "GET";
   if (fetchCall(call)) {
     const configured = objectProperty(call.arguments[1], "method");
     if (configured && ts.isStringLiteralLike(configured)) {
@@ -515,8 +597,12 @@ function endpointFor(
   const receiver =
     ts.isPropertyAccessExpression(call.expression) ||
     ts.isElementAccessExpression(call.expression)
-      ? call.expression.expression
-      : undefined;
+      ? client === "PnPjs" && propertyName(call.expression) === "items"
+        ? call.expression
+        : call.expression.expression
+      : client === "PnPjs" && ts.isCallExpression(call.expression)
+        ? call.expression
+        : undefined;
   if (receiver && client === "MSGraphClientV3") {
     const root = rootIdentifier(receiver);
     const api =
@@ -540,6 +626,25 @@ function isUserScoped(endpointValue: string, call: CompilerCall): boolean {
   return userScopedPattern.test(`${endpointValue} ${call.getText()}`);
 }
 
+function iterableInitializer(expression: ts.Expression): ts.Expression {
+  if (!ts.isIdentifier(expression)) return expression;
+  let scope: ts.Node | undefined = expression.parent;
+  while (scope) {
+    if (ts.isBlock(scope) || ts.isSourceFile(scope)) {
+      for (const statement of scope.statements) {
+        if (!ts.isVariableStatement(statement)) continue;
+        const declaration = statement.declarationList.declarations.find(
+          (item) =>
+            ts.isIdentifier(item.name) && item.name.text === expression.text,
+        );
+        if (declaration) return declaration.initializer ?? expression;
+      }
+    }
+    scope = scope.parent;
+  }
+  return expression;
+}
+
 function collectCalls(sources: Source[]): {
   findings: DataAccessFinding[];
   writes: Write[];
@@ -549,6 +654,26 @@ function collectCalls(sources: Source[]): {
   for (const source of sources) {
     const clients = typedClients(source);
     const visit = (node: ts.Node): void => {
+      if (ts.isForOfStatement(node) && node.awaitModifier) {
+        const iterable = iterableInitializer(node.expression);
+        if (
+          ts.isCallExpression(iterable) &&
+          !clientFor(iterable, clients) &&
+          isPnpReceiver(iterable, clients)
+        ) {
+          const api = apiCallIn(iterable);
+          const endpointValue = api
+            ? endpoint(api.arguments[0], source)
+            : iterable.getText();
+          findings.push({
+            client: "PnPjs",
+            endpoint: endpointValue,
+            method: "GET",
+            userScoped: isUserScoped(endpointValue, iterable),
+            evidence: [evidenceFor(source, node.expression)],
+          });
+        }
+      }
       if (ts.isCallExpression(node)) {
         const client = clientFor(node, clients);
         if (client) {

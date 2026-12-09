@@ -425,6 +425,122 @@ class ParameterProperty {
   ]);
 });
 
+test("reports dynamic poll PnPjs reads and writes through a class field", async () => {
+  const repo = await temporaryDirectory();
+  await mkdir(join(repo, "src/services"), { recursive: true });
+  await writeFile(
+    join(repo, "src/services/SharePointService.ts"),
+    `import { SPFI, spfi, SPFx } from "@pnp/sp";
+const POLLS_LIST_NAME = "Polls";
+const POLL_ANSWERS_LIST_NAME = "Poll Answers";
+const ANSWERS_PAGE_SIZE = 1000;
+class SharePointService {
+  private _sp: SPFI;
+  constructor(context: unknown) {
+    this._sp = spfi().using(SPFx(context));
+  }
+  async getActivePoll() {
+    return await this._sp.web.lists.getByTitle(POLLS_LIST_NAME)
+      .items.filter("IsActive eq 1").top(1)();
+  }
+  async getUserVote() {
+    const pages = this._sp.web.lists.getByTitle(POLL_ANSWERS_LIST_NAME)
+      .items.select("PollId", "Title", "Answer").orderBy("Id", true).top(ANSWERS_PAGE_SIZE);
+    for await (const page of pages) { console.log(page); }
+  }
+  async submitVote() {
+    await this._sp.web.lists.getByTitle(POLL_ANSWERS_LIST_NAME).items.add({ Answer: "yes" });
+  }
+  async getPollResults() {
+    const pages = this._sp.web.lists.getByTitle(POLL_ANSWERS_LIST_NAME)
+      .items.select("PollId", "Answer").orderBy("Id", true).top(ANSWERS_PAGE_SIZE);
+    for await (const page of pages) { console.log(page); }
+  }
+}`,
+  );
+  const result = await analyze(repo);
+  expect(result.dataAccess).toEqual([
+    expect.objectContaining({
+      client: "PnPjs",
+      method: "GET",
+      endpoint: expect.stringContaining("getByTitle(POLLS_LIST_NAME)"),
+    }),
+    expect.objectContaining({
+      client: "PnPjs",
+      method: "GET",
+      endpoint: expect.stringContaining("getByTitle(POLL_ANSWERS_LIST_NAME)"),
+    }),
+    expect.objectContaining({
+      client: "PnPjs",
+      method: "POST",
+      endpoint: expect.stringContaining("getByTitle(POLL_ANSWERS_LIST_NAME)"),
+    }),
+    expect.objectContaining({
+      client: "PnPjs",
+      method: "GET",
+      endpoint: expect.stringContaining("getByTitle(POLL_ANSWERS_LIST_NAME)"),
+    }),
+  ]);
+  expect(
+    result.dataAccess.every(
+      ({ evidence }) =>
+        evidence[0].file === "src/services/SharePointService.ts",
+    ),
+  ).toBe(true);
+});
+
+test("recognizes scoped PnPjs fields and invokable reads without unrelated calls", async () => {
+  const repo = await temporaryDirectory();
+  await mkdir(join(repo, "src"), { recursive: true });
+  await writeFile(
+    join(repo, "src/sample.ts"),
+    `class Typed {
+  private sp!: SPFI;
+  private graph!: GraphFI;
+  read() {
+    this.sp.web.lists.getByTitle("Typed").items.top(1)();
+    this.graph.api("/me/events").top(1)();
+  }
+}
+class Assigned {
+  private client: unknown;
+  initialize() { this.client = graphfi().using(config); }
+  read() { this["client"].api("/events").get(); }
+}
+class Initialized {
+  private client = spfi().using(config);
+  read() { this.client.web.lists.getByTitle("Initialized").items.add({}); }
+}
+class AssignedWithoutDeclaration {
+  initialize() { this.client = spfi().using(config); }
+  read() { this.client.web.lists.getByTitle("All").items(); }
+}
+class Other {
+  private client!: OtherClient;
+  read() { this.client.api("/not-pnp").top(1)(); this.client.get("/not-pnp"); }
+}
+class UnusedQuery {
+  private sp!: SPFI;
+  read() { const pages = this.sp.web.lists.getByTitle("Unused").items.top(1); }
+}
+`,
+  );
+  const result = await analyze(repo);
+  expect(
+    result.dataAccess.map(({ client, method, endpoint }) => [
+      client,
+      method,
+      endpoint,
+    ]),
+  ).toEqual([
+    ["PnPjs", "GET", 'this.sp.web.lists.getByTitle("Typed").items.top(1)'],
+    ["PnPjs", "GET", "/me/events"],
+    ["PnPjs", "GET", "/events"],
+    ["PnPjs", "POST", 'this.client.web.lists.getByTitle("Initialized").items'],
+    ["PnPjs", "GET", 'this.client.web.lists.getByTitle("All").items'],
+  ]);
+});
+
 test("finds the flow calls in realistic my approvals", async () => {
   const repo = new URL("realistic-my-approvals/", corpusRoot).pathname;
   const result = await analyze(repo);
