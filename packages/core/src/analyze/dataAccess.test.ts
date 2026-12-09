@@ -521,7 +521,10 @@ class Other {
 }
 class UnusedQuery {
   private sp!: SPFI;
-  read() { const pages = this.sp.web.lists.getByTitle("Unused").items.top(1); }
+  async read() {
+    const pages = this.sp.web.lists.getByTitle("Unused").items.top(1);
+    for await (const page of this.sp.web.lists.getByTitle("Paged").items) { console.log(page); }
+  }
 }
 `,
   );
@@ -538,6 +541,7 @@ class UnusedQuery {
     ["PnPjs", "GET", "/events"],
     ["PnPjs", "POST", 'this.client.web.lists.getByTitle("Initialized").items'],
     ["PnPjs", "GET", 'this.client.web.lists.getByTitle("All").items'],
+    ["PnPjs", "GET", 'this.sp.web.lists.getByTitle("Paged").items'],
   ]);
 });
 

@@ -622,8 +622,8 @@ function isWrite(method: string): boolean {
   return ["POST", "PATCH", "PUT", "DELETE"].includes(method);
 }
 
-function isUserScoped(endpointValue: string, call: CompilerCall): boolean {
-  return userScopedPattern.test(`${endpointValue} ${call.getText()}`);
+function isUserScoped(endpointValue: string, node: ts.Expression): boolean {
+  return userScopedPattern.test(`${endpointValue} ${node.getText()}`);
 }
 
 function iterableInitializer(expression: ts.Expression): ts.Expression {
@@ -657,8 +657,8 @@ function collectCalls(sources: Source[]): {
       if (ts.isForOfStatement(node) && node.awaitModifier) {
         const iterable = iterableInitializer(node.expression);
         if (
-          ts.isCallExpression(iterable) &&
-          !clientFor(iterable, clients) &&
+          ((ts.isCallExpression(iterable) && !clientFor(iterable, clients)) ||
+            propertyName(iterable) === "items") &&
           isPnpReceiver(iterable, clients)
         ) {
           const api = apiCallIn(iterable);
