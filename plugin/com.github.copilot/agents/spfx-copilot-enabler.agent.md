@@ -133,13 +133,10 @@ failure rather than making the extraction commit.
 Commit the completed extraction with exactly:
 
 ```sh
-git add -A -- . || exit 1
-if ! git diff --cached --quiet -- ':(glob)**/.spfx-copilot/**'; then
-  echo "Error: .spfx-copilot files are staged; do not commit." >&2
-  exit 1
-fi
-git commit -m "refactor: extract shared UX"
+git add -A -- . && git diff --cached --quiet -- .spfx-copilot/ && git commit -m "refactor: extract shared UX"
 ```
+
+If this command fails, run `git diff --cached --name-only -- .spfx-copilot/`; if it lists files, unstage them and stop.
 
 Immediately after that commit, call `@regression-reviewer` as a read-only
 subagent. Provide the original and extracted webpart implementation, the
@@ -175,13 +172,10 @@ the last build after all retries.
 Only after generation and validation are complete, commit with exactly:
 
 ```sh
-git add -A -- . || exit 1
-if ! git diff --cached --quiet -- ':(glob)**/.spfx-copilot/**'; then
-  echo "Error: .spfx-copilot files are staged; do not commit." >&2
-  exit 1
-fi
-git commit -m "feat: add Copilot UX component"
+git add -A -- . && git diff --cached --quiet -- .spfx-copilot/ && git commit -m "feat: add Copilot UX component"
 ```
+
+If this command fails, run `git diff --cached --name-only -- .spfx-copilot/`; if it lists files, unstage them and stop.
 
 Both commits must be on the branch created by baseline. Do not amend or
 substitute commit messages.

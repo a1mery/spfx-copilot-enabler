@@ -41,11 +41,6 @@ test("entry agent follows the full ordered workflow and requires explicit approv
   expect(entry).toContain('agents: ["triage-reviewer", "regression-reviewer"]');
   expect(entry).toContain("never silently substitute self-review");
   expect(entry).toContain("do not\nsubstitute self-review");
-  expect(entry.match(/git add -A -- \. \|\| exit 1/g)).toHaveLength(2);
-  expect(
-    entry.split("git diff --cached --quiet -- ':(glob)**/.spfx-copilot/**'"),
-  ).toHaveLength(3);
-  expect(entry).not.toContain(":(exclude).spfx-copilot");
   expect(entry).toContain("explicit `yes` in chat");
   expect(entry).toContain("Never approve on the user's behalf");
   expect(entry).toContain("`.github/skills/<skill-name>`");
@@ -81,15 +76,40 @@ test("triage reviewer identifies its provenance", async () => {
   expect(reviewer).toContain("`llmReview.reviewer` to `subagent`");
 });
 
-test("entry agent commit commands stop on staging errors or staged artifacts", async () => {
+test("agent and skill commit commands match and stop on staging errors or staged artifacts", async () => {
   const entry = await readFile(
     new URL("spfx-copilot-enabler.agent.md", agentDirectory),
     "utf8",
   );
-  const commands = [
-    ...entry.matchAll(/```sh\n(git add -A -- \. \|\| exit 1[\s\S]*?)\n```/g),
-  ].map((match) => match[1]!);
-  expect(commands).toHaveLength(2);
+  const skills = await Promise.all(
+    ["spfx-extract-shared-ux", "spfx-copilot-adapter"].map((skill) =>
+      readFile(
+        new URL(`../../../plugin/skills/${skill}/SKILL.md`, import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
+  const instructions = [entry, ...skills];
+  const commands = instructions.map((instruction) =>
+    [...instruction.matchAll(/^[ \t]*(git add -A -- .*)$/gm)].map(
+      (match) => match[1]!,
+    ),
+  );
+  const command = (message: string) =>
+    `git add -A -- . && git diff --cached --quiet -- .spfx-copilot/ && git commit -m "${message}"`;
+  expect(commands).toEqual([
+    [
+      command("refactor: extract shared UX"),
+      command("feat: add Copilot UX component"),
+    ],
+    [command("refactor: extract shared UX")],
+    [command("feat: add Copilot UX component")],
+  ]);
+  const guidance =
+    "If this command fails, run `git diff --cached --name-only -- .spfx-copilot/`; if it lists files, unstage them and stop.";
+  expect(instructions.map((text) => text.split(guidance).length - 1)).toEqual([
+    2, 1, 1,
+  ]);
   const root = await mkdtemp(join(tmpdir(), "review-stage-test-"));
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
@@ -100,7 +120,7 @@ test("entry agent commit commands stop on staging errors or staged artifacts", a
     await writeFile(join(root, "source.txt"), "initial");
     git("add", "source.txt");
     git("commit", "-qm", "initial");
-    for (const command of commands) {
+    for (const command of commands.flat()) {
       const original = git("rev-parse", "HEAD");
       await writeFile(join(root, "source.txt"), `${original}\n`);
       const stagingFailure = spawnSync(
@@ -120,7 +140,6 @@ test("entry agent commit commands stop on staging errors or staged artifacts", a
         encoding: "utf8",
       });
       expect(stagedArtifact.status).not.toBe(0);
-      expect(stagedArtifact.stderr).toContain(".spfx-copilot files are staged");
       expect(git("rev-parse", "HEAD")).toBe(original);
       git("reset", "-q", "--", ".spfx-copilot/artifact.json");
       await writeFile(join(root, ".gitignore"), ".spfx-copilot/\n");
