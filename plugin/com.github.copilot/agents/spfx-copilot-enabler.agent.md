@@ -196,8 +196,10 @@ substitute self-review.
 
 ## 8. Report
 
-Write `.spfx-copilot/todos.json` (an empty array if there are no leftovers)
-and run the report from the `spfx-report` skill folder:
+Write `.spfx-copilot/todos.json` for unresolved items beyond the report's
+deterministic Copilot checks (an empty array if there are no such items).
+Do not repeat or contradict those checks; dismiss a check only with a recorded
+override and reason. Run the report from the `spfx-report` skill folder:
 `node scripts/report.mjs --repo <repo-path> --out <artifact-dir>`. The report
 must use the final build result from after the
 generation loop and the regression-reviewer's result. If the final build

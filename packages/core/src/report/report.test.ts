@@ -6,13 +6,18 @@ import type {
   Commit,
   Evidence,
   ReportArtifact,
-  Todo,
 } from "../artifact-types/report.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
 import { planApprovalHash } from "../plan/plan.js";
 import { validateReport } from "../schemas.js";
-import { createReport, renderReport, type ReportInput } from "./report.js";
+import {
+  createReport,
+  renderReport,
+  type AgentTodo,
+  type CheckTodo,
+  type ReportInput,
+} from "./report.js";
 
 const evidence: [Evidence, ...Evidence[]] = [
   { file: "src/webparts/sample/Sample.tsx", startLine: 3, endLine: 5 },
@@ -200,7 +205,7 @@ test("baseline failure report snapshot", () => {
 });
 
 test("Ready with TODOs report snapshot", () => {
-  const todos: Todo[] = [
+  const todos: AgentTodo[] = [
     {
       file: "src/copilot/Tool.ts",
       reason: "Confirm the generated error message.",
@@ -225,6 +230,64 @@ test("Ready with TODOs report snapshot", () => {
 
   expect(report.status).toBe("Ready with TODOs");
   expect(snapshot(report)).toMatchSnapshot();
+});
+
+test("check TODOs win deduplication and only explicit matching overrides dismiss them", () => {
+  const check: CheckTodo = {
+    file: "src/shared/App.tsx",
+    reason: "A blocking dialog may not work.",
+    evidence,
+    source: "check",
+    check: "blocking-dialog",
+  };
+  const agent: AgentTodo = { ...check, evidence, reason: "Agent duplicate." };
+  const input: ReportInput = {
+    detect,
+    analysis,
+    triage: triage("Add Copilot UX"),
+    plan,
+    baseline: passedBaseline,
+    regressionCheck: {
+      status: "Passed",
+      reviewer: "subagent",
+      behaviorChanges: [],
+    },
+    commits: generatedCommits(),
+    finalBuild: { status: "passed", exitCode: 0, output: "" },
+    todos: [agent, { file: "other.ts", reason: "Other", evidence }],
+    checkTodos: [check, check],
+  };
+  const report = createReport(input);
+  expect(report.status).toBe("Ready with TODOs");
+  expect(report.todos).toEqual([
+    check,
+    { file: "other.ts", reason: "Other", evidence, source: "agent" },
+  ]);
+  const overridden = createReport({
+    ...input,
+    todoOverrides: [
+      { file: check.file, check: "dark-theme", reason: "Wrong check" },
+      { file: check.file, check: "blocking-dialog", reason: "Accepted risk" },
+    ],
+  });
+  expect(overridden.todos).toEqual([
+    { ...agent, source: "agent" },
+    { file: "other.ts", reason: "Other", evidence, source: "agent" },
+  ]);
+  expect(renderReport(overridden)).toContain(
+    "blocking-dialog — src/shared/App.tsx: Accepted risk",
+  );
+  expect(validateReport(overridden)).toBe(true);
+});
+
+test("API approval deployment step is conditional on permissions", () => {
+  expect(renderReport(createReport({}))).not.toContain("requested API access");
+  const report = createReport({
+    permissions: [{ resource: "Microsoft Graph", scope: "Sites.Read.All" }],
+  });
+  expect(renderReport(report)).toContain(
+    "approve the requested API access: Microsoft Graph / Sites.Read.All",
+  );
 });
 
 test("publisher warnings are visible without changing Ready status", () => {

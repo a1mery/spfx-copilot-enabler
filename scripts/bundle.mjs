@@ -65,13 +65,17 @@ export async function bundleSteps({ root, check = false }) {
       platform: "node",
       target: "node22",
       format: "esm",
-      minify: ["analyze", "extract-shared-ux", "generate"].includes(step.name),
+      minify: ["analyze", "extract-shared-ux", "generate", "report"].includes(
+        step.name,
+      ),
       charset: "utf8",
       legalComments: "inline",
       banner: {
         js: [
           'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
-          ...(["analyze", "extract-shared-ux", "generate"].includes(step.name)
+          ...(["analyze", "extract-shared-ux", "generate", "report"].includes(
+            step.name,
+          )
             ? [
                 'import { fileURLToPath as __fileURLToPath } from "node:url"; import { dirname as __dirnameOf } from "node:path"; const __filename = __fileURLToPath(import.meta.url); const __dirname = __dirnameOf(__filename);',
               ]

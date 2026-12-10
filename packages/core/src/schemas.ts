@@ -11,6 +11,7 @@ import type { BaselineArtifact } from "./artifact-types/baseline.js";
 import type { DetectArtifact } from "./artifact-types/detect.js";
 import type { PlanArtifact } from "./artifact-types/plan.js";
 import type { ReportArtifact } from "./artifact-types/report.js";
+import type { Check } from "./artifact-types/report.js";
 import type { TriageArtifact } from "./artifact-types/triage.js";
 
 const ajv = new Ajv({ allErrors: true });
@@ -59,6 +60,20 @@ const reportWarningsValidator = ajv.getSchema<string[]>(
 
 export function validateReportWarnings(value: unknown): value is string[] {
   return reportWarningsValidator(value) === true;
+}
+
+export interface TodoOverride {
+  check: Check;
+  file: string;
+  reason: string;
+}
+
+const todoOverridesValidator = ajv.getSchema<TodoOverride[]>(
+  `${reportSchema.$id}#/definitions/todoOverrides`,
+)!;
+
+export function validateTodoOverrides(value: unknown): value is TodoOverride[] {
+  return todoOverridesValidator(value) === true;
 }
 
 export type {

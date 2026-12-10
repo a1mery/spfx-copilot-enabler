@@ -13745,10 +13745,14 @@ var report_schema_default = {
     todo: {
       type: "object",
       additionalProperties: false,
-      required: ["file", "reason", "evidence"],
+      required: ["file", "reason", "evidence", "source"],
+      if: { properties: { source: { const: "check" } } },
+      then: { required: ["check"] },
       properties: {
         file: { type: "string", minLength: 1 },
         reason: { type: "string", minLength: 1 },
+        source: { type: "string", enum: ["agent", "check"] },
+        check: { $ref: "#/definitions/check" },
         evidence: {
           type: "array",
           minItems: 1,
@@ -13756,13 +13760,38 @@ var report_schema_default = {
         }
       }
     },
+    check: {
+      type: "string",
+      enum: [
+        "dark-theme",
+        "blocking-dialog",
+        "site-context",
+        "unregistered-icons"
+      ]
+    },
+    todoOverride: {
+      type: "object",
+      additionalProperties: false,
+      required: ["check", "file", "reason"],
+      properties: {
+        check: { $ref: "#/definitions/check" },
+        file: { type: "string", minLength: 1, pattern: "\\S" },
+        reason: { type: "string", minLength: 1, pattern: "\\S" }
+      }
+    },
+    todoOverrides: {
+      type: "array",
+      items: { $ref: "#/definitions/todoOverride" }
+    },
     override: {
       type: "object",
       additionalProperties: false,
       required: ["kind", "reason"],
       properties: {
         kind: { type: "string", minLength: 1 },
-        reason: { type: "string", minLength: 1 }
+        reason: { type: "string", minLength: 1 },
+        check: { $ref: "#/definitions/check" },
+        file: { type: "string", minLength: 1 }
       }
     }
   }
@@ -13910,6 +13939,9 @@ function validateDetect(value) {
 }
 var reportWarningsValidator = ajv.getSchema(
   `${report_schema_default.$id}#/properties/warnings`
+);
+var todoOverridesValidator = ajv.getSchema(
+  `${report_schema_default.$id}#/definitions/todoOverrides`
 );
 
 // packages/core/src/detect/detect.ts

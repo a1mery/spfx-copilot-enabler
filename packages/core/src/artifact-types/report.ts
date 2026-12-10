@@ -1,3 +1,9 @@
+export type Check =
+  | "dark-theme"
+  | "blocking-dialog"
+  | "site-context"
+  | "unregistered-icons";
+
 export interface ReportArtifact {
   schemaVersion: "1.0.0";
   status:
@@ -76,6 +82,8 @@ export interface RegressionCheck {
 export interface Todo {
   file: string;
   reason: string;
+  source: "agent" | "check";
+  check?: Check;
   /**
    * @minItems 1
    */
@@ -84,4 +92,6 @@ export interface Todo {
 export interface Override {
   kind: string;
   reason: string;
+  check?: Check;
+  file?: string;
 }

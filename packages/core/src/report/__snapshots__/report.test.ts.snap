@@ -9,7 +9,6 @@ exports[`Don't add report snapshot 1`] = `
     "commits": [],
     "deploymentAndTestSteps": [
       "Upload the .sppkg package to the tenant App Catalog and deploy it.",
-      "Have a tenant administrator approve the requested API access.",
       "Install the Copilot agent in the tenant.",
       "Test each Copilot tool and confirm the webpart still behaves as before.",
     ],
@@ -103,7 +102,6 @@ Status: **Not run**
 ## Deployment and test steps
 
 - Upload the .sppkg package to the tenant App Catalog and deploy it.
-- Have a tenant administrator approve the requested API access.
 - Install the Copilot agent in the tenant.
 - Test each Copilot tool and confirm the webpart still behaves as before.
 
@@ -140,7 +138,6 @@ exports[`Ready with TODOs report snapshot 1`] = `
     ],
     "deploymentAndTestSteps": [
       "Upload the .sppkg package to the tenant App Catalog and deploy it.",
-      "Have a tenant administrator approve the requested API access.",
       "Install the Copilot agent in the tenant.",
       "Test each Copilot tool and confirm the webpart still behaves as before.",
     ],
@@ -173,6 +170,7 @@ exports[`Ready with TODOs report snapshot 1`] = `
         ],
         "file": "src/copilot/Tool.ts",
         "reason": "Confirm the generated error message.",
+        "source": "agent",
       },
     ],
     "tools": [
@@ -251,7 +249,6 @@ Reviewer: **subagent**
 ## Deployment and test steps
 
 - Upload the .sppkg package to the tenant App Catalog and deploy it.
-- Have a tenant administrator approve the requested API access.
 - Install the Copilot agent in the tenant.
 - Test each Copilot tool and confirm the webpart still behaves as before.
 
@@ -288,7 +285,6 @@ exports[`baseline failure report snapshot 1`] = `
     ],
     "deploymentAndTestSteps": [
       "Upload the .sppkg package to the tenant App Catalog and deploy it.",
-      "Have a tenant administrator approve the requested API access.",
       "Install the Copilot agent in the tenant.",
       "Test each Copilot tool and confirm the webpart still behaves as before.",
     ],
@@ -385,7 +381,6 @@ Status: **Not run**
 ## Deployment and test steps
 
 - Upload the .sppkg package to the tenant App Catalog and deploy it.
-- Have a tenant administrator approve the requested API access.
 - Install the Copilot agent in the tenant.
 - Test each Copilot tool and confirm the webpart still behaves as before.
 
@@ -422,7 +417,6 @@ exports[`final build failure is Failed at Generate report snapshot 1`] = `
     ],
     "deploymentAndTestSteps": [
       "Upload the .sppkg package to the tenant App Catalog and deploy it.",
-      "Have a tenant administrator approve the requested API access.",
       "Install the Copilot agent in the tenant.",
       "Test each Copilot tool and confirm the webpart still behaves as before.",
     ],
@@ -521,7 +515,6 @@ Reviewer: **subagent**
 ## Deployment and test steps
 
 - Upload the .sppkg package to the tenant App Catalog and deploy it.
-- Have a tenant administrator approve the requested API access.
 - Install the Copilot agent in the tenant.
 - Test each Copilot tool and confirm the webpart still behaves as before.
 

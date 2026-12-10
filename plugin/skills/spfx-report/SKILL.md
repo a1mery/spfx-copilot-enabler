@@ -13,9 +13,14 @@ target project.
 
 After all attempted stages, ensure the artifact directory contains the
 available workflow artifacts. Record the regression review in
-`regression.json`, unresolved build items as `todos.json`, and the final build
+`regression.json`, unresolved items beyond the deterministic Copilot checks as
+`todos.json`, and the final build
 after generation retries in `final-build.json` with `status`, `exitCode`, and
-`output`. The TODO list must be an array, even when empty.
+`output`. The TODO list must be an array, even when empty. Do not repeat or
+contradict deterministic checks in agent TODOs. A check can only be dismissed
+with an entry in `todo-overrides.json`: an array of objects containing `check`
+(`dark-theme`, `blocking-dialog`, `site-context`, or `unregistered-icons`),
+the finding's `file`, and a non-empty `reason`. Overrides appear in the report.
 
 ```sh
 node scripts/report.mjs --repo <project-path> --out <artifact-dir>

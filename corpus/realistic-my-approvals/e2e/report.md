@@ -2,7 +2,7 @@
 
 ## Verdict
 
-**Add Copilot UX** — Ready
+**Add Copilot UX** — Ready with TODOs
 
 ## Score and effort
 
@@ -109,7 +109,8 @@ Scope: **full-branch**
 
 ## TODOs
 
-- None recorded.
+- **src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx** — The component may remain light in a dark Copilot host. (src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx:3-3)
+- **src/webparts/myApprovals/services/HttpClientService.ts** — In Copilot, data is read from the site provided by the host; the required lists or data must exist there. (src/webparts/myApprovals/services/HttpClientService.ts:28-28)
 
 ## Build status
 
@@ -119,7 +120,7 @@ Scope: **full-branch**
 ## Deployment and test steps
 
 - Upload the .sppkg package to the tenant App Catalog and deploy it.
-- Have a tenant administrator approve the requested API access.
+- Have a tenant administrator approve the requested API access: Microsoft Flow Service / Approvals.Read.All, Microsoft Flow Service / Flows.Read.All.
 - Install the Copilot agent in the tenant.
 - Test each Copilot tool and confirm the webpart still behaves as before.
 
