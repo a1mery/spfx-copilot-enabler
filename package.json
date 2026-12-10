@@ -15,6 +15,7 @@
     "build": "npm run build --workspace @spfx-copilot-enabler/core",
     "bundle": "node scripts/bundle.mjs",
     "bundle:check": "node scripts/bundle.mjs --check",
+    "export-skills": "node scripts/export-skills.mjs",
     "format": "prettier --write ."
   },
   "repository": {
