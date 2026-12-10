@@ -49,10 +49,11 @@ const corpusRoot = fileURLToPath(
 );
 const temporaryRoots: string[] = [];
 
-async function cleanCorpusCopy(name: string): Promise<string> {
+async function cleanCorpusCopy(name: string, subfolder = ""): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "spfx-triage-"));
   temporaryRoots.push(root);
-  await cp(`${corpusRoot}/${name}`, root, { recursive: true });
+  const repo = join(root, subfolder);
+  await cp(`${corpusRoot}/${name}`, repo, { recursive: true });
   await execFile("git", ["init", "--quiet", root]);
   await execFile("git", ["-C", root, "config", "user.name", "Triage tests"]);
   await execFile("git", [
@@ -64,7 +65,7 @@ async function cleanCorpusCopy(name: string): Promise<string> {
   ]);
   await execFile("git", ["-C", root, "add", "-A"]);
   await execFile("git", ["-C", root, "commit", "--quiet", "-m", "fixture"]);
-  return root;
+  return repo;
 }
 
 afterEach(async () => {
@@ -477,7 +478,10 @@ test("detect → analyze → triage matches verdicts across all eleven corpus ca
   };
   const actualVerdicts: Record<string, string> = {};
   for (const [name, expectedVerdict] of Object.entries(expectedVerdicts)) {
-    const repo = await cleanCorpusCopy(name);
+    const repo = await cleanCorpusCopy(
+      name,
+      name === "webpart-only-good" ? "samples/app" : "",
+    );
     if (expectedVerdict === "stopped at detect") {
       await expect(detectProject({ repo })).rejects.toThrow();
       actualVerdicts[name] = "stopped at detect";

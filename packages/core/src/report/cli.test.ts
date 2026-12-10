@@ -265,15 +265,21 @@ test("discloses the limited fallback when no merge-base can be found", async () 
   }
 });
 
-test("checks committed feature sources and permissions, not later or uncommitted changes", async () => {
+test.each(["", "samples/app"])("checks feature %s", async (subfolder) => {
   const root = await mkdtemp(join(tmpdir(), "spfx-report-feature-"));
-  const repo = join(root, "repo");
+  const gitRoot = join(root, "repo");
+  const repo = join(gitRoot, subfolder);
   const output = join(root, "artifacts");
   try {
-    await mkdir(repo);
+    await mkdir(repo, { recursive: true });
     await mkdir(output);
     const git = (...args: string[]) => execFile("git", ["-C", repo, ...args]);
-    await execFile("git", ["init", "--quiet", "--initial-branch=main", repo]);
+    await execFile("git", [
+      "init",
+      "--quiet",
+      "--initial-branch=main",
+      gitRoot,
+    ]);
     await git("config", "user.name", "Report test");
     await git("config", "user.email", "report-test@example.invalid");
     await mkdir(join(repo, "config"));
@@ -312,6 +318,7 @@ export function Poll() {
     await mkdir(join(repo, "src/webparts/myApprovals/services"), {
       recursive: true,
     });
+
     await writeFile(
       join(repo, "src/webparts/myApprovals/services/HttpClientService.ts"),
       "export const getSite = () => context.pageContext.web.absoluteUrl;\n",
@@ -322,7 +329,9 @@ export function Poll() {
     );
     await git("add", ".");
     await git("commit", "--quiet", "-m", "refactor: extract shared UX");
-    await mkdir(join(repo, "src/copilotComponents/poll"), { recursive: true });
+    await mkdir(join(repo, "src/copilotComponents/poll"), {
+      recursive: true,
+    });
     await writeFile(
       join(repo, "src/copilotComponents/poll/Poll.tsx"),
       `
@@ -442,6 +451,35 @@ class Adapter { context: any; render() { const sp = spfi().using(SPFx(this.conte
     );
     await expect(generateReport(repo, output)).rejects.toThrow(
       "todo-overrides.json",
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("fails when a feature changes Copilot files but scans no sources", async () => {
+  const root = await mkdtemp(join(tmpdir(), "spfx-report-empty-"));
+  const repo = join(root, "samples/app");
+  const output = join(root, "artifacts");
+  try {
+    await mkdir(join(repo, "src/copilotComponents/poll"), { recursive: true });
+    await execFile("git", ["init", "--quiet", "--initial-branch=main", root]);
+    const git = (...args: string[]) => execFile("git", ["-C", repo, ...args]);
+    await git("config", "user.name", "Report test");
+    await git("config", "user.email", "report-test@example.invalid");
+    await writeFile(join(repo, "base.txt"), "base\n");
+    await git("add", ".");
+    await git("commit", "--quiet", "-m", "baseline");
+    await git("switch", "-c", "copilot/sample");
+    await writeFile(
+      join(repo, "src/copilotComponents/poll/Poll.manifest.json"),
+      "{}",
+    );
+    await git("add", ".");
+    await git("commit", "--quiet", "-m", "feat: add Copilot UX component");
+
+    await expect(generateReport(repo, output)).rejects.toThrow(
+      "Feature commit changed src/copilotComponents but no source files were scanned.",
     );
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -144,10 +144,6 @@ To run on your own project:
 - Copilot resolves site-based data on the tenant home site, not necessarily
   the site hosting the original webpart. Required lists/data and permissions
   must exist there; validate them in the tenant.
-- If the SPFx project is in a subfolder of its Git repository (for example,
-  `pnp/sp-dev-fx-webparts` samples), the report's deterministic Copilot checks
-  currently scan no files and report no TODOs (#55). Review the Copilot adapter
-  and shared UX manually until this is fixed.
 - Fluent UI v8 dark theme is not mapped to the Copilot host theme.
 - Teams hosts are removed from the webpart manifest because the Copilot
   component cannot currently be packaged with those hosts.

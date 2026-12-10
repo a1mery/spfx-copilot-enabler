@@ -221,7 +221,7 @@ async function committedInputs(
   const readCommitted = async (path: string): Promise<string> => {
     try {
       return (
-        await execFile("git", ["show", `${revision}:${path}`], {
+        await execFile("git", ["show", `${revision}:./${path}`], {
           cwd: repo,
           maxBuffer: 10 * 1024 * 1024,
         })
@@ -256,6 +256,7 @@ async function committedInputs(
   if (!feature) return { checkTodos: [], permissions };
   const changes = await git(repo, [
     "diff-tree",
+    "--relative",
     "--no-commit-id",
     "--name-only",
     "-r",
@@ -347,6 +348,11 @@ async function committedInputs(
       ts.forEachChild(node, visit);
     };
     visit(source);
+  }
+  if (changedPaths.length && !files.length) {
+    throw new Error(
+      "Feature commit changed src/copilotComponents but no source files were scanned.",
+    );
   }
   files.sort((a, b) => a.file.localeCompare(b.file, "en"));
   return { checkTodos: findCopilotTodos(files), permissions };
