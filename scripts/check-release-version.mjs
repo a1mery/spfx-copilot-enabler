@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { URL } from "node:url";
 
 const tag = process.argv[2] ?? "";
 const manifest = JSON.parse(
