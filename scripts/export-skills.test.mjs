@@ -6,6 +6,7 @@ import {
   readFile,
   readdir,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -103,4 +104,15 @@ test("rejects missing arguments and non-existent targets", async () => {
   for (const args of [[], [join(await fixture(), "missing")], [".", "extra"]]) {
     expect(spawnSync(process.execPath, [script, ...args]).status).not.toBe(0);
   }
+});
+
+test("refuses symlinked destination directories", async () => {
+  const target = await fixture();
+  const other = await fixture();
+  await symlink(other, join(target, ".github"), "dir");
+  const result = spawnSync(process.execPath, [script, target], {
+    encoding: "utf8",
+  });
+  expect(result.status).not.toBe(0);
+  expect(await readdir(other)).toEqual([]);
 });
