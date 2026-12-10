@@ -51,7 +51,6 @@ Status: **Not run**
 ## Deployment and test steps
 
 - Upload the .sppkg package to the tenant App Catalog and deploy it.
-- Have a tenant administrator approve the requested API access.
 - Install the Copilot agent in the tenant.
 - Test each Copilot tool and confirm the webpart still behaves as before.
 

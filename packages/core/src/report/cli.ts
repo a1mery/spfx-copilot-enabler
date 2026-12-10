@@ -1,13 +1,11 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { resolve } from "node:path";
+import { posix, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type {
-  Commit,
-  RegressionCheck,
-  Todo,
-} from "../artifact-types/report.js";
+import ts from "typescript";
+import type { Commit, RegressionCheck } from "../artifact-types/report.js";
+import { findCopilotTodos } from "../copilot-todos/index.js";
 import type { BaselineArtifact } from "../artifact-types/baseline.js";
 import {
   validateAnalysis,
@@ -15,13 +13,19 @@ import {
   validateDetect,
   validatePlan,
   validateReportWarnings,
+  validateTodoOverrides,
   validateTriage,
 } from "../schemas.js";
 import type { AnalysisArtifact } from "../artifact-types/analysis.js";
 import type { DetectArtifact } from "../artifact-types/detect.js";
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
-import { createReport, renderReport, type ReportInput } from "./report.js";
+import {
+  createReport,
+  renderReport,
+  type AgentTodo,
+  type ReportInput,
+} from "./report.js";
 
 const execFile = promisify(execFileCallback);
 
@@ -190,6 +194,164 @@ async function getGitContext(
   return { commits, diffStat, ...(warning ? { warning } : {}) };
 }
 
+async function committedInputs(
+  repo: string,
+  commits: Commit[],
+): Promise<{
+  checkTodos: ReturnType<typeof findCopilotTodos>;
+  permissions: NonNullable<ReportInput["permissions"]>;
+}> {
+  const feature = commits.find(({ message }) =>
+    /add copilot ux component/i.test(message),
+  );
+  const revision = feature?.hash ?? (await git(repo, ["rev-parse", "HEAD"]));
+  if (!revision) return { checkTodos: [], permissions: [] };
+  const tree = await git(repo, [
+    "ls-tree",
+    "-r",
+    "--name-only",
+    "-z",
+    revision,
+    "--",
+    "src",
+    "config/package-solution.json",
+  ]);
+  if (tree === undefined) throw new Error("Unable to read report source tree.");
+  const paths = tree.split("\0").filter(Boolean);
+  const readCommitted = async (path: string): Promise<string> => {
+    try {
+      return (
+        await execFile("git", ["show", `${revision}:${path}`], {
+          cwd: repo,
+          maxBuffer: 10 * 1024 * 1024,
+        })
+      ).stdout;
+    } catch {
+      throw new Error(`Unable to read ${path} from report commit ${revision}.`);
+    }
+  };
+  const permissions: NonNullable<ReportInput["permissions"]> = [];
+  if (paths.includes("config/package-solution.json")) {
+    const text = await readCommitted("config/package-solution.json");
+    const parsed = ts.parseConfigFileTextToJson("package-solution.json", text);
+    if (parsed.error) throw new Error("Invalid config/package-solution.json.");
+    const requests: unknown = parsed.config?.solution?.webApiPermissionRequests;
+    if (requests !== undefined) {
+      if (!Array.isArray(requests))
+        throw new Error("Invalid webApiPermissionRequests.");
+      for (const request of requests) {
+        if (
+          !request ||
+          typeof request !== "object" ||
+          typeof request.resource !== "string" ||
+          !request.resource.trim() ||
+          typeof request.scope !== "string" ||
+          !request.scope.trim()
+        )
+          throw new Error("Invalid webApiPermissionRequests entry.");
+        permissions.push({ resource: request.resource, scope: request.scope });
+      }
+    }
+  }
+  if (!feature) return { checkTodos: [], permissions };
+  const changes = await git(repo, [
+    "diff-tree",
+    "--no-commit-id",
+    "--name-only",
+    "-r",
+    "-z",
+    feature.hash,
+    "--",
+    "src/copilotComponents",
+  ]);
+  if (changes === undefined)
+    throw new Error("Unable to read feature commit changes.");
+  const sources = paths.filter(
+    (path) =>
+      path.startsWith("src/") &&
+      /\.(?:[cm]?[jt]sx?)$/i.test(path) &&
+      !/\.d\.[cm]?ts$/i.test(path),
+  );
+  const available = new Set(sources);
+  const changedPaths = changes.split("\0").filter(Boolean);
+  const roots = changedPaths
+    .filter((path) => path.endsWith(".manifest.json"))
+    .map((path) => path.slice(0, -".manifest.json".length))
+    .flatMap((stem) =>
+      [".ts", ".tsx", ".js", ".jsx"].map((extension) => `${stem}${extension}`),
+    )
+    .filter((path) => available.has(path));
+  const queue = (
+    roots.length ? roots : changedPaths.filter((path) => available.has(path))
+  ).sort();
+  const visited = new Set<string>();
+  const files: { file: string; content: string; role: "shared" | "adapter" }[] =
+    [];
+  while (queue.length) {
+    const file = queue.shift()!;
+    if (visited.has(file)) continue;
+    visited.add(file);
+    const content = await readCommitted(file);
+    files.push({
+      file,
+      content,
+      role: file.startsWith("src/copilotComponents/") ? "adapter" : "shared",
+    });
+    const source = ts.createSourceFile(
+      file,
+      content,
+      ts.ScriptTarget.Latest,
+      true,
+      file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    const visit = (node: ts.Node): void => {
+      let specifier: ts.Expression | undefined;
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+        specifier = node.moduleSpecifier;
+      } else if (
+        ts.isCallExpression(node) &&
+        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+          (ts.isIdentifier(node.expression) &&
+            node.expression.text === "require"))
+      ) {
+        specifier = node.arguments[0];
+      } else if (
+        ts.isImportEqualsDeclaration(node) &&
+        ts.isExternalModuleReference(node.moduleReference)
+      ) {
+        specifier = node.moduleReference.expression;
+      }
+      if (
+        specifier &&
+        ts.isStringLiteralLike(specifier) &&
+        specifier.text.startsWith(".")
+      ) {
+        const base = posix.normalize(
+          posix.join(posix.dirname(file), specifier.text),
+        );
+        const stem = base.replace(/\.[cm]?jsx?$/i, "");
+        const candidates = [
+          base,
+          ...[base, stem].flatMap((p) =>
+            [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"].map(
+              (ext) => `${p}${ext}`,
+            ),
+          ),
+          ...[".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"].map(
+            (ext) => `${base}/index${ext}`,
+          ),
+        ];
+        const target = candidates.find((candidate) => available.has(candidate));
+        if (target && !visited.has(target)) queue.push(target);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  files.sort((a, b) => a.file.localeCompare(b.file, "en"));
+  return { checkTodos: findCopilotTodos(files), permissions };
+}
+
 function finalBuildResult(value: unknown): BaselineArtifact["build"] {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Input final-build.json must contain an object.");
@@ -245,6 +407,7 @@ export async function generateReport(
     todos,
     finalBuildInput,
     warnings,
+    todoOverrides,
   ] = await Promise.all([
     requiredArtifact<DetectArtifact>(
       resolve(output, "detect.json"),
@@ -264,9 +427,10 @@ export async function generateReport(
       validateBaseline,
     ),
     optionalJson<unknown>(resolve(output, "regression.json")),
-    optionalJson<Todo[]>(resolve(output, "todos.json")),
+    optionalJson<AgentTodo[]>(resolve(output, "todos.json")),
     optionalJson<unknown>(resolve(output, "final-build.json")),
     optionalJson<unknown>(resolve(output, "publisher-warnings.json")),
+    optionalJson<unknown>(resolve(output, "todo-overrides.json")),
   ]);
   if (todos !== undefined && !Array.isArray(todos)) {
     throw new Error("Input todos.json must contain an array.");
@@ -276,7 +440,16 @@ export async function generateReport(
       "Input publisher-warnings.json does not match the report schema.",
     );
   }
+  if (todoOverrides !== undefined && !validateTodoOverrides(todoOverrides)) {
+    throw new Error(
+      "Input todo-overrides.json must contain check, file, and reason.",
+    );
+  }
   const gitContext = await getGitContext(repo, baseline);
+  const { checkTodos, permissions } = await committedInputs(
+    repo,
+    gitContext.commits,
+  );
   const finalBuild =
     finalBuildInput !== undefined
       ? finalBuildResult(finalBuildInput)
@@ -294,6 +467,9 @@ export async function generateReport(
     ...(finalBuild ? { finalBuild } : {}),
     ...(regression ? { regressionCheck: regression } : {}),
     ...(todos ? { todos } : {}),
+    checkTodos,
+    permissions,
+    ...(todoOverrides ? { todoOverrides } : {}),
     ...(warnings || gitContext.warning
       ? {
           warnings: [

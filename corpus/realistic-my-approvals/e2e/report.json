@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "status": "Ready",
+  "status": "Ready with TODOs",
   "verdict": "Add Copilot UX",
   "score": 75,
   "effort": "Medium",
@@ -202,11 +202,38 @@
     "behaviorChanges": [],
     "scope": "full-branch"
   },
-  "todos": [],
+  "todos": [
+    {
+      "file": "src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx",
+      "reason": "The component may remain light in a dark Copilot host.",
+      "evidence": [
+        {
+          "file": "src/copilotComponents/myApprovals/MyApprovalsCopilotComponent.tsx",
+          "startLine": 3,
+          "endLine": 3
+        }
+      ],
+      "source": "check",
+      "check": "dark-theme"
+    },
+    {
+      "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+      "reason": "In Copilot, data is read from the site provided by the host; the required lists or data must exist there.",
+      "evidence": [
+        {
+          "file": "src/webparts/myApprovals/services/HttpClientService.ts",
+          "startLine": 28,
+          "endLine": 28
+        }
+      ],
+      "source": "check",
+      "check": "site-context"
+    }
+  ],
   "buildStatus": "Passed",
   "deploymentAndTestSteps": [
     "Upload the .sppkg package to the tenant App Catalog and deploy it.",
-    "Have a tenant administrator approve the requested API access.",
+    "Have a tenant administrator approve the requested API access: Microsoft Flow Service / Approvals.Read.All, Microsoft Flow Service / Flows.Read.All.",
     "Install the Copilot agent in the tenant.",
     "Test each Copilot tool and confirm the webpart still behaves as before."
   ],

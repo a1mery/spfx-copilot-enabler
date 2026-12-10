@@ -12,7 +12,14 @@ import type {
 import type { PlanArtifact } from "../artifact-types/plan.js";
 import type { TriageArtifact } from "../artifact-types/triage.js";
 import { isPlanApprovalHashValid } from "../plan/plan.js";
-import { validateReport } from "../schemas.js";
+import { validateReport, type TodoOverride } from "../schemas.js";
+
+export type AgentTodo = Omit<Todo, "source"> & { source?: Todo["source"] };
+export type CheckTodo = Omit<Todo, "evidence" | "source" | "check"> & {
+  source: "check";
+  check: NonNullable<Todo["check"]>;
+  evidence: Todo["evidence"][number][];
+};
 
 export interface ReportInput {
   detect?: DetectArtifact;
@@ -22,18 +29,27 @@ export interface ReportInput {
   baseline?: BaselineArtifact;
   finalBuild?: BaselineArtifact["build"];
   regressionCheck?: RegressionCheck;
-  todos?: Todo[];
+  todos?: AgentTodo[];
+  checkTodos?: CheckTodo[];
+  todoOverrides?: TodoOverride[];
+  permissions?: { resource: string; scope: string }[];
   warnings?: string[];
   commits?: Commit[];
   branchDiffStat?: string;
 }
 
-const deploymentAndTestSteps = [
-  "Upload the .sppkg package to the tenant App Catalog and deploy it.",
-  "Have a tenant administrator approve the requested API access.",
-  "Install the Copilot agent in the tenant.",
-  "Test each Copilot tool and confirm the webpart still behaves as before.",
-];
+function deploymentAndTestSteps(input: ReportInput): string[] {
+  return [
+    "Upload the .sppkg package to the tenant App Catalog and deploy it.",
+    ...(input.permissions?.length
+      ? [
+          `Have a tenant administrator approve the requested API access: ${input.permissions.map(({ resource, scope }) => `${resource} / ${scope}`).join(", ")}.`,
+        ]
+      : []),
+    "Install the Copilot agent in the tenant.",
+    "Test each Copilot tool and confirm the webpart still behaves as before.",
+  ];
+}
 
 function failedStatus(input: ReportInput): ReportArtifact["status"] {
   if (!input.detect) return "Failed at Detect";
@@ -94,11 +110,53 @@ function reportTools(input: ReportInput): ReportArtifact["tools"] {
 }
 
 function reportOverrides(input: ReportInput): Override[] {
-  if (!input.plan?.override) return [];
-  return [{ kind: "Plan override", reason: input.plan.override.reason }];
+  return [
+    ...(input.plan?.override
+      ? [{ kind: "Plan override", reason: input.plan.override.reason }]
+      : []),
+    ...(input.todoOverrides ?? []).map(({ check, file, reason }) => ({
+      kind: "TODO check override",
+      check,
+      file,
+      reason,
+    })),
+  ];
+}
+
+function reportTodos(input: ReportInput): Todo[] {
+  const checks = [...(input.checkTodos ?? [])].sort(
+    (a, b) =>
+      a.file.localeCompare(b.file, "en") ||
+      a.check.localeCompare(b.check, "en"),
+  );
+  const seen = new Set<string>();
+  const todos: Todo[] = [];
+  for (const check of checks) {
+    const key = JSON.stringify([check.file, check.check]);
+    if (seen.has(key)) continue;
+    if (
+      input.todoOverrides?.some(
+        (override) =>
+          override.file === check.file && override.check === check.check,
+      )
+    )
+      continue;
+    seen.add(key);
+    if (!check.evidence.length)
+      throw new Error("Check TODO requires evidence.");
+    todos.push({ ...check, evidence: check.evidence as Todo["evidence"] });
+  }
+  for (const agent of input.todos ?? []) {
+    const key = agent.check && JSON.stringify([agent.file, agent.check]);
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    todos.push({ ...agent, source: "agent" });
+  }
+  return todos;
 }
 
 export function createReport(input: ReportInput): ReportArtifact {
+  const todos = reportTodos(input);
   const verdict = input.plan?.verdict ?? input.triage?.verdict ?? "Don't add";
   const warnings = [...(input.warnings ?? [])];
   if (input.triage?.llmReview?.reviewer === "self") {
@@ -118,7 +176,7 @@ export function createReport(input: ReportInput): ReportArtifact {
     : [];
   const report: ReportArtifact = {
     schemaVersion: "1.0.0",
-    status: failedStatus(input),
+    status: failedStatus({ ...input, todos }),
     verdict,
     score: input.triage?.score ?? null,
     ...(input.triage?.llmReview
@@ -140,7 +198,7 @@ export function createReport(input: ReportInput): ReportArtifact {
       status: "Not run",
       behaviorChanges: [],
     },
-    todos: input.todos ?? [],
+    todos,
     ...(warnings.length ? { warnings } : {}),
     buildStatus: input.finalBuild
       ? commandPassed(input.finalBuild)
@@ -151,7 +209,7 @@ export function createReport(input: ReportInput): ReportArtifact {
           ? "Passed"
           : "Failed"
         : "Not run",
-    deploymentAndTestSteps,
+    deploymentAndTestSteps: deploymentAndTestSteps(input),
     overrides: reportOverrides(input),
   };
   if (!validateReport(report)) {
@@ -286,7 +344,12 @@ export function renderReport(
     "",
     "## Overrides",
     "",
-    lines(report.overrides.map(({ kind, reason }) => `**${kind}:** ${reason}`)),
+    lines(
+      report.overrides.map(
+        ({ kind, reason, check, file }) =>
+          `**${kind}:** ${check && file ? `${check} — ${file}: ` : ""}${reason}`,
+      ),
+    ),
     "",
   ].join("\n");
 }

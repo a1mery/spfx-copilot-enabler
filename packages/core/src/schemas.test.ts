@@ -193,7 +193,12 @@ const examples: {
         behaviorChanges: [],
       },
       todos: [
-        { file: "src/TODO.ts", reason: "Review generated code", evidence },
+        {
+          file: "src/TODO.ts",
+          reason: "Review generated code",
+          evidence,
+          source: "agent",
+        },
       ],
       buildStatus: "Passed",
       deploymentAndTestSteps: ["Install the agent."],
