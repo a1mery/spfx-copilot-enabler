@@ -30,16 +30,41 @@ entry with any marketplaces you already have):
 }
 ```
 
-Open **Chat: Open Customizations**, browse Plugins, and install
-`spfx-copilot-enabler` from the marketplace. Alternatively, open
-[the install link](vscode://chat-plugin/install?source=a1mery/spfx-copilot-enabler)
-and confirm the prompts. You can also install from a local checkout: in Agent
-Customizations, choose **Install a plugin from source** and select its `plugin/`
-folder.
+The Copilot harness reads marketplaces from `~/.copilot/settings.json`; VS Code
+offers to migrate the entry under **Customizations > Migrations**.
 
-Clean-profile installation status: **not yet verified**; no VS Code version has
-been tested for this marketplace. Verify installation in a clean VS Code profile
-and record the version before relying on this distribution.
+Open **Chat: Open Customizations**, browse Plugins, and install
+`spfx-copilot-enabler` from the marketplace into the **Copilot** harness (the
+default, Agent Host). Alternatively, open
+[the install link](vscode://chat-plugin/install?source=a1mery/spfx-copilot-enabler)
+and confirm the prompts to install into the Copilot harness. You can also install
+from a local checkout: in Agent Customizations, choose **Install a plugin from
+source** and select its `plugin/` folder.
+
+Installation was tested with a **clean profile, Copilot harness**. The tested
+VS Code version was not recorded.
+
+### Share with a team
+
+To share the plugin configuration for Copilot in the cloud, add and commit
+`.github/copilot/settings.json` in your project repository, merging with any
+existing settings:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "spfx-copilot-enabler": {
+      "source": {
+        "source": "github",
+        "repo": "a1mery/spfx-copilot-enabler"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "spfx-copilot-enabler@spfx-copilot-enabler": true
+  }
+}
+```
 
 ### Update
 
@@ -51,8 +76,8 @@ folder. Start a new chat after updating.
 
 From the WSL shell, `cd` to the project and run `code .` to open a **WSL
 window**. Do not open it via `\\wsl.localhost`; Node, Git, dependencies, and
-the workspace must be available in the WSL environment. Select the **Local**
-harness/session so the required reviewer subagents run.
+the workspace must be available in the WSL environment. Use the **Copilot**
+harness (default). The Local harness is untested.
 
 ### Fallback without plugins
 
@@ -86,7 +111,7 @@ and sizing issues fixed in #45 and #47 and the Fluent v8 dark theme limitation.
 
 To run on your own project:
 
-1. Open the clean project in VS Code, select the **Local** harness and the
+1. Open the clean project in VS Code, use the **Copilot** harness (default) and the
    `spfx-copilot-enabler` agent, and ask: “Analyze this SPFx project and add a
    Copilot UX component for my webpart.” Select a webpart if asked.
 2. Review detection, analysis, the score, reviewer suggestions, and the proposed
