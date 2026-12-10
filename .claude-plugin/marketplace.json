@@ -1,0 +1,13 @@
+{
+  "name": "spfx-copilot-enabler",
+  "owner": {
+    "name": "a1mery"
+  },
+  "plugins": [
+    {
+      "name": "spfx-copilot-enabler",
+      "source": "./plugin",
+      "description": "Add a Copilot UX component to an existing SPFx webpart."
+    }
+  ]
+}

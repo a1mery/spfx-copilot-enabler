@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "command": "node .github/hooks/branch-guard.mjs",
+        "bash": "node .github/hooks/branch-guard.mjs",
+        "powershell": "node .github/hooks/branch-guard.mjs",
+        "cwd": ".",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}
