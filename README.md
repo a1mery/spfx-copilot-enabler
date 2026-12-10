@@ -81,7 +81,8 @@ For a recorded run, see the [My Approvals transcript](corpus/realistic-my-approv
 [patches](corpus/realistic-my-approvals/e2e/patches/). The example scored
 75/100, generated `showMyApprovals`, passed the final build and full-branch
 regression review, and still recorded tenant-site and Fluent v8 TODOs. It was
-not deployed to a tenant.
+deployed and tested in a Microsoft 365 tenant; that test found the full-screen
+and sizing issues fixed in #45 and #47 and the Fluent v8 dark theme limitation.
 
 To run on your own project:
 
@@ -118,6 +119,10 @@ To run on your own project:
 - Copilot resolves site-based data on the tenant home site, not necessarily
   the site hosting the original webpart. Required lists/data and permissions
   must exist there; validate them in the tenant.
+- If the SPFx project is in a subfolder of its Git repository (for example,
+  `pnp/sp-dev-fx-webparts` samples), the report's deterministic Copilot checks
+  currently scan no files and report no TODOs (#55). Review the Copilot adapter
+  and shared UX manually until this is fixed.
 - Fluent UI v8 dark theme is not mapped to the Copilot host theme.
 - Teams hosts are removed from the webpart manifest because the Copilot
   component cannot currently be packaged with those hosts.
