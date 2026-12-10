@@ -41,12 +41,12 @@ and confirm the prompts to install into the Copilot harness. You can also instal
 from a local checkout: in Agent Customizations, choose **Install a plugin from
 source** and select its `plugin/` folder.
 
-Installation was tested with a **clean profile, Copilot harness**. The tested
-VS Code version was not recorded.
+Tested with VS Code &lt;VERSION&gt; (clean profile, Copilot harness).
 
 ### Share with a team
 
-To share the plugin configuration for Copilot in the cloud, add and commit
+To give every developer who opens your project repository the plugin in VS Code
+and Copilot CLI, add and commit
 `.github/copilot/settings.json` in your project repository, merging with any
 existing settings:
 
